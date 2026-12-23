@@ -28,6 +28,9 @@ WHATSAPP_TYPES = {
     NotificationType.INVITATION_ACCEPTED,
     NotificationType.INVITATION_REJECTED,
     NotificationType.INVITATION_CANCELLED,
+    NotificationType.MATCH_CONFIRMED,  # the captain put you in the squad
+    NotificationType.MATCH_REMINDER,  # the day before the match
+    NotificationType.MATCH_STARTING,  # an hour before, with the ground on the map
     NotificationType.MATCH_CANCELLED,
     NotificationType.MATCH_RESCHEDULED,
     NotificationType.MATCH_UPDATE,
@@ -42,6 +45,11 @@ WHATSAPP_TYPES = {
     NotificationType.PAYMENT_REMINDER,
     NotificationType.CHAT_MESSAGE,
 }
+
+
+def _one_line(text: str) -> str:
+    """Template variables may not hold line breaks, tabs or runs of spaces (Meta rejects the message)."""
+    return " ".join(text.split())[:900] or "-"
 
 
 class NotificationService:
@@ -119,19 +127,29 @@ class NotificationService:
         except Exception as exc:  # noqa: BLE001 - secondary channels must not break the flow
             log.warning("notification.secondary_channel_failed", error=type(exc).__name__)
         if wa_targets and self.whatsapp.configured:
-            await self._whatsapp(wa_targets, title, body)
+            await self._whatsapp(wa_targets, title, body, ntype, data)
 
-    async def _whatsapp(self, numbers: list[str], title: str, body: str) -> None:
-        """Opt-in WhatsApp copy. Logs only counts — never numbers or message text."""
+    async def _whatsapp(
+        self, numbers: list[str], title: str, body: str, ntype: NotificationType, data: dict[str, Any]
+    ) -> None:
+        """Opt-in WhatsApp copy. Logs only counts — never numbers or message text.
+
+        A match notification whose type has its own approved template goes out as that template
+        (match title, detail, link to the match); everything else uses the general notify template."""
         text = f"OneShort · {title}\n{body}" + (f"\nOpen OneShort: {self.link}" if self.link else "")
+        kind, params = "notify", [title, body, self.link or "OneShort app"]
+        own = f"notify:{ntype.value}"
         try:
-            results = await asyncio.wait_for(
-                asyncio.gather(
-                    *(
-                        self.whatsapp.send(n, text, [title, body, self.link or "OneShort app"], "notify")
-                        for n in numbers
+            if own in getattr(self.whatsapp, "kinds", ()) and ObjectId.is_valid(str(data.get("match_id") or "")):
+                match = await self.mongo["matches"].find_one({"_id": ObjectId(str(data["match_id"]))}, {"title": 1})
+                if match:
+                    # a notification may bring its own link (the ground on the map); otherwise the match page
+                    link = str(data.get("map_url") or "") or (
+                        f"{self.link}/match/{data['match_id']}" if self.link else "OneShort app"
                     )
-                ),
+                    kind, params = own, [_one_line(match.get("title") or "your match"), _one_line(body), link]
+            results = await asyncio.wait_for(
+                asyncio.gather(*(self.whatsapp.send(n, text, params, kind) for n in numbers)),
                 timeout=15,
             )
             log.info("notification.whatsapp", sent=sum(r == "sent" for r in results), total=len(results))
@@ -196,6 +214,13 @@ async def check_push_receipts(c: Any) -> int:
 def whatsapp_updates_on(prefs: dict[str, Any] | None) -> bool:
     """WhatsApp updates are on unless the player switched them off (not choosing counts as on)."""
     return (prefs or {}).get("whatsapp") is not False
+
+
+def whatsapp_contact_ok(prefs: dict[str, Any] | None) -> bool:
+    """May captains open a WhatsApp chat with this player? Only an explicit yes counts (never a default)."""
+    p = prefs or {}
+    choice = p.get("whatsapp_contact")
+    return choice is True if choice is not None else p.get("whatsapp") is True
 
 
 UNPROVEN_SIGNUPS = ("email", "captain_invite")  # self-typed numbers, not yet proven by SMS

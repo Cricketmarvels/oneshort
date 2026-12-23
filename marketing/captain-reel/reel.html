@@ -1,0 +1,297 @@
+<!doctype html>
+<!--
+  OneShort: the captain's journey (Instagram Reel, 1080 x 1920).
+  This page draws one frame for a given time: window.render(seconds). render.mjs steps through it and encodes the video.
+  What to change lives in reel.config.js (captions, timings, which captured screen is shown when).
+  The app screens are real captures in shots/ (made by capture.mjs); nothing here redraws the app.
+-->
+<html><head><meta charset="utf-8"><style>
+@font-face{font-family:CG;font-weight:400;src:url(../f400.woff2)}@font-face{font-family:CG;font-weight:500;src:url(../f500.woff2)}
+@font-face{font-family:CG;font-weight:600;src:url(../f600.woff2)}@font-face{font-family:CG;font-weight:400;font-style:italic;src:url(../f400i.woff2)}
+:root{--night:#191613;--night2:#3a3027;--paper:#f8f7f4;--cream:#f1ebe0;--muted:#b9afa0;--accent:#7e6a50;--bronze:#c9ad84;--dot:#e08a62;--dotdeep:#b8613c;--ok:#8fbf9b}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1920px;overflow:hidden;background:var(--night);font-family:CG,Georgia,serif;color:var(--cream);font-weight:500}
+#bg{position:absolute;inset:0;background:radial-gradient(1100px 900px at 50% 38%,var(--night2),transparent 70%),var(--night)}
+#glow{position:absolute;width:900px;height:900px;border-radius:50%;background:radial-gradient(closest-side,rgba(224,138,98,.16),transparent);left:90px;top:520px}
+.layer{position:absolute;inset:0;opacity:0}
+em{font-style:italic;font-weight:400;color:var(--dot)}
+
+/* captions sit in the Reels safe area: clear of the top bar, the right-hand buttons and the bottom caption */
+#scrim{position:absolute;left:0;right:0;top:0;height:640px;background:linear-gradient(var(--night) 0,var(--night) 540px,rgba(25,22,19,0) 640px);opacity:0}
+.cap{position:absolute;left:80px;top:226px;width:880px;opacity:0}
+.kickrow{display:flex;align-items:center;height:44px}
+.kick{font-size:30px;letter-spacing:.34em;text-transform:uppercase;color:var(--bronze);font-weight:600;flex:1}
+.cap h1{font-size:86px;line-height:1.0;font-weight:500;letter-spacing:-.015em;margin-top:14px}
+.cap .note{font-size:34px;line-height:1.15;color:#d6cdbf;margin-top:14px}
+.dots{display:flex;align-items:center;gap:9px}.dots i{width:24px;height:24px;border-radius:50%;border:3px dashed rgba(241,235,224,.4)}
+.dots i.on{background:var(--cream);border:0}.dots i.last.on{background:var(--dot)}
+.dots b{font-size:34px;font-weight:600;margin-left:12px;min-width:92px;text-align:right;font-variant-numeric:tabular-nums}
+
+/* the phone: a plain dark frame around a real captured screen */
+.phone{position:absolute;left:0;top:0;width:520px;height:1125.3px;transform-origin:0 0;border-radius:64px;background:#0c0b0a;padding:11px;opacity:0;
+  box-shadow:0 0 0 2px rgba(255,255,255,.10),0 70px 140px -30px rgba(0,0,0,.75),0 30px 60px -20px rgba(0,0,0,.6)}
+.screen{position:relative;width:100%;height:100%;border-radius:54px;overflow:hidden;background:var(--paper)}
+.screen img{position:absolute;left:0;top:0;width:100%;height:100%;visibility:hidden}
+.tap{position:absolute;width:0;height:0;opacity:0;z-index:5}
+.tap::before,.tap::after{content:"";position:absolute;border-radius:50%;transform:translate(-50%,-50%)}
+.tap::before{width:64px;height:64px;background:rgba(184,97,60,.42);box-shadow:0 0 0 3px rgba(255,255,255,.75)}
+.tap::after{width:64px;height:64px;border:4px solid rgba(184,97,60,.8);transform:translate(-50%,-50%) scale(var(--ring,1));opacity:var(--ringo,0)}
+.plabel{position:absolute;top:604px;width:380px;text-align:center;font-size:28px;letter-spacing:.3em;text-transform:uppercase;color:var(--bronze);font-weight:600;opacity:0}
+
+/* scene 1 */
+#hook h1{position:absolute;left:80px;top:250px;width:880px;font-size:104px;line-height:.98;font-weight:500;letter-spacing:-.02em}
+.chat{position:absolute;max-width:640px;padding:26px 38px;border-radius:44px;font-size:44px;line-height:1.1;font-weight:500;opacity:0}
+.chat.l{left:80px;background:#2f2923;color:var(--cream);border-bottom-left-radius:10px}
+.chat.r{right:140px;background:var(--cream);color:#2a2926;border-bottom-right-radius:10px}
+#ring1{position:absolute;left:290px;top:560px}
+#hook .l2{position:absolute;left:0;width:1080px;top:1130px;text-align:center;font-size:62px;color:var(--cream)}
+#hook .l3{position:absolute;left:0;width:1080px;top:1210px;text-align:center;font-size:170px;font-style:italic;font-weight:400;color:var(--dot);letter-spacing:-.02em}
+
+/* scene 5: a drawn ground (no stock footage) */
+#ground svg{position:absolute;left:0;top:0}
+#shout{position:absolute;left:0;top:0;font-size:92px;font-style:italic;color:var(--dot);opacity:0;white-space:nowrap}
+
+/* scene 6: the sum */
+#sum{position:absolute;left:60px;top:1372px;width:960px;white-space:nowrap;display:flex;justify-content:center;opacity:0}
+#sum div{background:rgba(25,22,19,.94);border-radius:44px;padding:26px 44px;display:flex;align-items:baseline;gap:22px;box-shadow:0 0 0 2px rgba(201,173,132,.55),0 30px 60px -20px rgba(0,0,0,.7);font-variant-numeric:tabular-nums}
+#sum b{font-size:66px;font-weight:600}#sum span{font-size:40px;color:var(--muted)}#sum .each{color:var(--dot)}
+
+/* scene 7 */
+#end{display:flex;flex-direction:column;align-items:center;text-align:center;padding-top:330px}
+#end .name{font-size:170px;font-weight:500;letter-spacing:-.02em;margin-top:44px;line-height:1}
+#end .line{font-size:68px;line-height:1.05;margin-top:30px;max-width:860px}
+#end .words{display:flex;gap:16px;margin-top:54px}
+#end .words span{font-size:40px;font-weight:600;padding:14px 30px;border-radius:999px;background:rgba(241,235,224,.1);box-shadow:inset 0 0 0 2px rgba(241,235,224,.18)}
+#end .url{margin-top:62px;font-size:62px;font-weight:600;background:var(--dotdeep);color:#fff;border-radius:999px;padding:26px 76px}
+#end .cta{font-size:46px;margin-top:30px;color:var(--cream)}
+#end .small{font-size:27px;color:var(--muted);margin-top:46px;max-width:880px;line-height:1.25}
+
+/* cover picture */
+#cover .kick{position:absolute;left:80px;top:262px}
+#cover h1{position:absolute;left:80px;top:314px;width:900px;font-size:112px;line-height:.98;font-weight:500;letter-spacing:-.02em}
+#cover .foot{position:absolute;left:0;width:1080px;top:1528px;display:flex;align-items:center;justify-content:center;gap:26px;font-size:72px;font-weight:500}
+#cover .sub{position:absolute;left:0;width:1080px;top:1634px;text-align:center;font-size:34px;letter-spacing:.3em;text-transform:uppercase;color:var(--bronze);font-weight:600}
+</style></head><body>
+<div id="bg"></div><div id="glow"></div>
+
+<section class="layer" id="hook"><h1 id="hk1"></h1><div id="chats"></div><svg id="ring1" width="500" height="500" viewBox="0 0 500 500" style="overflow:visible"></svg><p class="l2"></p><p class="l3"></p></section>
+<section class="layer" id="ground"><svg width="1080" height="1920" viewBox="0 0 1080 1920"></svg><div id="shout"></div></section>
+
+<div class="phone" id="phoneA"><div class="screen"><div class="tap"></div></div></div>
+<div class="phone" id="phoneB"><div class="screen"><div class="tap"></div></div></div>
+<div id="scrim"></div>
+<div class="plabel" id="labA"></div><div class="plabel" id="labB"></div>
+<div id="caps"></div>
+<div id="sum"><div><b id="sumT"></b><span id="sumP"></span><b class="each" id="sumE"></b></div></div>
+
+<section class="layer" id="end"><svg id="ring2" width="300" height="300" viewBox="0 0 300 300" style="overflow:visible"></svg><div class="name"></div><div class="line"></div><div class="words"></div><div class="url"></div><div class="cta"></div><div class="small"></div></section>
+<section class="layer" id="cover"><p class="kick"></p><h1></h1><div class="foot"><svg id="ring3" width="96" height="96" viewBox="0 0 96 96" style="overflow:visible"></svg><span>OneShort</span></div><p class="sub"></p></section>
+
+<script type="module">
+import { REEL, DEMO } from "./reel.config.js";
+const $ = (s, el = document) => el.querySelector(s);
+const clamp = (x) => Math.min(1, Math.max(0, x));
+const ease = (x) => 1 - Math.pow(1 - clamp(x), 3);
+const inout = (x) => { x = clamp(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const back = (x) => { x = clamp(x); const c = 1.70158; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+const lerp = (a, b, k) => a + (b - a) * k;
+const rupees = (n) => "₹" + Math.round(n).toLocaleString("en-IN");
+const show = (el, o, extra = "") => { el.style.opacity = o; if (extra !== null) el.style.transform = extra; };
+
+/* the OneShort mark: eleven dots in a ring, the eleventh in the accent colour */
+function ring(svg, size) {
+  const r = size / 2; let h = "";
+  for (let i = 0; i < 11; i++) { const a = (i / 11) * Math.PI * 2 - Math.PI / 2; const x = r + Math.cos(a) * r * 0.72, y = r + Math.sin(a) * r * 0.72;
+    h += `<circle data-i="${i}" cx="${x}" cy="${y}" r="${i === 0 ? size * 0.085 : size * 0.065}" fill="${i === 0 ? "#e08a62" : "#f1ebe0"}" style="transform-origin:${x}px ${y}px"/>`;
+    if (i === 0) h += `<circle data-gap cx="${x}" cy="${y}" r="${size * 0.085}" fill="none" stroke="#e08a62" stroke-width="5" stroke-dasharray="14 12" style="transform-origin:${x}px ${y}px"/>`; }
+  svg.innerHTML = `<g style="transform-origin:${r}px ${r}px">${h}</g>`;
+}
+ring($("#ring1"), 500); ring($("#ring2"), 300); ring($("#ring3"), 96);
+$("#ring3 [data-gap]").style.opacity = 0;
+
+/* ── captions ── */
+const caps = REEL.captions.map((c) => {
+  const el = document.createElement("div"); el.className = "cap";
+  el.innerHTML = `<div class="kickrow"><p class="kick">${c.kicker}</p>${c.dots ? `<div class="dots">${"<i></i>".repeat(10)}<i class="last"></i><b></b></div>` : ""}</div><h1>${c.html}</h1>${c.note ? `<p class="note">${c.note}</p>` : ""}`;
+  $("#caps").append(el);
+  return { ...c, el, timed: [...el.querySelectorAll("[data-at]")].map((e) => ({ e, at: +e.dataset.at })), dotEls: [...el.querySelectorAll(".dots i")], count: el.querySelector(".dots b") };
+});
+
+/* ── phones ── */
+const W = 520, H = 1125.3, NAT_TOP = 610, ANCHOR = 1010, SPLIT = { s: 0.78, top: 664, ax: 262, bx: 700 };
+function buildPhone(id, steps, side) {
+  const el = $(id), screen = $(".screen", el), tap = $(".tap", el);
+  const imgs = new Map();
+  for (const s of steps) if (s.shot && !imgs.has(s.shot)) { const im = new Image(); im.src = `shots/${s.shot}.png`; screen.insertBefore(im, tap); imgs.set(s.shot, im); }
+  // where the phone should be for each step: [scale, centreX, top]
+  const place = (s, cam) => {
+    if (s.split) return [SPLIT.s, side === "a" ? SPLIT.ax : SPLIT.bx, SPLIT.top];
+    const [z, fy] = cam ?? [1, 0.5];
+    const natural = NAT_TOP + fy * H, at = lerp(natural, ANCHOR, clamp((z - 1) / 0.2));
+    return [z, 540, at - fy * H * z];
+  };
+  const moves = [];   // camera targets in time order
+  for (const s of steps) { if (s.hide) continue; moves.push({ t: s.t, to: place(s, s.cam), snap: s.snap }); if (s.camTap) moves.push({ t: s.tap[2] - 0.8, to: place(s, s.camTap) }); }
+  moves.sort((a, b) => a.t - b.t);
+  return { el, tap, imgs, steps, moves, side };
+}
+const typing = [];
+for (let i = 1; i <= REEL.typing.words; i++) typing.push({ shot: `${REEL.typing.from}${String(i).padStart(2, "0")}`, t: REEL.typing.start + (i - 1) * REEL.typing.every, cam: REEL.typing.cam, cut: true });
+const stepsA = [...REEL.phoneA, ...typing].sort((a, b) => a.t - b.t);
+const A = buildPhone("#phoneA", stepsA, "a"), B = buildPhone("#phoneB", REEL.phoneB, "b");
+$("#labA").textContent = REEL.splitLabels.a; $("#labB").textContent = REEL.splitLabels.b;
+$("#labA").style.left = `${SPLIT.ax - 190}px`; $("#labB").style.left = `${SPLIT.bx - 190}px`;
+
+const MOVE = 0.55;
+function camera(p, t) {
+  let from = p.moves[0].to, to = p.moves[0].to, t0 = -9;
+  for (const m of p.moves) { if (m.t > t) break; const k = inout((m.t - t0) / MOVE); from = m.snap ? m.to : from.map((v, i) => lerp(v, to[i], k)); to = m.to; t0 = m.t; }
+  const k = inout((t - t0) / MOVE);
+  return from.map((v, i) => lerp(v, to[i], k));
+}
+const used = new Set();
+function drawPhone(p, t) {
+  const st = p.steps; let i = -1;
+  for (let k = 0; k < st.length; k++) if (st[k].t <= t) i = k;
+  const cur = i >= 0 ? st[i] : null;
+  // visible from its first step until a "hide" step; slides up on entry, fades on exit
+  let o = 0, rise = 0;
+  if (cur && !cur.hide) { let first = i; while (first > 0 && !st[first - 1].hide) first--; const since = t - st[first].t; o = ease(since / 0.45); rise = (1 - ease(since / 0.7)) * 260; }
+  else if (cur && cur.hide) { o = 1 - ease((t - cur.t) / 0.3); }
+  const next = st[i + 1]; if (cur && !cur.hide && next && next.hide) o = Math.min(o, 1 - ease((t - (next.t - 0.3)) / 0.3));
+  const [s, cx, top] = camera(p, t);
+  p.el.style.opacity = o;
+  p.el.style.transform = `translate(${cx - (W * s) / 2}px,${top + rise}px) scale(${s})`;
+  for (const im of p.imgs.values()) { im.style.visibility = "hidden"; im.style.opacity = 1; im.style.zIndex = 0; }
+  const shown = cur && cur.hide ? st[i - 1] : cur;
+  if (shown) {
+    const top_ = p.imgs.get(shown.shot); const fade = shown.cut ? 1 : ease((t - shown.t) / 0.16);
+    const prev = st[st.indexOf(shown) - 1];
+    if (fade < 1 && prev && prev.shot && prev.shot !== shown.shot) { const under = p.imgs.get(prev.shot); under.style.visibility = "visible"; used.add(under); }
+    top_.style.visibility = "visible"; top_.style.opacity = fade; top_.style.zIndex = 1; used.add(top_);
+  }
+  // the tap: a finger-sized dot that presses, then a ring that spreads
+  const tp = cur && cur.tap ? cur.tap : null;
+  if (tp && t > tp[2] - 0.3 && t < tp[2] + 0.4) {
+    const d = t - tp[2];
+    p.tap.style.left = `${tp[0] * 100}%`; p.tap.style.top = `${tp[1] * 100}%`;
+    p.tap.style.opacity = d < 0 ? ease((d + 0.3) / 0.2) : 1 - ease(d / 0.4);
+    p.tap.style.transform = `scale(${d < 0 ? 1.25 - 0.25 * ease((d + 0.3) / 0.25) : 0.86})`;
+    p.tap.style.setProperty("--ring", d < 0 ? 1 : 1 + 1.6 * ease(d / 0.4)); p.tap.style.setProperty("--ringo", d < 0 ? 0 : 1 - ease(d / 0.4));
+  } else p.tap.style.opacity = 0;
+  return o;
+}
+
+/* ── scene 1 ── */
+const HK = REEL.hook;
+$("#hk1").innerHTML = HK.line1; $("#hook .l2").textContent = HK.line2; $("#hook .l3").textContent = HK.line3;
+const chats = HK.chats.map((text, i) => { const el = document.createElement("div"); el.className = `chat ${i % 2 ? "r" : "l"}`; el.textContent = text; el.style.top = `${640 + i * 132}px`; $("#chats").append(el); return { el, at: 0.75 + i * 0.27 }; });
+
+/* ── scene 5: the ground, drawn ── */
+const G = REEL.ground, FIELD = [[540, 1262], [540, 760], [300, 900], [790, 1180], [250, 1150], [420, 700], [700, 860], [830, 950], [360, 1330], [650, 1380], [610, 1010]];
+$("#ground svg").innerHTML = `
+  <ellipse cx="540" cy="1040" rx="400" ry="470" fill="rgba(241,235,224,.035)" stroke="rgba(241,235,224,.8)" stroke-width="5"/>
+  <ellipse cx="540" cy="1040" rx="215" ry="260" fill="none" stroke="rgba(241,235,224,.4)" stroke-width="3" stroke-dasharray="10 16"/>
+  <rect x="512" y="930" width="56" height="220" rx="6" fill="rgba(201,173,132,.34)"/>
+  <g stroke="#f1ebe0" stroke-width="5" stroke-linecap="round"><path d="M528 944h24M528 1136h24"/></g>
+  <path id="trail" fill="none" stroke="#e08a62" stroke-width="6" stroke-linecap="round" stroke-dasharray="2 14"/>
+  ${FIELD.map(([x, y], i) => `<circle class="f" cx="${x}" cy="${y}" r="${i === 0 ? 17 : 14}" fill="${i === 0 ? "#e08a62" : "#f1ebe0"}"/>`).join("")}
+  <circle class="bat" cx="540" cy="952" r="13" fill="#c9ad84"/><circle class="bat" cx="556" cy="1128" r="13" fill="#c9ad84"/>
+  <circle id="ball" r="9" fill="#fff"/><circle id="rope" r="20" fill="none" stroke="#e08a62" stroke-width="5"/>`;
+$("#shout").textContent = G.shout;
+const fielders = [...document.querySelectorAll("#ground .f")];
+
+/* ── scene 7 and cover ── */
+const E = REEL.end;
+$("#end .name").textContent = E.name; $("#end .line").innerHTML = E.line; $("#end .words").innerHTML = E.words.map((w) => `<span>${w}</span>`).join("");
+$("#end .url").textContent = E.url; $("#end .cta").textContent = E.cta; $("#end .small").textContent = E.small;
+const endBits = [["#ring2", 0.15, true], ["#end .name", 0.4], ["#end .line", 0.95], ...E.words.map((_, i) => [`#end .words span:nth-child(${i + 1})`, 1.9 + i * 0.3]), ["#end .url", 3.3, true], ["#end .cta", 3.8], ["#end .small", 4.4]];
+$("#cover .kick").textContent = REEL.cover.kicker; $("#cover h1").innerHTML = REEL.cover.html; $("#cover .sub").textContent = REEL.cover.sub;
+
+window.DUR = REEL.duration; window.FPS = REEL.fps;
+let coverMode = false;
+window.render = async (t) => {
+  used.clear();
+  $("#glow").style.transform = `translate(${Math.sin(t * 0.35) * 90}px,${Math.cos(t * 0.27) * 120}px)`;
+  $("#cover").style.opacity = coverMode ? 1 : 0;
+
+  // scene 1: the hook
+  const hk = t < HK.end ? 1 - ease((t - (HK.end - 0.3)) / 0.3) : 0;
+  $("#hook").style.opacity = coverMode ? 0 : hk;
+  const sw = HK.switchAt;
+  show($("#hk1"), ease((t - 0.15) / 0.5) * (1 - ease((t - sw) / 0.3)), `translateY(${(1 - ease((t - 0.15) / 0.6)) * 40}px)`);
+  for (const { el, at } of chats) { const p = (t - at) / 0.4; show(el, ease(p * 1.5) * (1 - ease((t - sw + 0.1) / 0.3)), `translateY(${(1 - ease(p)) * 50 - ease((t - sw + 0.1) / 0.4) * 60}px) scale(${p <= 0 ? 0.8 : 0.8 + 0.2 * back(p)})`); }
+  const g1 = $("#ring1 g"); g1.style.transform = `rotate(${t * 6}deg)`;
+  g1.querySelectorAll("circle").forEach((c) => {
+    if (c.hasAttribute("data-gap")) { c.style.opacity = ease((t - sw - 0.9) / 0.3); c.style.transform = `scale(${1 + 0.18 * Math.sin(t * 7)})`; return; }
+    const i = +c.dataset.i; if (i === 0) { c.style.opacity = 0; return; }
+    const p = (t - sw - 0.05 * i) / 0.4; c.style.opacity = 0.95 * ease(p); c.style.transform = `scale(${p <= 0 ? 0 : back(p)})`; });
+  show($("#hook .l2"), ease((t - sw - 0.35) / 0.4), `translateY(${(1 - ease((t - sw - 0.35) / 0.5)) * 30}px)`);
+  const p3 = (t - sw - 0.95) / 0.5; show($("#hook .l3"), ease(p3 * 1.5), `scale(${p3 <= 0 ? 0.7 : 0.7 + 0.3 * back(p3)})`);
+
+  // phones
+  const oa = coverMode ? 0 : drawPhone(A, t), ob = coverMode ? 0 : drawPhone(B, t);
+  const sl = REEL.splitLabels, lo = Math.min(ease((t - sl.start - 0.5) / 0.3), 1 - ease((t - (sl.end - 0.25)) / 0.25));
+  $("#labA").style.opacity = lo; $("#labB").style.opacity = lo;
+  if (!coverMode && t >= REEL.phoneB[0].t) { const since = t - REEL.phoneB[0].t; B.el.style.transform += ` translateX(${(1 - ease(since / 0.6)) * 520}px)`; }
+
+  // captions
+  let capOn = 0;
+  for (const c of caps) {
+    const o = t < c.start || t > c.end ? 0 : Math.min(ease((t - c.start) / 0.35), 1 - ease((t - (c.end - 0.3)) / 0.3));
+    capOn = Math.max(capOn, o);
+    show(c.el, coverMode ? 0 : o, `translateY(${(1 - ease((t - c.start) / 0.5)) * 26}px)`);
+    for (const { e, at } of c.timed) { e.style.opacity = ease((t - at) / 0.35); }
+    if (c.dots) { let n = 0, since = 9; for (const [at, v] of c.dots) if (t >= at) { n = v; since = t - at; }
+      c.dotEls.forEach((d, i) => { d.className = `${i === 10 ? "last " : ""}${i < n ? "on" : ""}`; d.style.transform = i < n && i >= n - 3 ? `scale(${0.6 + 0.4 * back(since / 0.35)})` : ""; });
+      c.count.textContent = `${n}/11`; c.count.style.color = n === 11 ? "var(--dot)" : ""; }
+  }
+  $("#scrim").style.opacity = coverMode ? 1 : Math.max(capOn, oa, ob);
+
+  // scene 5: the ground
+  const go = t < G.start || t > G.end ? 0 : Math.min(ease((t - G.start) / 0.4), 1 - ease((t - (G.end - 0.35)) / 0.35));
+  $("#ground").style.opacity = coverMode ? 0 : go;
+  if (go > 0) {
+    const u = t - G.start;                                   // 0..3.8
+    const run = ease((u - 0.3) / 1.0);                       // the bowler runs in
+    fielders.forEach((f, i) => { const [x, y] = FIELD[i]; const drift = Math.sin(t * 1.3 + i) * 5;
+      if (i === 0) { f.setAttribute("cy", lerp(y, 1160, run)); return; }
+      const chase = i === 7 ? ease((u - 1.9) / 1.2) : 0;     // the fielder nearest the ball gives chase
+      f.setAttribute("cx", lerp(x, 868, chase * 0.8) + drift); f.setAttribute("cy", lerp(y, 792, chase * 0.8) + drift * 0.6); });
+    const ball = $("#ball"), d = clamp((u - 1.3) / 0.4), hit = ease((u - 1.7) / 1.25);
+    const bx = hit > 0 ? lerp(546, 892, hit) : 546, by = hit > 0 ? lerp(962, 742, hit) : lerp(1150, 962, d);
+    ball.setAttribute("cx", bx); ball.setAttribute("cy", by); ball.style.opacity = u > 1.3 ? 1 : 0;
+    $("#trail").setAttribute("d", hit > 0 ? `M546 962L${bx} ${by}` : "");
+    const four = (u - 2.85) / 0.5; const rope = $("#rope"); rope.setAttribute("cx", 892); rope.setAttribute("cy", 742); rope.setAttribute("r", 20 + 60 * ease(four)); rope.style.opacity = four > 0 ? 1 - ease(four) : 0;
+    show($("#shout"), ease(four * 1.6), `translate(${600}px,${560}px) rotate(-6deg) scale(${four <= 0 ? 0.6 : 0.6 + 0.4 * back(four)})`);
+  }
+
+  // scene 6: total, players, each
+  const S = REEL.sum, so = t < S.start || t > S.end ? 0 : Math.min(ease((t - S.start - 0.2) / 0.35), 1 - ease((t - (S.end - 0.3)) / 0.3));
+  show($("#sum"), coverMode ? 0 : so, `translateY(${(1 - ease((t - S.start - 0.2) / 0.5)) * 40}px)`);
+  $("#sumT").textContent = rupees(S.total * ease((t - S.start - 0.2) / 0.7));
+  $("#sumP").textContent = `÷ ${S.players} players =`; $("#sumP").style.opacity = ease((t - S.start - 0.9) / 0.3);
+  const each = (t - S.start - 1.4) / 0.45; $("#sumE").textContent = `${rupees(S.total / S.players)} each`; $("#sumE").style.opacity = ease(each * 1.5);
+  $("#sumE").style.transform = `scale(${each <= 0 ? 0.7 : 0.7 + 0.3 * back(each)})`; $("#sumE").style.display = "inline-block";
+
+  // scene 7: the brand
+  const eo = coverMode ? 0 : ease((t - E.start) / 0.4);
+  $("#end").style.opacity = eo;
+  for (const [sel, at, pop] of endBits) { const el = $(sel), p = (t - E.start - at) / (pop ? 0.6 : 0.5); el.style.opacity = ease(p * 1.4); el.style.transform = pop ? `scale(${p <= 0 ? 0.6 : 0.6 + 0.4 * back(p)})` : `translateY(${(1 - ease(p)) * 40}px)`; }
+  const g2 = $("#ring2 g"); g2.style.transform = `rotate(${t * 8}deg)`; g2.querySelector("[data-gap]").style.opacity = 0;
+  const d0 = g2.querySelector('[data-i="0"]'), p0 = (t - E.start - 0.8) / 0.5; d0.style.opacity = p0 > 0 ? 1 : 0; d0.style.transform = `scale(${p0 <= 0 ? 0 : back(p0) * (1 + 0.1 * Math.sin(t * 5))})`;
+
+  await Promise.all([...used].map((im) => im.decode().catch(() => {})));
+};
+
+/* the cover picture: one designed still, using a captured screen */
+window.cover = async () => {
+  coverMode = true; await window.render(0);
+  const im = A.imgs.get(REEL.cover.shot) ?? Object.assign(new Image(), { src: `shots/${REEL.cover.shot}.png` });
+  for (const x of A.imgs.values()) x.style.visibility = "hidden";
+  im.style.visibility = "visible"; im.style.opacity = 1; await im.decode();
+  A.el.style.opacity = 1; A.tap.style.opacity = 0; const s = 0.82; A.el.style.transform = `translate(${540 - (W * s) / 2}px,${580}px) scale(${s})`;
+  $("#scrim").style.opacity = 0;
+};
+window.ready = (async () => { await document.fonts.ready; await Promise.all([...document.images].map((im) => im.decode().catch(() => {}))); await window.render(0); return true; })();
+</script></body></html>

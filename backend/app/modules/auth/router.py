@@ -4,7 +4,9 @@ from fastapi import APIRouter, Depends, Request
 
 from app.api.dependencies import ContainerDep, UserDep
 from app.common.response import ERROR_RESPONSES, Envelope, ok
+from app.core.middleware import client_ip
 from app.modules.auth.accounts import google_link, google_sign_in, register_with_email
+from app.modules.auth.change_password import change_password
 from app.modules.auth.email_codes import (
     finish_email_reset,
     finish_email_signup,
@@ -13,8 +15,16 @@ from app.modules.auth.email_codes import (
     start_email_signup,
     start_email_verify,
 )
+from app.modules.auth.phone_confirm import (
+    finish_phone_confirm,
+    message_confirm_status,
+    phone_channel,
+    start_message_confirm,
+    start_phone_confirm,
+)
 from app.modules.auth.schemas import (
     AuthOptionsOut,
+    ChangePasswordIn,
     EmailRegisterIn,
     EmailResetStartIn,
     EmailResetVerifyIn,
@@ -24,6 +34,11 @@ from app.modules.auth.schemas import (
     GoogleSignInIn,
     OtpSentOut,
     PasswordLoginIn,
+    PhoneCodeOut,
+    PhoneConfirmIn,
+    PhoneMessageOut,
+    PhoneMessageStatusOut,
+    PhoneStartIn,
     RefreshIn,
     RegisterIn,
     RegisterOut,
@@ -52,7 +67,7 @@ def _ua(request: Request) -> str | None:
 
 
 def _ip(request: Request) -> str | None:
-    return request.client.host if request.client else None
+    return client_ip(request, request.app.state.settings)
 
 
 @router.post(
@@ -106,14 +121,18 @@ async def options(c: ContainerDep) -> Envelope[AuthOptionsOut]:
     return ok(
         AuthOptionsOut(
             sms_otp=True,
+            mobile_login=c.settings.mobile_login_enabled,
             email_otp=c.email.configured,
             email_test_mode=c.email.configured and c.email.exposes_code,
             whatsapp_otp=c.whatsapp.configured,
+            phone_confirm=phone_channel(c),
             whatsapp_simulator=c.settings.whatsapp_provider == "simulator",
             tester_signup_prefix=c.settings.tester_signup_prefix
             if c.settings.app_env not in ("beta", "production")
             else None,
             beta_sport=c.settings.oneshort_beta_sport,
+            one_short=c.settings.one_short_enabled,
+            one_short_dispatch=c.settings.one_short_enabled and c.settings.one_short_dispatch_enabled,
             google=c.google.configured,
         )
     )
@@ -168,6 +187,34 @@ async def email_verify(data: EmailVerifyIn, user: UserDep, c: ContainerDep) -> E
     return ok(await UserService(c).to_out(await finish_email_verify(c, user, data.code)))
 
 
+@router.post("/phone/start", response_model=Envelope[PhoneCodeOut], summary="Text a code to the number I want to add")
+async def phone_start(data: PhoneStartIn, request: Request, user: UserDep, c: ContainerDep) -> Envelope[PhoneCodeOut]:
+    return ok(await start_phone_confirm(c, user, data.mobile_number, _ip(request)))
+
+
+@router.post(
+    "/phone/message/start",
+    response_model=Envelope[PhoneMessageOut],
+    summary="Get a short code to send to OneShort on WhatsApp, which proves my number",
+)
+async def phone_message_start(user: UserDep, c: ContainerDep) -> Envelope[PhoneMessageOut]:
+    return ok(await start_message_confirm(c, user))
+
+
+@router.get(
+    "/phone/message/status",
+    response_model=Envelope[PhoneMessageStatusOut],
+    summary="Has my WhatsApp message arrived and confirmed my number?",
+)
+async def phone_message_status(user: UserDep, c: ContainerDep) -> Envelope[PhoneMessageStatusOut]:
+    return ok(await message_confirm_status(c, user))
+
+
+@router.post("/phone/confirm", response_model=Envelope[UserOut], summary="Confirm my number with the code")
+async def phone_confirm(data: PhoneConfirmIn, user: UserDep, c: ContainerDep) -> Envelope[UserOut]:
+    return ok(await UserService(c).to_out(await finish_phone_confirm(c, user, data.code)))
+
+
 @router.post("/refresh", response_model=Envelope[TokenOut], summary="Rotate refresh token")
 async def refresh(data: RefreshIn, request: Request, svc: Svc) -> Envelope[TokenOut]:
     return ok(await svc.refresh(data.refresh_token, _ua(request)))
@@ -181,6 +228,15 @@ async def logout(data: RefreshIn, svc: Svc) -> None:
 @router.post("/reset-password", status_code=204, summary="Reset password using an OTP")
 async def reset_password(data: ResetPasswordIn, svc: Svc) -> None:
     await svc.reset_password(data.mobile_number, data.code, data.new_password)
+
+
+@router.post(
+    "/change-password",
+    status_code=204,
+    summary="Change my password (needs the current one); signs out my other devices",
+)
+async def change_my_password(data: ChangePasswordIn, user: UserDep, c: ContainerDep) -> None:
+    await change_password(c, user, data.current_password, data.new_password)
 
 
 @router.get("/sessions", response_model=Envelope[list[SessionOut]], summary="Devices signed in to my account")

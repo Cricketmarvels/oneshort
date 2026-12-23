@@ -1,3 +1,4 @@
+from dataclasses import asdict
 from typing import Any
 
 from bson import ObjectId
@@ -10,12 +11,21 @@ from app.core.exceptions import NotFound
 from app.modules.cricheroes.shortlinks import expand as expand_share_link
 from app.modules.cricheroes.urls import safe_profile_url
 from app.modules.players.schemas import (
+    CareerIn,
     CricHeroesIn,
     CricHeroesStatsOut,
     PlayerProfileIn,
     PlayerPublicOut,
     PlayerSelfOut,
     PlayerStats,
+    StartingRatingOut,
+)
+from app.modules.rating_engine.starting import (
+    MODEL_VERSION,
+    QUESTIONS_VERSION,
+    BattingCareer,
+    BowlingCareer,
+    starting_rating,
 )
 from app.modules.search.indexer import SearchIndexer
 
@@ -40,6 +50,30 @@ def stats_out(raw: dict[str, Any] | None) -> PlayerStats:
 def cricheroes_stats_out(raw: dict[str, Any] | None) -> CricHeroesStatsOut | None:
     """Stored self-reported CricHeroes numbers for display (None when the player added none)."""
     return CricHeroesStatsOut(**raw) if raw else None
+
+
+def starting_rating_out(prof: dict[str, Any] | None) -> StartingRatingOut | None:
+    """Recomputed from the stored answers, so an improved model applies to everyone at once."""
+    raw = (prof or {}).get("career")
+    if not raw:
+        return None
+    career = CareerIn(**raw["answers"])
+    est = starting_rating(
+        career.role.value,
+        career.matches,
+        career.years_playing,
+        BattingCareer(**career.batting.model_dump()) if career.batting else None,
+        BowlingCareer(**career.bowling.model_dump()) if career.bowling else None,
+        career.catches,
+    )
+    if est is None:
+        return None
+    return StartingRatingOut(
+        **asdict(est),
+        career=career,
+        updated_at=raw["updated_at"],
+        new_questions=int(raw.get("questions", 1)) < QUESTIONS_VERSION,
+    )
 
 
 class PlayerService:
@@ -123,6 +157,50 @@ class PlayerService:
             request_id=user.request_id,
         )
         return await self.me(user)
+
+    async def save_career(self, user: CurrentUser, data: CareerIn) -> StartingRatingOut:
+        """Store the player's career numbers, and the role and years that go with them, then rate them."""
+        prof = await self.get_profile(user.id)
+        if not prof:
+            raise NotFound("Create your player profile first", code="PLAYER_PROFILE_REQUIRED")
+        now = utcnow()
+        before = [prof.get("primary_role"), *prof.get("secondary_roles", [])]
+        others = [r for r in dict.fromkeys(before) if r and r != data.role.value]
+        career = {
+            "answers": data.model_dump(mode="json", exclude_none=True),
+            "updated_at": now,
+            "questions": QUESTIONS_VERSION,  # which set of questions this player has been asked
+        }
+        await self.col.update_one(
+            {"user_id": user.id},
+            {
+                "$set": {
+                    "career": career,
+                    "primary_role": data.role.value,
+                    "secondary_roles": others,
+                    "experience_years": data.years_playing,
+                    "updated_at": now,
+                }
+            },
+        )
+        await self.c.mongo["users"].update_one(
+            {"_id": user.id}, {"$set": {"playing_roles": [data.role.value, *others], "updated_at": now}}
+        )
+        await self.c.audit.log(
+            actor_id=user.id,
+            action="player.career_saved",
+            entity_type="user",
+            entity_id=user.id,
+            new_value={"model": MODEL_VERSION},
+            request_id=user.request_id,
+        )
+        await SearchIndexer(self.c.mongo).index_user(user.id)
+        out = starting_rating_out({"career": career})
+        assert out is not None  # CareerIn guarantees at least one number
+        return out
+
+    async def delete_career(self, user: CurrentUser) -> None:
+        await self.col.update_one({"user_id": user.id}, {"$unset": {"career": ""}, "$set": {"updated_at": utcnow()}})
 
     async def me(self, user: CurrentUser) -> PlayerSelfOut:
         prof = await self.get_profile(user.id)

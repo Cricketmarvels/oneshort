@@ -9,7 +9,7 @@ Security notes
 
 import uuid
 from datetime import timedelta
-from typing import Any
+from typing import Any, Literal
 
 from bson import ObjectId
 from pymongo.errors import DuplicateKeyError
@@ -63,10 +63,11 @@ class AuthService:
     async def _issue_otp(
         self,
         mobile: str,
-        purpose: OtpPurpose,
+        purpose: OtpPurpose | Literal["verify_phone"],
         channel: OtpChannel = "sms",
         ip: str | None = None,
         deliver: bool = True,
+        expose_test: bool = False,
     ) -> OtpSentOut:
         await enforce_send_budgets(self.c, mobile, ip, channel)
         if channel == "whatsapp" and not self.c.whatsapp.configured:
@@ -127,7 +128,8 @@ class AuthService:
                 await self.otps.delete_one({"kind": "send_slot", "mobile_number": mobile})  # let them retry now
                 raise
             expose = self.c.otp_sender.exposes_code and (
-                (self.s.is_dev_like and self.s.dev_otp_in_response)
+                expose_test  # confirm-my-number on a test site (see auth/phone_confirm.py)
+                or (self.s.is_dev_like and self.s.dev_otp_in_response)
                 or (
                     purpose in ("register", "login")
                     and self._is_tester_number(mobile)

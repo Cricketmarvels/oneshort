@@ -1,15 +1,25 @@
 """Captain invite links ("add yourself to the squad"). See service.py for the flow."""
 
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi.concurrency import run_in_threadpool
 
 from app.api.dependencies import CaptainDep, ContainerDep, MatchmakerDep, OptionalUserDep, UserDep
 from app.common.response import ERROR_RESPONSES, Envelope, ok
 from app.common.types import parse_object_id
 from app.core.exceptions import AppError
+from app.infrastructure.integrations.storage import load_media
 from app.modules.auth.schemas import TokenOut
-from app.modules.joinlinks.schemas import InviteLinkOut, InviteRegisterIn, JoinIn, JoinPreviewOut, JoinResultOut
+from app.modules.joinlinks.card import render
+from app.modules.joinlinks.schemas import (
+    InviteLinkOut,
+    InviteRegisterIn,
+    JoinIn,
+    JoinMapOut,
+    JoinPreviewOut,
+    JoinResultOut,
+)
 from app.modules.joinlinks.service import JoinLinkService
 
 router = APIRouter(tags=["Invite links"], responses=ERROR_RESPONSES)
@@ -41,6 +51,34 @@ async def revoke_invite_link(match_id: str, user: UserDep, svc: Svc) -> None:
 )
 async def join_preview(code: str, svc: Svc, user: OptionalUserDep) -> Envelope[JoinPreviewOut]:
     return ok(await svc.preview(code, user))
+
+
+@router.get(
+    "/join/{code}/map", response_model=Envelope[JoinMapOut], summary="Maps link for the ground (live links only)"
+)
+async def join_map(code: str, svc: Svc) -> Envelope[JoinMapOut]:
+    return ok(await svc.map_link(code))
+
+
+@router.get(
+    "/join/{code}/card.png",
+    response_class=Response,
+    responses={200: {"content": {"image/png": {}}}},
+    summary="Picture for the shared link: team, match, when, area and spots left (no exact venue)",
+)
+async def join_card(
+    code: str,
+    svc: Svc,
+    layout: Annotated[
+        Literal["wide", "list"], Query(description="wide = link preview, list = tall squad list")
+    ] = "wide",
+) -> Response:
+    preview, squad = await svc.preview(code), await svc.card_squad(code)
+    photos: str | dict[str, bytes] = svc.c.settings.local_upload_dir
+    if svc.c.settings.storage_provider == "mongo":
+        photos = await load_media(svc.c.mongo, [r.photo_key for r in squad if r.photo_key])
+    png = await run_in_threadpool(render, preview, squad, layout, photos)
+    return Response(png, media_type="image/png", headers={"Cache-Control": "public, max-age=120"})
 
 
 @router.post("/join/{code}", response_model=Envelope[JoinResultOut], summary="Add myself to the team and match squad")

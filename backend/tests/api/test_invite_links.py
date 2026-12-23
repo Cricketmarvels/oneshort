@@ -25,9 +25,19 @@ async def test_invite_link_register_join_and_revoke(client: httpx.AsyncClient) -
     assert r.status_code == 200, r.text
     link = r.json()["data"]
     code = link["code"]
-    assert link["path"] == f"/join/{code}" and "Knights IL" in link["message"] and link["uses"] == 0
+    assert link["path"] == f"/join/{code}" and link["uses"] == 0
     assert "First come, first served" in link["message"]
-    assert "In so far:\n1) " in link["message"] and "(C)" in link["message"]  # the captain is already in the squad
+    # the picture carries the match and the squad; the text is only the ground and the call to join
+    assert link["message"] == "Tap to join the squad. First come, first served 👇"
+    assert link["location"] and link["map_path"] == f"/map/{link['code']}"
+    where = (await client.get(f"{API}/join/{link['code']}/map")).json()[
+        "data"
+    ]  # no sign-in: it is tapped from WhatsApp
+    assert (
+        where["url"].startswith("https://www.google.com/maps/search/?api=1&query=")
+        and where["name"] == link["location"]
+    )
+    assert "In so far" not in link["message"] and "(C)" not in link["message"]
     again = (await client.post(f"{API}/matches/{match_id}/invite-link", headers=cap.h)).json()["data"]
     assert again["code"] == code  # reused, not regenerated
 
@@ -92,14 +102,61 @@ async def test_invite_link_register_join_and_revoke(client: httpx.AsyncClient) -
     assert any(m["user"]["full_name"] == "Regular IL" and m["status"] == "active" for m in members)
     after = (await client.post(f"{API}/matches/{match_id}/invite-link", headers=cap.h)).json()["data"]
     assert after["uses"] == 1 and after["joined"] == ["Regular IL"]
-    assert (
-        "2) Regular IL\n\n──────────\n\nTap to join" in after["message"]
-    )  # the group sees the whole squad: captain first, then joiners
+    assert "Regular IL" not in after["message"]  # the squad is in the picture now, not the text
 
     assert (await client.delete(f"{API}/matches/{match_id}/invite-link", headers=cap.h)).status_code == 204
     assert (await client.get(f"{API}/join/{code}")).json()["data"]["status"] == "closed"
+    assert (
+        await client.get(f"{API}/join/{code}/map")
+    ).status_code == 404  # a switched-off link stops giving the ground
     stranger = await player(client, "Late IL", "batsman", SECTOR_18)
     late = await client.post(f"{API}/join/{code}", headers=stranger.h, json={})
     assert late.status_code == 422 and late.json()["error"]["code"] == "INVITE_CLOSED"
     other = await player(client, "Nosy IL", "batsman", SECTOR_18)
     assert (await client.post(f"{API}/matches/{match_id}/invite-link", headers=other.h)).status_code in (403, 404)
+
+
+async def test_link_picture_is_public_png_and_hides_nothing_new(client: httpx.AsyncClient) -> None:
+    from io import BytesIO
+
+    from PIL import Image
+
+    cap = await player(client, "Captain PIC", "all_rounder", SECTOR_18)
+    tid = await team(client, cap, "Picture XI", SECTOR_18, [])
+    match_id = (await make_match(client, cap, tid, start=future(6, 7), at=SECTOR_18, capacity=11))["id"]
+    code = (await client.post(f"{API}/matches/{match_id}/invite-link", headers=cap.h)).json()["data"]["code"]
+    r = await client.get(f"{API}/join/{code}/card.png")  # no sign-in: chat apps fetch it for the link preview
+    assert r.status_code == 200 and r.headers["content-type"] == "image/png"
+    assert "max-age" in r.headers["cache-control"]
+    img = Image.open(BytesIO(r.content))
+    assert img.size == (1200, 630) and len(r.content) < 300_000
+    assert (await client.get(f"{API}/join/nosuchcode123/card.png")).status_code == 404
+    tall = await client.get(f"{API}/join/{code}/card.png?layout=list")  # captain is in the squad, so there is a list
+    assert tall.status_code == 200 and Image.open(BytesIO(tall.content)).size[0] == 1080
+    assert Image.open(BytesIO(tall.content)).size[1] > 630
+    assert (await client.get(f"{API}/join/{code}/card.png?layout=nope")).status_code == 422
+    assert (await client.delete(f"{API}/matches/{match_id}/invite-link", headers=cap.h)).status_code == 204
+    # a switched-off link behaves like its preview: still answers, and the picture says the link is closed
+    off = (await client.get(f"{API}/join/{code}")).status_code
+    assert (await client.get(f"{API}/join/{code}/card.png")).status_code == off
+
+
+def test_picture_copes_with_long_and_odd_text() -> None:
+    from datetime import UTC, datetime
+
+    from app.modules.joinlinks.card import SquadRow, render
+    from app.modules.joinlinks.schemas import JoinPreviewOut
+
+    for title, cap_, conf, status in [
+        ("W" * 200, 11, 0, "open"),
+        ("Nets", 40, 40, "full"),
+        ("क्रिकेट 🏏", 11, 3, "expired"),
+    ]:
+        p = JoinPreviewOut(
+            team_name=title, captain_name="C", match_title=title, start_at=datetime(2026, 12, 19, 8, 30, tzinfo=UTC),
+            end_at=datetime(2026, 12, 19, 12, tzinfo=UTC), timezone="Asia/Kolkata", area=None, city=None, format="T20",
+            capacity=cap_, confirmed=conf, spots_left=cap_ - conf, status=status, match_id="x",
+        )  # fmt: skip
+        squad = [SquadRow(title, i == 0, "bowler", "/uploads/../../etc/passwd") for i in range(conf)]
+        for layout in ("wide", "list"):
+            assert render(p, squad, layout, "/nonexistent")[:4] == b"\x89PNG"

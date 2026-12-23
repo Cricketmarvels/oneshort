@@ -13,11 +13,18 @@ class InviteLinkOut(BaseModel):
     path: str = Field(description="App path to open, e.g. /join/AbC123xYz9")
     url: str | None = Field(description="Full link when the server knows the app's public address")
     message: str = Field(description="Ready-to-share WhatsApp group message (without the link if url is unknown)")
+    location: str | None = Field(default=None, description="Ground, area and city, for the line above the map link")
+    map_path: str | None = Field(default=None, description="App path that opens the ground in maps, e.g. /map/AbC123")
     expires_at: datetime
     uses: int
     max_uses: int
     active: bool
     joined: list[str] = Field(description="Names of players who joined via this link")
+
+
+class JoinMapOut(BaseModel):
+    url: str = Field(description="Maps link for the ground")
+    name: str
 
 
 class JoinPreviewOut(BaseModel):

@@ -11,7 +11,8 @@ from app.common.validators import LongText, ShortText
 from app.modules.competition.achievements import AchievementOut, AttendanceOut
 
 # ---------------------------------------------------------------- shared briefs
-from app.modules.players.schemas import CricHeroesStatsOut
+from app.modules.players.schemas import CricHeroesStatsOut, StartingRatingOut
+from app.modules.ratings.card_schemas import RatingCardOut, SkillVoteIn
 from app.modules.users.schemas import PublicUserOut
 
 
@@ -249,6 +250,12 @@ class PlayerRatingOut(BaseModel):
     user: PublicUserOut
     bio: str | None = None
     cricheroes_stats: CricHeroesStatsOut | None = None
+    card: RatingCardOut = Field(description="The rating shown to people, out of 10, from every source")
+    can_rate: bool = Field(description="The viewer captains or plays alongside this player")
+    my_vote: SkillVoteIn | None = None
+    starting_rating: StartingRatingOut | None = Field(
+        default=None, description="Estimate from self-reported career numbers; never ranked"
+    )
     locality: str | None
     primary_role: str | None
     batting_style: str | None
@@ -328,10 +335,30 @@ class LeaderboardMeta(BaseModel):
     method: str
 
 
+class EstimatedLeaderboardEntry(BaseModel):
+    """A player with no verified matches yet, placed by their out-of-10 rating card (own career answers and/or
+    captain and teammate votes). Kept apart from the verified ranking and always labelled as an estimate."""
+
+    rank: int
+    user: PublicUserOut
+    locality: str | None
+    distance_km: float | None
+    primary_role: str | None
+    score: float = Field(description="Out of 10, the same number as the player's rating card")
+    own_numbers: bool = Field(description="Includes the player's own career answers")
+    captains: int
+    teammates: int
+
+
 class PlayerLeaderboardOut(BaseModel):
     data: list[PlayerLeaderboardEntry]
     me: PlayerLeaderboardEntry | None
     meta: LeaderboardMeta
+    estimated: list[EstimatedLeaderboardEntry] = Field(
+        default_factory=list, description="Not yet verified: rated from career answers and votes (first page only)"
+    )
+    estimated_me: EstimatedLeaderboardEntry | None = None
+    estimated_total: int = 0
 
 
 class TeamLeaderboardEntry(BaseModel):
@@ -406,6 +433,10 @@ class NearbyPlayerOut(BaseModel):
     rating: RatingBrief | None = Field(description="None until the player has a verified match")
     verified_matches: int
     available_this_week: bool
+    free_start_at: datetime | None = Field(
+        default=None, description="With available_on: when their shared availability starts that day"
+    )
+    free_end_at: datetime | None = Field(default=None, description="With available_on: when it ends")
     teams: list[str]
     has_cricheroes: bool = Field(
         default=False, description="Player linked a CricHeroes profile (open their OneShort profile to view it)"

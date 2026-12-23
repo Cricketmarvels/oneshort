@@ -242,6 +242,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/phone/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Text a code to the number I want to add */
+        post: operations["phone_start_api_v1_auth_phone_start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/phone/message/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Get a short code to send to OneShort on WhatsApp, which proves my number */
+        post: operations["phone_message_start_api_v1_auth_phone_message_start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/phone/message/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Has my WhatsApp message arrived and confirmed my number? */
+        get: operations["phone_message_status_api_v1_auth_phone_message_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/phone/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm my number with the code */
+        post: operations["phone_confirm_api_v1_auth_phone_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/refresh": {
         parameters: {
             query?: never;
@@ -287,6 +355,23 @@ export interface paths {
         put?: never;
         /** Reset password using an OTP */
         post: operations["reset_password_api_v1_auth_reset_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/change-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Change my password (needs the current one); signs out my other devices */
+        post: operations["change_my_password_api_v1_auth_change_password_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -358,6 +443,23 @@ export interface paths {
         post?: never;
         /** Delete my account (anonymises personal data) */
         delete: operations["delete_me_api_v1_users_me_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/home-area": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set where I play (from place search) */
+        put: operations["put_home_area_api_v1_users_me_home_area_put"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -613,6 +715,161 @@ export interface paths {
         /** Update a privacy request */
         post: operations["resolve_api_v1_admin_privacy_requests__request_id__resolve_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/presence/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record that this device opened OneShort */
+        post: operations["record_open_api_v1_presence_open_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/presence/invite/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who a personal link is for */
+        get: operations["resolve_invite_api_v1_presence_invite__token__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/presence/recent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Latest app opens */
+        get: operations["recent_api_v1_admin_presence_recent_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/presence/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Opens today and this week */
+        get: operations["stats_api_v1_admin_presence_stats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Personal links */
+        get: operations["list_invites_api_v1_admin_invites_get"];
+        put?: never;
+        /** Create a personal link */
+        post: operations["create_invite_api_v1_admin_invites_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/invites/from-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A personal link for every account */
+        post: operations["bulk_invites_api_v1_admin_invites_from_accounts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/invites/{invite_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke a link */
+        post: operations["revoke_invite_api_v1_admin_invites__invite_id__revoke_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/presence/push/vapid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Web Push public key */
+        get: operations["vapid_api_v1_admin_presence_push_vapid_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/presence/push/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Get pushes on this device */
+        post: operations["subscribe_api_v1_admin_presence_push_subscriptions_post"];
+        /** Stop pushes on this device */
+        delete: operations["unsubscribe_api_v1_admin_presence_push_subscriptions_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1517,6 +1774,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/players/me/career": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save my career numbers and get a starting rating (self-reported, never ranked) */
+        put: operations["put_career_api_v1_players_me_career_put"];
+        post?: never;
+        /** Remove my career numbers and starting rating */
+        delete: operations["delete_career_api_v1_players_me_career_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/players/{player_id}": {
         parameters: {
             query?: never;
@@ -1575,7 +1850,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Chat for an accepted invitation */
+        /** Chat for an invitation */
         get: operations["thread_api_v1_invitations__invitation_id__chat_get"];
         put?: never;
         /** Send a chat message */
@@ -1741,6 +2016,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/captains/me/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Turn on captain tools for my account (switch from player to captain hub) */
+        post: operations["enable_me_api_v1_captains_me_enable_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/captains/{captain_id}": {
         parameters: {
             query?: never;
@@ -1752,6 +2044,58 @@ export interface paths {
         get: operations["get_captain_api_v1_captains__captain_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/teams/{team_id}/invite-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Get the team's invite link (made on first use) */
+        post: operations["link_get_or_create_api_v1_teams__team_id__invite_link_post"];
+        /** Turn the team's invite link off */
+        delete: operations["link_turn_off_api_v1_teams__team_id__invite_link_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team-links/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a team invite link leads to (public) */
+        get: operations["link_preview_api_v1_team_links__code__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team-links/{code}/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Join the team this link is for */
+        post: operations["link_join_api_v1_team_links__code__join_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2129,6 +2473,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/join/{code}/map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Maps link for the ground (live links only) */
+        get: operations["join_map_api_v1_join__code__map_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/join/{code}/card.png": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Picture for the shared link: team, match, when, area and spots left (no exact venue) */
+        get: operations["join_card_api_v1_join__code__card_png_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/invite-register": {
         parameters: {
             query?: never;
@@ -2140,6 +2518,58 @@ export interface paths {
         put?: never;
         /** Register via a captain's invite link (password account) */
         post: operations["invite_register_api_v1_auth_invite_register_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/teams/{team_id}/record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Team win/loss record */
+        get: operations["get_record_api_v1_teams__team_id__record_get"];
+        /** Set the team's record before OneShort */
+        put: operations["put_record_api_v1_teams__team_id__record_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/matches/awaiting-result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My finished matches that still need a result (for the after-match pop-up) */
+        get: operations["get_awaiting_api_v1_matches_awaiting_result_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/matches/{match_id}/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Record how my team did */
+        put: operations["put_result_api_v1_matches__match_id__result_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2524,6 +2954,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/requests/incoming": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Join requests waiting on me */
+        get: operations["list_incoming_api_v1_requests_incoming_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/requests/incoming/{kind}/{request_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve a join request */
+        post: operations["approve_request_api_v1_requests_incoming__kind___request_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/requests/incoming/{kind}/{request_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject a join request */
+        post: operations["reject_request_api_v1_requests_incoming__kind___request_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/matches/{match_id}/expenses": {
         parameters: {
             query?: never;
@@ -2605,6 +3086,23 @@ export interface paths {
         put?: never;
         /** Create or refresh the draft settlement (captain reviews before publishing) */
         post: operations["create_settlement_api_v1_matches__match_id__settlements_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/matches/{match_id}/settlements/status-quo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Drop the revision in progress and go back to the split as it was shared */
+        post: operations["status_quo_api_v1_matches__match_id__settlements_status_quo_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2741,6 +3239,23 @@ export interface paths {
         put?: never;
         /** Correct an incorrectly recorded status (reason required, audited) */
         post: operations["correct_api_v1_settlements__settlement_id__payments__player_id__correct_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settlements/{settlement_id}/payments/me/paid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tell the captain I've paid (they still confirm it) */
+        post: operations["claim_paid_api_v1_settlements__settlement_id__payments_me_paid_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2938,6 +3453,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ratings/players/{player_id}/vote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Rate a player's cricket out of 10 (their captain or teammate; voting again replaces it) */
+        put: operations["put_vote_api_v1_ratings_players__player_id__vote_put"];
+        post?: never;
+        /** Take back my rating */
+        delete: operations["delete_vote_api_v1_ratings_players__player_id__vote_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications": {
         parameters: {
             query?: never;
@@ -2983,6 +3516,261 @@ export interface paths {
         put?: never;
         /** Mark all notifications read */
         post: operations["mark_all_api_v1_notifications_read_all_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/teams/{team_id}/polls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask the team which day and time to play (captain or co-captain) */
+        post: operations["create_poll_api_v1_teams__team_id__polls_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/polls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Polls of the teams I play for or run */
+        get: operations["my_polls_api_v1_polls_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/polls/{poll_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One poll with everyone's answers */
+        get: operations["get_poll_api_v1_polls__poll_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/polls/{poll_id}/vote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Answer (or change my answer) */
+        put: operations["vote_poll_api_v1_polls__poll_id__vote_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/polls/{poll_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close the poll (captain) */
+        post: operations["close_poll_api_v1_polls__poll_id__close_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/one-short/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read a request and list who would be asked (sends nothing) */
+        post: operations["preview_api_v1_one_short_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/one-short/searches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Find & Invite: start the search */
+        post: operations["start_api_v1_one_short_searches_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/one-short/searches/{search_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Live status of a search */
+        get: operations["status_api_v1_one_short_searches__search_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/matches/{match_id}/one-short": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** This match's running or latest search */
+        get: operations["for_match_api_v1_matches__match_id__one_short_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/one-short/searches/{search_id}/expand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Look wider */
+        post: operations["expand_api_v1_one_short_searches__search_id__expand_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/one-short/searches/{search_id}/extend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Give it more time */
+        post: operations["extend_api_v1_one_short_searches__search_id__extend_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/one-short/searches/{search_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop the search; confirmed players stay */
+        post: operations["cancel_api_v1_one_short_searches__search_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/one-short/invitations/{invitation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read my invitation */
+        get: operations["my_invite_api_v1_one_short_invitations__invitation_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/one-short/invitations/{invitation_id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take the place */
+        post: operations["accept_api_v1_one_short_invitations__invitation_id__accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/one-short/invitations/{invitation_id}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Say no */
+        post: operations["decline_api_v1_one_short_invitations__invitation_id__decline_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3049,6 +3837,23 @@ export interface paths {
         };
         /** Moderation overview */
         get: operations["stats_api_v1_admin_stats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One-screen summary for the owner */
+        get: operations["dashboard_api_v1_admin_dashboard_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3136,6 +3941,23 @@ export interface paths {
         put?: never;
         /** Upload an image (JPEG/PNG/WebP, max 5 MB) */
         post: operations["upload_image_api_v1_uploads_images_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/venues/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Find a city or area (Ola Maps); used at sign-up, so no sign-in needed */
+        get: operations["search_places_api_v1_venues_places_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3326,6 +4148,19 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** ActivityStats */
+        ActivityStats: {
+            /** Opens Today */
+            opens_today: number;
+            /** Opens 7D */
+            opens_7d: number;
+            /** Opens Prev 7D */
+            opens_prev_7d: number;
+            /** Installed 7D */
+            installed_7d: number;
+            /** Opens */
+            opens: components["schemas"]["DayCount"][];
+        };
         /** AddMemberIn */
         AddMemberIn: {
             /** User Id */
@@ -3341,6 +4176,24 @@ export interface components {
             player_id: string;
             /** Amount Paise */
             amount_paise: number;
+        };
+        /** AdminDashboard */
+        AdminDashboard: {
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            people: components["schemas"]["PeopleStats"];
+            activity: components["schemas"]["ActivityStats"];
+            matches: components["schemas"]["MatchStats"];
+            money: components["schemas"]["MoneyStats"];
+            one_short: components["schemas"]["OneShortStats"];
+            messages: components["schemas"]["MessageStats"];
+            /** Recent Signups */
+            recent_signups: components["schemas"]["SignupRow"][];
+            /** Upcoming Matches */
+            upcoming_matches: components["schemas"]["MatchRow"][];
         };
         /** AdminPrivacyRequestOut */
         AdminPrivacyRequestOut: {
@@ -3482,6 +4335,21 @@ export interface components {
             /** Satisfied */
             satisfied: boolean;
         };
+        /** AnswerOut */
+        AnswerOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "match" | "team";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "approved" | "rejected";
+            /** Added To Team */
+            added_to_team: boolean;
+        };
         /**
          * Attendance
          * @enum {string}
@@ -3527,6 +4395,12 @@ export interface components {
              */
             google: boolean;
             /**
+             * Mobile Login
+             * @description The login screen offers a code to the mobile number
+             * @default true
+             */
+            mobile_login: boolean;
+            /**
              * Password Signup
              * @description Create an account with email + password (no code)
              * @default true
@@ -3539,6 +4413,11 @@ export interface components {
              */
             email_test_mode: boolean;
             /**
+             * Phone Confirm
+             * @description How a signed-in player can confirm a mobile number; message = they send us a WhatsApp message; null = not available yet
+             */
+            phone_confirm?: ("whatsapp" | "sms" | "message" | "test") | null;
+            /**
              * Whatsapp Simulator
              * @description Test mode: WhatsApp messages go to the in-app simulator
              * @default false
@@ -3549,6 +4428,18 @@ export interface components {
              * @description Set during a single-sport beta: the only sport offered
              */
             beta_sport?: string | null;
+            /**
+             * One Short
+             * @description Find Player offers "One Short?" (preview and review)
+             * @default false
+             */
+            one_short: boolean;
+            /**
+             * One Short Dispatch
+             * @description "One Short?" may send invitations
+             * @default false
+             */
+            one_short_dispatch: boolean;
             /**
              * Tester Signup Prefix
              * @description Test mode: sign up with a number starting with this; the code shows on screen
@@ -3654,6 +4545,66 @@ export interface components {
             /** Note */
             note?: string | null;
         };
+        /** AwaitingResultOut */
+        AwaitingResultOut: {
+            /** Match Id */
+            match_id: string;
+            /** Title */
+            title: string;
+            /** Team Id */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+            /**
+             * Start At
+             * Format: date-time
+             */
+            start_at: string;
+            /**
+             * End At
+             * Format: date-time
+             */
+            end_at: string;
+            /**
+             * Fee Split
+             * @enum {string}
+             */
+            fee_split: "none" | "draft" | "published";
+        };
+        /** BattingCareerIn */
+        BattingCareerIn: {
+            /**
+             * Best Runs
+             * @description Best T20 score
+             */
+            best_runs?: number | null;
+            /**
+             * Best Balls
+             * @description Balls faced in that innings
+             */
+            best_balls?: number | null;
+            /** Strike Rate */
+            strike_rate?: number | null;
+            /** Fours */
+            fours?: number | null;
+            /** Sixes */
+            sixes?: number | null;
+            /**
+             * Average
+             * @description Batting average
+             */
+            average?: number | null;
+            /**
+             * Fifties
+             * @description Scores of 50 to 99
+             */
+            fifties?: number | null;
+            /**
+             * Hundreds
+             * @description Scores of 100 or more
+             */
+            hundreds?: number | null;
+        };
         /** BattingIn */
         BattingIn: {
             /** Runs */
@@ -3701,6 +4652,23 @@ export interface components {
              */
             purpose: "profile" | "team" | "team_logo" | "team_cover" | "match" | "evidence";
         };
+        /** BowlingCareerIn */
+        BowlingCareerIn: {
+            /**
+             * Best Wickets
+             * @description Wickets in the best spell
+             */
+            best_wickets?: number | null;
+            /**
+             * Best Runs
+             * @description Runs conceded in that spell
+             */
+            best_runs?: number | null;
+            /** Economy */
+            economy?: number | null;
+            /** Wickets */
+            wickets?: number | null;
+        };
         /** BowlingIn */
         BowlingIn: {
             /** Balls */
@@ -3720,6 +4688,13 @@ export interface components {
          * @enum {string}
          */
         BowlingStyle: "right_arm_fast" | "right_arm_medium" | "left_arm_fast" | "left_arm_medium" | "off_spin" | "leg_spin" | "left_arm_orthodox" | "left_arm_wrist_spin" | "none";
+        /** BulkInvitesOut */
+        BulkInvitesOut: {
+            /** Created */
+            created: number;
+            /** Existing */
+            existing: number;
+        };
         /** CancelIn */
         CancelIn: {
             /** Reason */
@@ -3779,6 +4754,24 @@ export interface components {
         CaptainProfileIn: {
             /** Bio */
             bio?: string | null;
+        };
+        /**
+         * CareerIn
+         * @description The player's own career numbers. Anything they don't know is left out; one real number is enough.
+         */
+        CareerIn: {
+            role: components["schemas"]["PlayingRole"];
+            /** Matches */
+            matches: number;
+            /** Years Playing */
+            years_playing: number;
+            batting?: components["schemas"]["BattingCareerIn"] | null;
+            bowling?: components["schemas"]["BowlingCareerIn"] | null;
+            /**
+             * Catches
+             * @description Catches taken, all matches
+             */
+            catches?: number | null;
         };
         /**
          * CarriedDueOut
@@ -3857,6 +4850,13 @@ export interface components {
          * @enum {string}
          */
         ChallengeStatus: "draft" | "pending" | "accepted" | "counter_proposed" | "confirmed" | "rejected" | "cancelled" | "completed";
+        /** ChangePasswordIn */
+        ChangePasswordIn: {
+            /** Current Password */
+            current_password: string;
+            /** New Password */
+            new_password: string;
+        };
         /** ChatMessageIn */
         ChatMessageIn: {
             /** Body */
@@ -3904,12 +4904,26 @@ export interface components {
             /** Can Send */
             can_send: boolean;
             /**
+             * Waiting
+             * @description The request has not been answered yet
+             * @default false
+             */
+            waiting: boolean;
+            /**
              * Whatsapp Url
              * @description wa.me link to the other person, only if they opted in to WhatsApp
              */
             whatsapp_url: string | null;
             /** Messages */
             messages: components["schemas"]["ChatMessageOut"][];
+        };
+        /** CloseIn */
+        CloseIn: {
+            /**
+             * Chosen Option Id
+             * @description The option the team will play, if decided
+             */
+            chosen_option_id?: string | null;
         };
         /**
          * CommitmentIn
@@ -4074,6 +5088,8 @@ export interface components {
             email: string;
             /**
              * Play As
+             * @description Captains get the team, match and challenge tools; players only the player side
+             * @default player
              * @enum {string}
              */
             play_as: "player" | "captain";
@@ -4099,6 +5115,8 @@ export interface components {
              * @description Cricket roles the player can fill (several allowed); replaces primary_role
              */
             playing_roles?: components["schemas"]["PlayingRole"][] | null;
+            /** @description Where the player plays (from place search) */
+            home_area?: components["schemas"]["HomeAreaIn"] | null;
             /**
              * Password
              * @description Test mode only: lets a tester log back in by email
@@ -4121,6 +5139,17 @@ export interface components {
             confirmed_total: number;
             /** Vacancies */
             vacancies: number;
+            /**
+             * Extras
+             * @description Finished matches only: players the captain added on the shared fee split who were never in the squad list (guests and late additions), by name
+             */
+            extras?: string[];
+            /**
+             * Played Total
+             * @description Finished matches only: squad players plus the extras
+             * @default 0
+             */
+            played_total: number;
         };
         /** ConfirmIn */
         ConfirmIn: {
@@ -4509,6 +5538,13 @@ export interface components {
             /** Unread Notifications */
             unread_notifications: number;
         };
+        /** DayCount */
+        DayCount: {
+            /** Day */
+            day: string;
+            /** Count */
+            count: number;
+        };
         /** DeleteAccountIn */
         DeleteAccountIn: {
             /**
@@ -4605,6 +5641,8 @@ export interface components {
              * @default Asia/Kolkata
              */
             timezone: string;
+            /** @description Where the player plays (from place search) */
+            home_area?: components["schemas"]["HomeAreaIn"] | null;
         };
         /** EmailResetStartIn */
         EmailResetStartIn: {
@@ -4668,11 +5706,14 @@ export interface components {
             /** Code */
             code: string;
         };
+        Envelope_AdminDashboard_: unknown;
         Envelope_AdminReportOut_: unknown;
         Envelope_AdminStats_: unknown;
         Envelope_AgreementOut_: unknown;
+        Envelope_AnswerOut_: unknown;
         Envelope_AuthOptionsOut_: unknown;
         Envelope_AvailabilityOut_: unknown;
+        Envelope_BulkInvitesOut_: unknown;
         Envelope_CaptainDashboardOut_: unknown;
         Envelope_CaptainOut_: unknown;
         Envelope_ChallengeOut_: unknown;
@@ -4693,23 +5734,37 @@ export interface components {
         Envelope_HomeOut_: unknown;
         Envelope_InvitationOut_: unknown;
         Envelope_InviteLinkOut_: unknown;
+        Envelope_InviteOut_: unknown;
+        Envelope_InviteResolveOut_: unknown;
+        Envelope_JoinMapOut_: unknown;
         Envelope_JoinPreviewOut_: unknown;
         Envelope_JoinResultOut_: unknown;
         Envelope_LegalDocOut_: unknown;
         Envelope_MatchOut_: unknown;
+        Envelope_MatchResultOut_: unknown;
         Envelope_MyAgreementsOut_: unknown;
         Envelope_NearbyRacketPlayerOut_: unknown;
         Envelope_NotifySquadOut_: unknown;
+        Envelope_OneShortInviteOut_: unknown;
+        Envelope_OneShortPreviewOut_: unknown;
+        Envelope_OneShortSearchOut_: unknown;
+        Envelope_OpenOut_: unknown;
         Envelope_OtpSentOut_: unknown;
         Envelope_PaymentRecordOut_: unknown;
+        Envelope_PhoneCodeOut_: unknown;
+        Envelope_PhoneMessageOut_: unknown;
+        Envelope_PhoneMessageStatusOut_: unknown;
         Envelope_PlayRequestOut_: unknown;
         Envelope_PlayerDashboardOut_: unknown;
         Envelope_PlayerPublicOut_: unknown;
         Envelope_PlayerRatingOut_: unknown;
         Envelope_PlayerSelfOut_: unknown;
+        Envelope_PollOut_: unknown;
         Envelope_PostOut_: unknown;
+        Envelope_PresenceStats_: unknown;
         Envelope_PrivacyRequestOut_: unknown;
         Envelope_RacketProfileOut_: unknown;
+        Envelope_RatingCardOut_: unknown;
         Envelope_RatingOut_: unknown;
         Envelope_RegisterOut_: unknown;
         Envelope_RemindAllOut_: unknown;
@@ -4720,19 +5775,28 @@ export interface components {
         Envelope_SettlementOut_: unknown;
         Envelope_ShareOut_: unknown;
         Envelope_SpendOut_: unknown;
+        Envelope_StartingRatingOut_: unknown;
         Envelope_TeamCompareOut_: unknown;
         Envelope_TeamDashboardOut_: unknown;
+        Envelope_TeamInviteLinkOut_: unknown;
+        Envelope_TeamLinkJoinOut_: unknown;
+        Envelope_TeamLinkPreviewOut_: unknown;
         Envelope_TeamOut_: unknown;
+        Envelope_TeamRecordOut_: unknown;
         Envelope_TokenOut_: unknown;
         Envelope_UnifiedSearchOut_: unknown;
+        Envelope_Union_OneShortSearchOut__NoneType__: unknown;
         Envelope_Union_RacketProfileOut__NoneType__: unknown;
         Envelope_UploadOut_: unknown;
         Envelope_UserOut_: unknown;
+        Envelope_VapidOut_: unknown;
         Envelope_VenueSearchOut_: unknown;
         Envelope_WhatsAppTestOut_: unknown;
         Envelope_dict_str__Any__: unknown;
+        Envelope_int_: unknown;
         Envelope_list_AdminPrivacyRequestOut__: unknown;
         Envelope_list_AvailabilityOut__: unknown;
+        Envelope_list_AwaitingResultOut__: unknown;
         Envelope_list_BlockedUserOut__: unknown;
         Envelope_list_ChallengeOut__: unknown;
         Envelope_list_CommunityMemberOut__: unknown;
@@ -4743,12 +5807,17 @@ export interface components {
         Envelope_list_ExpenseOut__: unknown;
         Envelope_list_FeeDueOut__: unknown;
         Envelope_list_FixtureOut__: unknown;
+        Envelope_list_IncomingRequestOut__: unknown;
         Envelope_list_InvitationOut__: unknown;
         Envelope_list_InvitationResultItem__: unknown;
+        Envelope_list_InviteOut__: unknown;
+        Envelope_list_LocationOut__: unknown;
         Envelope_list_NearbyPlayerOut__: unknown;
         Envelope_list_NearbyRacketPlayerOut__: unknown;
+        Envelope_list_OpenEventOut__: unknown;
         Envelope_list_OtherDueOut__: unknown;
         Envelope_list_PlayRequestOut__: unknown;
+        Envelope_list_PollOut__: unknown;
         Envelope_list_PreviousDueOut__: unknown;
         Envelope_list_PrivacyRequestOut__: unknown;
         Envelope_list_RateableOut__: unknown;
@@ -4778,6 +5847,43 @@ export interface components {
             error: components["schemas"]["ErrorBody"];
             /** Request Id */
             request_id?: string | null;
+        };
+        /** EstimateOut */
+        EstimateOut: {
+            /** Rating */
+            rating: number;
+            /** Rd */
+            rd: number;
+        };
+        /**
+         * EstimatedLeaderboardEntry
+         * @description A player with no verified matches yet, placed by their out-of-10 rating card (own career answers and/or
+         *     captain and teammate votes). Kept apart from the verified ranking and always labelled as an estimate.
+         */
+        EstimatedLeaderboardEntry: {
+            /** Rank */
+            rank: number;
+            user: components["schemas"]["PublicUserOut"];
+            /** Locality */
+            locality: string | null;
+            /** Distance Km */
+            distance_km: number | null;
+            /** Primary Role */
+            primary_role: string | null;
+            /**
+             * Score
+             * @description Out of 10, the same number as the player's rating card
+             */
+            score: number;
+            /**
+             * Own Numbers
+             * @description Includes the player's own career answers
+             */
+            own_numbers: boolean;
+            /** Captains */
+            captains: number;
+            /** Teammates */
+            teammates: number;
         };
         /**
          * ExpenseCategory
@@ -5042,6 +6148,24 @@ export interface components {
             /** Last */
             last: components["schemas"]["FixtureOut"][];
         };
+        /**
+         * HomeAreaIn
+         * @description Where a player plays, picked from the place search (GET /venues/places). The point is stored on the
+         *     player profile for nearby search and never shown to others; the city and area are public.
+         */
+        HomeAreaIn: {
+            /** City */
+            city: string;
+            /**
+             * Locality
+             * @description Neighbourhood, e.g. 'Sector 62'
+             */
+            locality?: string | null;
+            /** Lat */
+            lat: number;
+            /** Lng */
+            lng: number;
+        };
         /** HomeOut */
         HomeOut: {
             /** Greeting Name */
@@ -5053,6 +6177,12 @@ export interface components {
             /** Has Location */
             has_location: boolean;
             rating: components["schemas"]["RatingBrief"] | null;
+            starting_rating: components["schemas"]["StartingRatingOut"] | null;
+            rating_card: components["schemas"]["RatingCardOut"];
+            /** Career Prompt */
+            career_prompt: boolean;
+            /** Primary Role */
+            primary_role: string | null;
             /** Verified Matches */
             verified_matches: number;
             /** Rank City */
@@ -5076,6 +6206,50 @@ export interface components {
             spotlight: components["schemas"]["SpotlightOut"] | null;
             /** Managed Team Ids */
             managed_team_ids: string[];
+        };
+        /** IncomingRequestOut */
+        IncomingRequestOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "match" | "team";
+            /** Id */
+            id: string;
+            /** Player Id */
+            player_id: string;
+            /** Player Name */
+            player_name: string;
+            /** Player Image */
+            player_image: string | null;
+            /** Player Role */
+            player_role: string | null;
+            /** Player City */
+            player_city: string | null;
+            /** Team Id */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+            /** In Team */
+            in_team: boolean;
+            /** Match Id */
+            match_id: string | null;
+            /** Match Title */
+            match_title: string | null;
+            /** Match Start At */
+            match_start_at: string | null;
+            /** Ground */
+            ground: string | null;
+            /** Squad Confirmed */
+            squad_confirmed: number | null;
+            /** Squad Capacity */
+            squad_capacity: number | null;
+            /** Message */
+            message: string | null;
+            /** Tentative Note */
+            tentative_note: string | null;
+            /** Asked At */
+            asked_at: string | null;
         };
         /** InningsIn */
         InningsIn: {
@@ -5197,7 +6371,7 @@ export interface components {
             commitment_note?: string | null;
             /**
              * Can Chat
-             * @description Captain and player can chat once the invitation is accepted
+             * @description Captain and player can chat while the request is waiting, accepted or confirmed
              * @default false
              */
             can_chat: boolean;
@@ -5225,6 +6399,18 @@ export interface components {
          * @enum {string}
          */
         InvitationStatus: "pending" | "accepted" | "rejected" | "expired" | "cancelled" | "confirmed";
+        /** InviteIn */
+        InviteIn: {
+            /** Name */
+            name: string;
+            /** Greeting */
+            greeting?: string | null;
+            /**
+             * User Id
+             * @description Link this personal link to an existing account
+             */
+            user_id?: string | null;
+        };
         /** InviteItem */
         InviteItem: {
             /** Player Id */
@@ -5253,6 +6439,16 @@ export interface components {
              */
             message: string;
             /**
+             * Location
+             * @description Ground, area and city, for the line above the map link
+             */
+            location?: string | null;
+            /**
+             * Map Path
+             * @description App path that opens the ground in maps, e.g. /map/AbC123
+             */
+            map_path?: string | null;
+            /**
              * Expires At
              * Format: date-time
              */
@@ -5268,6 +6464,32 @@ export interface components {
              * @description Names of players who joined via this link
              */
             joined: string[];
+        };
+        /** InviteOut */
+        InviteOut: {
+            /** Id */
+            id: string;
+            /** Token */
+            token: string;
+            /** Url */
+            url: string;
+            /** Name */
+            name: string;
+            /** Greeting */
+            greeting: string | null;
+            /** User Id */
+            user_id: string | null;
+            /** Opens */
+            opens: number;
+            /** Last Opened At */
+            last_opened_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Revoked At */
+            revoked_at: string | null;
         };
         /** InviteRegisterIn */
         InviteRegisterIn: {
@@ -5286,6 +6508,23 @@ export interface components {
             password: string;
             /** City */
             city?: string | null;
+        };
+        /** InviteResolveOut */
+        InviteResolveOut: {
+            /** Name */
+            name: string;
+            /** Greeting */
+            greeting: string | null;
+        };
+        /** JoinMapOut */
+        JoinMapOut: {
+            /**
+             * Url
+             * @description Maps link for the ground
+             */
+            url: string;
+            /** Name */
+            name: string;
         };
         /** JoinPreviewOut */
         JoinPreviewOut: {
@@ -5410,6 +6649,24 @@ export interface components {
             effective_date: string;
             /** Sections */
             sections: components["schemas"]["AgreementSection"][];
+        };
+        /**
+         * LocationOut
+         * @description A place a player can pick as where they play: shown as label + detail, saved as city/locality/point.
+         */
+        LocationOut: {
+            /** Label */
+            label: string;
+            /** Detail */
+            detail: string;
+            /** City */
+            city: string;
+            /** Locality */
+            locality: string | null;
+            /** Lat */
+            lat: number;
+            /** Lng */
+            lng: number;
         };
         /**
          * ManualDueIn
@@ -5542,6 +6799,12 @@ export interface components {
              * @default true
              */
             publish: boolean;
+            /**
+             * Open To Outside
+             * @description Look for players from outside: nearby players see this team as looking
+             * @default false
+             */
+            open_to_outside: boolean;
         };
         /** MatchOut */
         MatchOut: {
@@ -5557,6 +6820,11 @@ export interface components {
             team_logo: string | null;
             /** Cover Image */
             cover_image?: string | null;
+            /**
+             * Open To Outside
+             * @default false
+             */
+            open_to_outside: boolean;
             captain: components["schemas"]["PublicUserOut"];
             /** Title */
             title: string;
@@ -5601,6 +6869,8 @@ export interface components {
             my_invitation_id: string | null;
             /** My Invitation Status */
             my_invitation_status: string | null;
+            /** My Invitation Direction */
+            my_invitation_direction?: string | null;
             /** My Contribution Type */
             my_contribution_type: string | null;
             /** Cancelled Reason */
@@ -5613,6 +6883,75 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** MatchResultIn */
+        MatchResultIn: {
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "won" | "lost" | "tied" | "no_result";
+        };
+        /** MatchResultOut */
+        MatchResultOut: {
+            /** Match Id */
+            match_id: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "won" | "lost" | "tied" | "no_result";
+            /** Team Id */
+            team_id: string;
+            /**
+             * Fee Split
+             * @description So the app knows whether to offer a fee split
+             * @enum {string}
+             */
+            fee_split: "none" | "draft" | "published";
+        };
+        /** MatchRow */
+        MatchRow: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /**
+             * Start At
+             * Format: date-time
+             */
+            start_at: string;
+            /** Ground */
+            ground: string | null;
+            /** Confirmed */
+            confirmed: number;
+            /** Capacity */
+            capacity: number;
+            /** Status */
+            status: string;
+        };
+        /** MatchStats */
+        MatchStats: {
+            /** Upcoming */
+            upcoming: number;
+            /** Next 7D */
+            next_7d: number;
+            /** Short Now */
+            short_now: number;
+            /** Places Open */
+            places_open: number;
+            /** Created 7D */
+            created_7d: number;
+            /** Created Prev 7D */
+            created_prev_7d: number;
+            /** Completed 30D */
+            completed_30d: number;
+            /** Cancelled 30D */
+            cancelled_30d: number;
+            /** Teams */
+            teams: number;
+            /** Teams New 7D */
+            teams_new_7d: number;
         };
         /**
          * MatchStatus
@@ -5644,6 +6983,11 @@ export interface components {
              * @description Match photo (uploaded); null removes
              */
             cover_image?: string | null;
+            /**
+             * Open To Outside
+             * @description Look for players from outside: on shows this team to nearby players, off hides it
+             */
+            open_to_outside?: boolean | null;
             /** Reschedule Reason */
             reschedule_reason?: string | null;
             /**
@@ -5661,6 +7005,17 @@ export interface components {
              */
             role: "admin" | "moderator" | "member";
         };
+        /** MessageStats */
+        MessageStats: {
+            /** Notifications 7D */
+            notifications_7d: number;
+            /** Notifications Read 7D */
+            notifications_read_7d: number;
+            /** Whatsapp 7D */
+            whatsapp_7d: components["schemas"]["NamedCount"][];
+            /** Push Devices */
+            push_devices: number;
+        };
         /** ModerateRatingIn */
         ModerateRatingIn: {
             /**
@@ -5676,6 +7031,25 @@ export interface components {
          * @enum {string}
          */
         ModerationAction: "warning" | "temp_suspend" | "permanent_suspend" | "restrict_matchmaking" | "lift_restrictions";
+        /** MoneyStats */
+        MoneyStats: {
+            /** Billed Paise */
+            billed_paise: number;
+            /** Paid Paise */
+            paid_paise: number;
+            /** Pending Paise */
+            pending_paise: number;
+            /** Disputed Paise */
+            disputed_paise: number;
+            /** Pending Players */
+            pending_players: number;
+            /** Claims Waiting */
+            claims_waiting: number;
+            /** Earlier Dues Paise */
+            earlier_dues_paise: number;
+            /** Splits */
+            splits: number;
+        };
         /** MonthSpendOut */
         MonthSpendOut: {
             /**
@@ -5704,6 +7078,13 @@ export interface components {
             /** Acceptances */
             acceptances: components["schemas"]["AcceptanceOut"][];
         };
+        /** NamedCount */
+        NamedCount: {
+            /** Name */
+            name: string;
+            /** Count */
+            count: number;
+        };
         /** NearbyPlayerOut */
         NearbyPlayerOut: {
             user: components["schemas"]["PublicUserOut"];
@@ -5728,6 +7109,16 @@ export interface components {
             verified_matches: number;
             /** Available This Week */
             available_this_week: boolean;
+            /**
+             * Free Start At
+             * @description With available_on: when their shared availability starts that day
+             */
+            free_start_at?: string | null;
+            /**
+             * Free End At
+             * @description With available_on: when it ends
+             */
+            free_end_at?: string | null;
             /** Teams */
             teams: string[];
             /**
@@ -5847,6 +7238,11 @@ export interface components {
              * @description WhatsApp updates (invites, match changes, fee reminders). null = not chosen: updates are ON by default. false = switched off. Only an explicit true also lets accepted teammates open a WhatsApp chat with you.
              */
             whatsapp?: boolean | null;
+            /**
+             * Whatsapp Contact
+             * @description Captains may contact you on WhatsApp (a wa.me link to your number on Find players and in invite chats). null = not chosen: falls back to an explicit whatsapp=true. Independent of WhatsApp updates.
+             */
+            whatsapp_contact?: boolean | null;
             /** Muted Types */
             muted_types?: components["schemas"]["NotificationType"][];
         };
@@ -5854,7 +7250,7 @@ export interface components {
          * NotificationType
          * @enum {string}
          */
-        NotificationType: "player_invitation" | "team_invitation" | "join_request" | "invitation_accepted" | "invitation_rejected" | "invitation_cancelled" | "match_confirmed" | "match_reminder" | "match_cancelled" | "match_rescheduled" | "match_update" | "player_replaced" | "player_withdrew" | "settlement_created" | "payment_marked_paid" | "payment_status_changed" | "payment_reminder" | "payment_dispute" | "fee_discussion" | "rating_received" | "rating_request" | "report_update" | "team_membership" | "moderation" | "team_challenge" | "challenge_accepted" | "challenge_counter" | "challenge_confirmed" | "challenge_rejected" | "challenge_cancelled" | "result_submitted" | "result_confirmed" | "result_disputed" | "rating_updated" | "chat_message" | "community_announcement" | "community_join_request" | "community_membership";
+        NotificationType: "player_invitation" | "one_short_invite" | "one_short_filled" | "one_short_update" | "teammate_invited" | "team_invitation" | "join_request" | "squad_joined" | "invitation_accepted" | "invitation_rejected" | "invitation_cancelled" | "match_confirmed" | "match_reminder" | "match_starting" | "match_cancelled" | "match_rescheduled" | "match_update" | "player_replaced" | "player_withdrew" | "settlement_created" | "payment_marked_paid" | "payment_claimed" | "payment_status_changed" | "payment_reminder" | "payment_dispute" | "fee_discussion" | "rating_received" | "rating_request" | "report_update" | "team_membership" | "team_role" | "team_poll" | "moderation" | "team_challenge" | "challenge_accepted" | "challenge_counter" | "challenge_confirmed" | "challenge_rejected" | "challenge_cancelled" | "result_submitted" | "result_confirmed" | "result_disputed" | "rating_updated" | "chat_message" | "community_announcement" | "community_join_request" | "community_membership";
         /** NotifySquadIn */
         NotifySquadIn: {
             /**
@@ -5876,6 +7272,399 @@ export interface components {
              * @description When the captain can send another update
              */
             next_allowed_at: string;
+        };
+        /** OneShortCandidateOut */
+        OneShortCandidateOut: {
+            player: components["schemas"]["PublicUserOut"];
+            /**
+             * Role Fit
+             * @enum {string}
+             */
+            role_fit: "primary" | "secondary";
+            /** Approx Distance Km */
+            approx_distance_km: number;
+            /**
+             * Score
+             * @description Suitability, 0 to 100. Not a chance of accepting.
+             */
+            score: number;
+            /** Reasons */
+            reasons: string[];
+            /**
+             * Time To Confirm
+             * @description Said they are free that day, not at this exact time
+             */
+            time_to_confirm: boolean;
+            /** Signals */
+            signals: {
+                [key: string]: number;
+            };
+        };
+        /** OneShortConflictOut */
+        OneShortConflictOut: {
+            /**
+             * Field
+             * @enum {string}
+             */
+            field: "time" | "fee" | "place" | "count" | "match";
+            /** Message */
+            message: string;
+            /**
+             * Confirm
+             * @description The captain must tick this before Find & Invite
+             * @default false
+             */
+            confirm: boolean;
+            /**
+             * Blocking
+             * @description Nothing can be sent until this is fixed
+             * @default false
+             */
+            blocking: boolean;
+        };
+        /**
+         * OneShortDraftOut
+         * @description What the sentence said. Never applied to the match.
+         */
+        OneShortDraftOut: {
+            /** Count */
+            count: number | null;
+            /** Role */
+            role: ("batsman" | "bowler" | "all_rounder" | "wicketkeeper") | null;
+            /** Role Detail */
+            role_detail: ("fast" | "spin") | null;
+            /** Role Label */
+            role_label: string | null;
+            /** Start At */
+            start_at: string | null;
+            /** Date */
+            date: string | null;
+            /**
+             * Fee Paise
+             * @description None = not stated, 0 = free
+             */
+            fee_paise: number | null;
+            /** Fee Basis */
+            fee_basis: ("per_player" | "total") | null;
+            /** Place */
+            place: string | null;
+            /** City */
+            city: string | null;
+            /** Unclear */
+            unclear: string[];
+        };
+        /** OneShortExpandIn */
+        OneShortExpandIn: {
+            /** Radius Km */
+            radius_km: number;
+        };
+        /** OneShortExtendIn */
+        OneShortExtendIn: {
+            /**
+             * Minutes
+             * @default 15
+             */
+            minutes: number;
+        };
+        /** OneShortInviteOut */
+        OneShortInviteOut: {
+            /** Id */
+            id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "accepted" | "declined" | "closed" | "expired";
+            /** Closed Reason */
+            closed_reason: string | null;
+            /** Message */
+            message: string | null;
+            /** Team Name */
+            team_name: string | null;
+            /** Role */
+            role: string | null;
+            /** Role Label */
+            role_label: string | null;
+            /** Match Id */
+            match_id: string;
+            /** Match Title */
+            match_title: string;
+            /** Start At */
+            start_at: string | null;
+            /** Timezone */
+            timezone: string;
+            /** When */
+            when: string | null;
+            /** Ground */
+            ground: string | null;
+            /** Area */
+            area: string | null;
+            /** City */
+            city: string | null;
+            /** Approx Distance Km */
+            approx_distance_km: number | null;
+            /** Fee Paise */
+            fee_paise: number;
+            /** Positions Left */
+            positions_left: number;
+            /** Time To Confirm */
+            time_to_confirm: boolean;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Squad Confirmed */
+            squad_confirmed: number;
+            /** Squad Capacity */
+            squad_capacity: number;
+        };
+        /** OneShortMatchOut */
+        OneShortMatchOut: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Team Name */
+            team_name: string | null;
+            /**
+             * Start At
+             * Format: date-time
+             */
+            start_at: string;
+            /** Timezone */
+            timezone: string;
+            /** When */
+            when: string;
+            /** Ground */
+            ground: string | null;
+            /** Area */
+            area: string | null;
+            /** City */
+            city: string | null;
+            /** Fee Paise */
+            fee_paise: number;
+            /** Confirmed */
+            confirmed: number;
+            /** Capacity */
+            capacity: number;
+            /** Status */
+            status: string;
+        };
+        /** OneShortPreviewIn */
+        OneShortPreviewIn: {
+            /**
+             * Text
+             * @description The captain's sentence. Optional.
+             */
+            text?: string | null;
+            /** Match Id */
+            match_id?: string | null;
+            /**
+             * Role
+             * @description The captain's correction; wins over the sentence
+             */
+            role?: ("batsman" | "bowler" | "all_rounder" | "wicketkeeper") | null;
+            /** Role Detail */
+            role_detail?: ("fast" | "spin") | null;
+            /** Count */
+            count?: number | null;
+            /** Radius Km */
+            radius_km?: number | null;
+            /** Expires Minutes */
+            expires_minutes?: number | null;
+        };
+        /** OneShortPreviewOut */
+        OneShortPreviewOut: {
+            draft: components["schemas"]["OneShortDraftOut"];
+            match: components["schemas"]["OneShortMatchOut"] | null;
+            /** Role */
+            role: ("batsman" | "bowler" | "all_rounder" | "wicketkeeper") | null;
+            /** Role Detail */
+            role_detail: ("fast" | "spin") | null;
+            /** Role Label */
+            role_label: string | null;
+            /** Count */
+            count: number;
+            /** Radius Km */
+            radius_km: number;
+            /** Expires Minutes */
+            expires_minutes: number;
+            /** Missing */
+            missing: string[];
+            /** Conflicts */
+            conflicts: components["schemas"]["OneShortConflictOut"][];
+            /** Eligible */
+            eligible: number;
+            /** Candidates */
+            candidates: components["schemas"]["OneShortCandidateOut"][];
+            /** Suggested Match Id */
+            suggested_match_id: string | null;
+            /** Dispatch On */
+            dispatch_on: boolean;
+            /**
+             * Invitations Sent
+             * @default 0
+             */
+            invitations_sent: number;
+        };
+        /** OneShortSearchOut */
+        OneShortSearchOut: {
+            /** Id */
+            id: string;
+            match: components["schemas"]["OneShortMatchOut"];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "active" | "filled" | "cancelled" | "expired";
+            /** End Reason */
+            end_reason: string | null;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "batsman" | "bowler" | "wicketkeeper" | "all_rounder";
+            /** Role Label */
+            role_label: string | null;
+            /** Radius Km */
+            radius_km: number;
+            /** Requested */
+            requested: number;
+            /** Filled */
+            filled: number;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Seconds Left */
+            seconds_left: number;
+            /** Eligible */
+            eligible: number;
+            /** Invited */
+            invited: number;
+            /** Pending */
+            pending: number;
+            /** Declined */
+            declined: number;
+            /** Viewed */
+            viewed: number;
+            /** Next Batch At */
+            next_batch_at: string | null;
+            /** Offer Expand */
+            offer_expand: boolean;
+            /** Wider Radii Km */
+            wider_radii_km: number[];
+            /** Dispatch Error */
+            dispatch_error: string | null;
+            /** Confirmed Players */
+            confirmed_players: components["schemas"]["PublicUserOut"][];
+            /** Squad Complete */
+            squad_complete: boolean;
+        };
+        /** OneShortStartIn */
+        OneShortStartIn: {
+            /** Match Id */
+            match_id: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "batsman" | "bowler" | "wicketkeeper" | "all_rounder";
+            /** Role Detail */
+            role_detail?: ("fast" | "spin") | null;
+            /**
+             * Count
+             * @default 1
+             */
+            count: number;
+            /**
+             * Radius Km
+             * @default 10
+             */
+            radius_km: number;
+            /** Expires Minutes */
+            expires_minutes?: number | null;
+            /**
+             * Idempotency Key
+             * @description One per tap of Find & Invite
+             */
+            idempotency_key: string;
+        };
+        /** OneShortStats */
+        OneShortStats: {
+            /** Searches 7D */
+            searches_7d: number;
+            /** Searches Total */
+            searches_total: number;
+            /** Filled Total */
+            filled_total: number;
+            /** Running Now */
+            running_now: number;
+            /** Invitations 7D */
+            invitations_7d: number;
+        };
+        /** OpenEventOut */
+        OpenEventOut: {
+            /** Id */
+            id: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "user" | "invite" | "anonymous";
+            /** User Id */
+            user_id: string | null;
+            /** Invite Id */
+            invite_id: string | null;
+            /** Path */
+            path: string;
+            /** Standalone */
+            standalone: boolean;
+            /** Tz */
+            tz: string | null;
+        };
+        /** OpenIn */
+        OpenIn: {
+            /**
+             * Token
+             * @description Personal link token, if this device has one
+             */
+            token?: string | null;
+            /** Device Id */
+            device_id: string;
+            /**
+             * Path
+             * @default /
+             */
+            path: string;
+            /**
+             * Standalone
+             * @default false
+             */
+            standalone: boolean;
+            /** Tz */
+            tz?: string | null;
+        };
+        /** OpenOut */
+        OpenOut: {
+            /** Recorded */
+            recorded: boolean;
+            /** Name */
+            name: string | null;
         };
         /** OpportunityOut */
         OpportunityOut: {
@@ -5979,6 +7768,15 @@ export interface components {
         PagedEnvelope_MatchOut_: unknown;
         PagedEnvelope_RatingHistoryOut_: unknown;
         PagedEnvelope_TeamOut_: unknown;
+        /**
+         * PaidClaimIn
+         * @description A player telling the captain they've paid. The captain still confirms it.
+         */
+        PaidClaimIn: {
+            method?: components["schemas"]["PaymentMethod"] | null;
+            /** Note */
+            note?: string | null;
+        };
         /** PasswordLoginIn */
         PasswordLoginIn: {
             /**
@@ -6064,6 +7862,12 @@ export interface components {
              * @description For a carried_forward record: the match fee it was moved to
              */
             carried_to_match_title?: string | null;
+            /**
+             * Paid Claim At
+             * @description When the player said they paid (awaiting the captain)
+             */
+            paid_claim_at?: string | null;
+            paid_claim_method?: components["schemas"]["PaymentMethod"] | null;
             /** Updated By */
             updated_by: string | null;
             /**
@@ -6079,6 +7883,89 @@ export interface components {
          * @enum {string}
          */
         PaymentStatus: "pending" | "paid" | "exempted" | "disputed" | "carried_forward";
+        /** PeopleStats */
+        PeopleStats: {
+            /** Total */
+            total: number;
+            /** New Today */
+            new_today: number;
+            /** New 7D */
+            new_7d: number;
+            /** New Prev 7D */
+            new_prev_7d: number;
+            /** With Number */
+            with_number: number;
+            /** With Photo */
+            with_photo: number;
+            /** Captains */
+            captains: number;
+            /** Active 7D */
+            active_7d: number;
+            /** Signups */
+            signups: components["schemas"]["DayCount"][];
+            /** Cities */
+            cities: components["schemas"]["NamedCount"][];
+        };
+        /** PhoneCodeOut */
+        PhoneCodeOut: {
+            /** Sent */
+            sent: boolean;
+            /** Expires In */
+            expires_in: number;
+            /** Resend After */
+            resend_after: number;
+            /**
+             * Channel
+             * @description How the code travelled; test = shown on screen
+             * @enum {string}
+             */
+            channel: "whatsapp" | "sms" | "test";
+            /** Number Last4 */
+            number_last4: string;
+            /**
+             * Dev Otp
+             * @description Only on a test site with no real sender
+             */
+            dev_otp?: string | null;
+        };
+        /** PhoneConfirmIn */
+        PhoneConfirmIn: {
+            /** Code */
+            code: string;
+        };
+        /**
+         * PhoneMessageOut
+         * @description Confirm a number by sending us a WhatsApp message: open ``link`` and press send.
+         */
+        PhoneMessageOut: {
+            /**
+             * Code
+             * @description Short code the message must contain, e.g. OS-4K7Q2M
+             */
+            code: string;
+            /**
+             * Link
+             * @description Opens WhatsApp with the message ready to send to OneShort's number
+             */
+            link: string;
+            /** Expires In */
+            expires_in: number;
+        };
+        /** PhoneMessageStatusOut */
+        PhoneMessageStatusOut: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "none" | "waiting" | "confirmed" | "taken" | "expired";
+            /** Number Last4 */
+            number_last4?: string | null;
+        };
+        /** PhoneStartIn */
+        PhoneStartIn: {
+            /** Mobile Number */
+            mobile_number: string;
+        };
         /**
          * PlaceIn
          * @description A suggestion the captain picked, echoed back from a search result.
@@ -6232,6 +8119,17 @@ export interface components {
             data: components["schemas"]["PlayerLeaderboardEntry"][];
             me: components["schemas"]["PlayerLeaderboardEntry"] | null;
             meta: components["schemas"]["LeaderboardMeta"];
+            /**
+             * Estimated
+             * @description Not yet verified: rated from career answers and votes (first page only)
+             */
+            estimated?: components["schemas"]["EstimatedLeaderboardEntry"][];
+            estimated_me?: components["schemas"]["EstimatedLeaderboardEntry"] | null;
+            /**
+             * Estimated Total
+             * @default 0
+             */
+            estimated_total: number;
         };
         /** PlayerLineIn */
         PlayerLineIn: {
@@ -6355,6 +8253,16 @@ export interface components {
             /** Bio */
             bio?: string | null;
             cricheroes_stats?: components["schemas"]["CricHeroesStatsOut"] | null;
+            /** @description The rating shown to people, out of 10, from every source */
+            card: components["schemas"]["RatingCardOut"];
+            /**
+             * Can Rate
+             * @description The viewer captains or plays alongside this player
+             */
+            can_rate: boolean;
+            my_vote?: components["schemas"]["SkillVoteIn"] | null;
+            /** @description Estimate from self-reported career numbers; never ranked */
+            starting_rating?: components["schemas"]["StartingRatingOut"] | null;
             /** Locality */
             locality: string | null;
             /** Primary Role */
@@ -6478,6 +8386,11 @@ export interface components {
             score_breakdown: {
                 [key: string]: number;
             };
+            /**
+             * Whatsapp Url
+             * @description wa.me link, only if the player said yes to WhatsApp contact and has a number
+             */
+            whatsapp_url?: string | null;
         };
         /** PlayerSearchIn */
         PlayerSearchIn: {
@@ -6663,17 +8576,68 @@ export interface components {
          * @enum {string}
          */
         PlayingRole: "batsman" | "bowler" | "wicketkeeper" | "all_rounder";
-        /** PollOptionIn */
-        PollOptionIn: {
-            /** Text */
-            text: string;
+        /** PollIn */
+        PollIn: {
+            /**
+             * Question
+             * @default When should we play?
+             */
+            question: string;
+            /** Options */
+            options: components["schemas"]["app__modules__polls__router__PollOptionIn"][];
         };
-        /** PollOptionOut */
-        PollOptionOut: {
-            /** Text */
-            text: string;
-            /** Votes */
-            votes: number;
+        /** PollOut */
+        PollOut: {
+            /** Id */
+            id: string;
+            /** Team Id */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+            /** Question */
+            question: string;
+            created_by: components["schemas"]["PublicUserOut"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "closed";
+            /** Options */
+            options: components["schemas"]["app__modules__polls__router__PollOptionOut"][];
+            /**
+             * Cant Play
+             * @description Members who said they can't make any option
+             */
+            cant_play: components["schemas"]["PublicUserOut"][];
+            /**
+             * My Vote
+             * @description None until I answer
+             */
+            my_vote: ("voted" | "cant_play") | null;
+            /** Voted Count */
+            voted_count: number;
+            /** Member Count */
+            member_count: number;
+            /**
+             * Not Voted
+             * @description Members yet to answer (shown to the captain)
+             */
+            not_voted: components["schemas"]["PublicUserOut"][];
+            /** Can Manage */
+            can_manage: boolean;
+            /** Chosen Option Id */
+            chosen_option_id: string | null;
+            /** Link */
+            link: string;
+            /** Share Text */
+            share_text: string;
+            /** Whatsapp Url */
+            whatsapp_url: string;
         };
         /** PostIn */
         PostIn: {
@@ -6682,7 +8646,7 @@ export interface components {
             /** Body */
             body: string;
             /** Poll Options */
-            poll_options?: components["schemas"]["PollOptionIn"][];
+            poll_options?: components["schemas"]["app__modules__communities__schemas__PollOptionIn"][];
             /**
              * Event At
              * @description For match / tournament posts
@@ -6701,7 +8665,7 @@ export interface components {
             /** Body */
             body: string;
             /** Poll */
-            poll: components["schemas"]["PollOptionOut"][] | null;
+            poll: components["schemas"]["app__modules__communities__schemas__PollOptionOut"][] | null;
             /** My Vote */
             my_vote: number | null;
             /** Event At */
@@ -6732,6 +8696,29 @@ export interface components {
              * @description Community distance, rounded; never a member's location
              */
             approx_distance_km?: number | null;
+        };
+        /** PresenceStats */
+        PresenceStats: {
+            /**
+             * Online Now
+             * @description Distinct people who opened OneShort in the last 5 minutes
+             */
+            online_now: number;
+            /** Today */
+            today: number;
+            /** Today People */
+            today_people: number;
+            /** Week */
+            week: number;
+            /** Week People */
+            week_people: number;
+            /**
+             * Alerts
+             * @enum {string}
+             */
+            alerts: "off" | "whatsapp";
+            /** Push Subscriptions */
+            push_subscriptions: number;
         };
         /**
          * PreviousDueOut
@@ -6891,6 +8878,15 @@ export interface components {
             /** City */
             city: string | null;
         };
+        /** PushSubscriptionIn */
+        PushSubscriptionIn: {
+            /** Endpoint */
+            endpoint: string;
+            /** Keys */
+            keys: {
+                [key: string]: string;
+            };
+        };
         /** RacketProfileIn */
         RacketProfileIn: {
             /**
@@ -6981,6 +8977,30 @@ export interface components {
             /** Provisional */
             provisional: boolean;
         };
+        /**
+         * RatingCardOut
+         * @description Out of 10. 5.5 is a typical club player. None where nobody has given anything to go on.
+         */
+        RatingCardOut: {
+            /** Overall */
+            overall: number | null;
+            /** Batting */
+            batting: number | null;
+            /** Bowling */
+            bowling: number | null;
+            /** Fielding */
+            fielding: number | null;
+            /** All Rounder */
+            all_rounder: number | null;
+            /** Own Numbers */
+            own_numbers: boolean;
+            /** Captains */
+            captains: number;
+            /** Teammates */
+            teammates: number;
+            /** Verified Matches */
+            verified_matches: number;
+        };
         /** RatingHistoryOut */
         RatingHistoryOut: {
             /** Fixture Id */
@@ -7057,6 +9077,39 @@ export interface components {
          * @enum {string}
          */
         RatingType: "player" | "captain";
+        /** RecentResult */
+        RecentResult: {
+            /** Match Id */
+            match_id?: string | null;
+            /** Fixture Id */
+            fixture_id?: string | null;
+            /** Title */
+            title: string;
+            /**
+             * Start At
+             * Format: date-time
+             */
+            start_at: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "won" | "lost" | "tied" | "no_result";
+        };
+        /** RecordIn */
+        RecordIn: {
+            /** Won */
+            won: number;
+            /** Lost */
+            lost: number;
+            /**
+             * Tied
+             * @description Ties and draws
+             */
+            tied: number;
+            /** No Result */
+            no_result: number;
+        };
         /** RefreshIn */
         RefreshIn: {
             /** Refresh Token */
@@ -7711,6 +9764,24 @@ export interface components {
             /** Password */
             password?: string | null;
         };
+        /** SignupRow */
+        SignupRow: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** City */
+            city: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Has Number */
+            has_number: boolean;
+            /** Captain */
+            captain: boolean;
+        };
         /** SimMessage */
         SimMessage: {
             /** Id */
@@ -7731,6 +9802,18 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /**
+         * SkillVoteIn
+         * @description Leave out what you haven't seen.
+         */
+        SkillVoteIn: {
+            /** Batting */
+            batting?: number | null;
+            /** Bowling */
+            bowling?: number | null;
+            /** Fielding */
+            fielding?: number | null;
         };
         /**
          * SpendOut
@@ -7798,6 +9881,37 @@ export interface components {
             in_squad: boolean;
             contribution_type: components["schemas"]["ContributionType"] | null;
         };
+        /**
+         * StartingRatingOut
+         * @description Estimated from self-reported numbers. Never mixed into verified ratings, ranks or leaderboards.
+         */
+        StartingRatingOut: {
+            overall: components["schemas"]["EstimateOut"];
+            batting: components["schemas"]["EstimateOut"] | null;
+            bowling: components["schemas"]["EstimateOut"] | null;
+            /** All Rounder */
+            all_rounder: number | null;
+            fielding?: components["schemas"]["EstimateOut"] | null;
+            /** Reasons */
+            reasons: string[];
+            career: components["schemas"]["CareerIn"];
+            /**
+             * New Questions
+             * @description Rated before average, fifties, hundreds and catches were asked: ask them now
+             * @default false
+             */
+            new_questions: boolean;
+            /**
+             * Self Reported
+             * @default true
+             */
+            self_reported: boolean;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /** StatusChange */
         StatusChange: {
             /** From Status */
@@ -7830,6 +9944,39 @@ export interface components {
             previous_matches_together: number;
             /** Already Invited */
             already_invited: boolean;
+        };
+        /** Tally */
+        Tally: {
+            /**
+             * Played
+             * @default 0
+             */
+            played: number;
+            /**
+             * Won
+             * @default 0
+             */
+            won: number;
+            /**
+             * Lost
+             * @default 0
+             */
+            lost: number;
+            /**
+             * Tied
+             * @default 0
+             */
+            tied: number;
+            /**
+             * No Result
+             * @default 0
+             */
+            no_result: number;
+            /**
+             * Win Pct
+             * @description Won out of matches with a result (no-results left out)
+             */
+            win_pct?: number | null;
         };
         /** TeamBrief */
         TeamBrief: {
@@ -8014,6 +10161,17 @@ export interface components {
              */
             cricheroes_team_url?: string | null;
         };
+        /** TeamInviteLinkOut */
+        TeamInviteLinkOut: {
+            /** Code */
+            code: string;
+            /** Url */
+            url: string;
+            /** Joined */
+            joined: number;
+            /** Created At */
+            created_at: unknown;
+        };
         /** TeamLeaderboardEntry */
         TeamLeaderboardEntry: {
             /** Rank */
@@ -8054,6 +10212,40 @@ export interface components {
         TeamLinkIn: {
             /** Team Id */
             team_id: string;
+        };
+        /** TeamLinkJoinOut */
+        TeamLinkJoinOut: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "joined" | "already_member";
+            /** Team Id */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+        };
+        /** TeamLinkPreviewOut */
+        TeamLinkPreviewOut: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "open" | "closed";
+            /** Team Id */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+            /** Area */
+            area: string | null;
+            /** City */
+            city: string | null;
+            /** Captain Name */
+            captain_name: string | null;
+            /** Member Count */
+            member_count: number;
+            /** Logo */
+            logo: string | null;
         };
         /** TeamMemberOut */
         TeamMemberOut: {
@@ -8121,10 +10313,40 @@ export interface components {
             /** Upcoming Matches */
             upcoming_matches: components["schemas"]["UpcomingMatchBrief"][];
             /**
+             * Record Set
+             * @description True once the captain has entered the team's record before OneShort
+             * @default false
+             */
+            record_set: boolean;
+            /**
              * Created At
              * Format: date-time
              */
             created_at: string;
+        };
+        /** TeamRecordOut */
+        TeamRecordOut: {
+            /** Team Id */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+            /** @description History typed in by the captain; None until it is set */
+            before: components["schemas"]["Tally"] | null;
+            /** @description Results recorded on OneShort (match results and confirmed fixtures) */
+            on_oneshort: components["schemas"]["Tally"];
+            total: components["schemas"]["Tally"];
+            /**
+             * Recent
+             * @description Latest OneShort results, newest first (up to 10)
+             */
+            recent: components["schemas"]["RecentResult"][];
+            /**
+             * Awaiting
+             * @description Finished matches still waiting for a result (managers only, else 0)
+             */
+            awaiting: number;
+            /** Can Manage */
+            can_manage: boolean;
         };
         /** TeamSearchIn */
         TeamSearchIn: {
@@ -8146,6 +10368,11 @@ export interface components {
              * @description Window end (match must end before)
              */
             end_at?: string | null;
+            /**
+             * Starts Before
+             * @description Match must start before this (a day search: games starting that day)
+             */
+            starts_before?: string | null;
             /**
              * Use My Availability
              * @description Only matches inside my declared slots
@@ -8466,6 +10693,11 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /** VapidOut */
+        VapidOut: {
+            /** Public Key */
+            public_key: string | null;
+        };
         /** VenueSearchOut */
         VenueSearchOut: {
             /**
@@ -8519,11 +10751,6 @@ export interface components {
          * @enum {string}
          */
         Visibility: "discoverable" | "private";
-        /** VoteIn */
-        VoteIn: {
-            /** Option */
-            option: number;
-        };
         /**
          * Weekday
          * @enum {string}
@@ -8551,6 +10778,23 @@ export interface components {
             accept_guidelines: boolean;
             /** Message */
             message?: string | null;
+        };
+        /** PollOptionIn */
+        app__modules__communities__schemas__PollOptionIn: {
+            /** Text */
+            text: string;
+        };
+        /** PollOptionOut */
+        app__modules__communities__schemas__PollOptionOut: {
+            /** Text */
+            text: string;
+            /** Votes */
+            votes: number;
+        };
+        /** VoteIn */
+        app__modules__communities__schemas__VoteIn: {
+            /** Option */
+            option: number;
         };
         /** DisputeIn */
         app__modules__competition__schemas__DisputeIn: {
@@ -8623,6 +10867,54 @@ export interface components {
              * @description True when the full address is hidden from this viewer
              */
             restricted: boolean;
+        };
+        /** PollOptionIn */
+        app__modules__polls__router__PollOptionIn: {
+            /**
+             * Start At
+             * Format: date-time
+             * @description Day and start time of this option
+             */
+            start_at: string;
+            /**
+             * End At
+             * @description Optional end time
+             */
+            end_at?: string | null;
+        };
+        /** PollOptionOut */
+        app__modules__polls__router__PollOptionOut: {
+            /** Id */
+            id: string;
+            /**
+             * Start At
+             * Format: date-time
+             */
+            start_at: string;
+            /** End At */
+            end_at: string | null;
+            /**
+             * Label
+             * @description e.g. 'Sat 27 Dec, 7:00 AM'
+             */
+            label: string;
+            /** Votes */
+            votes: number;
+            /** Voters */
+            voters: components["schemas"]["PublicUserOut"][];
+            /**
+             * Mine
+             * @description I ticked this option
+             */
+            mine: boolean;
+        };
+        /** VoteIn */
+        app__modules__polls__router__VoteIn: {
+            /**
+             * Option Ids
+             * @description Every option you can play. Empty = can't make any.
+             */
+            option_ids: string[];
         };
         /** ResolveIn */
         app__modules__privacy__router__ResolveIn: {
@@ -9856,6 +12148,346 @@ export interface operations {
             };
         };
     };
+    phone_start_api_v1_auth_phone_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhoneStartIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_PhoneCodeOut_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    phone_message_start_api_v1_auth_phone_message_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_PhoneMessageOut_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    phone_message_status_api_v1_auth_phone_message_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_PhoneMessageStatusOut_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    phone_confirm_api_v1_auth_phone_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhoneConfirmIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_UserOut_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     refresh_api_v1_auth_refresh_post: {
         parameters: {
             query?: never;
@@ -10038,6 +12670,91 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ResetPasswordIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    change_my_password_api_v1_auth_change_password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePasswordIn"];
             };
         };
         responses: {
@@ -10549,6 +13266,93 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    put_home_area_api_v1_users_me_home_area_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HomeAreaIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_UserOut_"];
+                };
             };
             /** @description Bad request */
             400: {
@@ -11886,6 +14690,940 @@ export interface operations {
             };
         };
     };
+    record_open_api_v1_presence_open_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_OpenOut_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    resolve_invite_api_v1_presence_invite__token__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_InviteResolveOut_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    recent_api_v1_admin_presence_recent_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                before?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_list_OpenEventOut__"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    stats_api_v1_admin_presence_stats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_PresenceStats_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_invites_api_v1_admin_invites_get: {
+        parameters: {
+            query?: {
+                include_revoked?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_list_InviteOut__"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    create_invite_api_v1_admin_invites_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_InviteOut_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    bulk_invites_api_v1_admin_invites_from_accounts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_BulkInvitesOut_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    revoke_invite_api_v1_admin_invites__invite_id__revoke_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invite_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_InviteOut_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    vapid_api_v1_admin_presence_push_vapid_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_VapidOut_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    subscribe_api_v1_admin_presence_push_subscriptions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushSubscriptionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_int_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    unsubscribe_api_v1_admin_presence_push_subscriptions_delete: {
+        parameters: {
+            query: {
+                endpoint: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     smart_search_api_v1_search_smart_post: {
         parameters: {
             query?: never;
@@ -11983,6 +15721,7 @@ export interface operations {
                 lng?: number | null;
                 city?: string | null;
                 state?: string | null;
+                role?: components["schemas"]["PlayingRole"] | null;
                 page?: number;
                 page_size?: number;
             };
@@ -12521,6 +16260,8 @@ export interface operations {
                 available?: boolean;
                 q?: string | null;
                 sort?: "distance" | "rating";
+                /** @description Only players who shared availability on this day (India time) */
+                available_on?: string | null;
             };
             header?: never;
             path?: never;
@@ -16071,7 +19812,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["VoteIn"];
+                "application/json": components["schemas"]["app__modules__communities__schemas__VoteIn"];
             };
         };
         responses: {
@@ -16846,6 +20587,174 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Envelope_PlayerSelfOut_"];
                 };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    put_career_api_v1_players_me_career_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CareerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_StartingRatingOut_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    delete_career_api_v1_players_me_career_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Bad request */
             400: {
@@ -18190,6 +22099,89 @@ export interface operations {
             };
         };
     };
+    enable_me_api_v1_captains_me_enable_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_CaptainOut_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     get_captain_api_v1_captains__captain_id__get: {
         parameters: {
             query?: never;
@@ -18208,6 +22200,344 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope_CaptainOut_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    link_get_or_create_api_v1_teams__team_id__invite_link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_TeamInviteLinkOut_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    link_turn_off_api_v1_teams__team_id__invite_link_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    link_preview_api_v1_team_links__code__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_TeamLinkPreviewOut_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    link_join_api_v1_team_links__code__join_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_TeamLinkJoinOut_"];
                 };
             };
             /** @description Bad request */
@@ -20766,6 +25096,179 @@ export interface operations {
             };
         };
     };
+    join_map_api_v1_join__code__map_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_JoinMapOut_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    join_card_api_v1_join__code__card_png_get: {
+        parameters: {
+            query?: {
+                /** @description wide = link preview, list = tall squad list */
+                layout?: "wide" | "list";
+            };
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": unknown;
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     invite_register_api_v1_auth_invite_register_post: {
         parameters: {
             query?: never;
@@ -20849,6 +25352,127 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_record_api_v1_teams__team_id__record_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_TeamRecordOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_record_api_v1_teams__team_id__record_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_TeamRecordOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_awaiting_api_v1_matches_awaiting_result_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_list_AwaitingResultOut__"];
+                };
+            };
+        };
+    };
+    put_result_api_v1_matches__match_id__result_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                match_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MatchResultIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_MatchResultOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -23146,6 +27770,261 @@ export interface operations {
             };
         };
     };
+    list_incoming_api_v1_requests_incoming_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_list_IncomingRequestOut__"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    approve_request_api_v1_requests_incoming__kind___request_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "match" | "team";
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_AnswerOut_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    reject_request_api_v1_requests_incoming__kind___request_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "match" | "team";
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_AnswerOut_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     list_expenses_api_v1_matches__match_id__expenses_get: {
         parameters: {
             query?: never;
@@ -23676,6 +28555,91 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_SettlementOut_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    status_quo_api_v1_matches__match_id__settlements_status_quo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                match_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -24365,6 +29329,95 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CorrectIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_PaymentRecordOut_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    claim_paid_api_v1_settlements__settlement_id__payments_me_paid_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                settlement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaidClaimIn"];
             };
         };
         responses: {
@@ -25483,6 +30536,180 @@ export interface operations {
             };
         };
     };
+    put_vote_api_v1_ratings_players__player_id__vote_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                player_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkillVoteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_RatingCardOut_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    delete_vote_api_v1_ratings_players__player_id__vote_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                player_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_RatingCardOut_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     list_notifications_api_v1_notifications_get: {
         parameters: {
             query?: {
@@ -25668,6 +30895,1305 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    create_poll_api_v1_teams__team_id__polls_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PollIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_PollOut_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    my_polls_api_v1_polls_get: {
+        parameters: {
+            query?: {
+                status?: "open" | "all";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_list_PollOut__"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_poll_api_v1_polls__poll_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                poll_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_PollOut_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    vote_poll_api_v1_polls__poll_id__vote_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                poll_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__modules__polls__router__VoteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_PollOut_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    close_poll_api_v1_polls__poll_id__close_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                poll_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_PollOut_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    preview_api_v1_one_short_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OneShortPreviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_OneShortPreviewOut_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    start_api_v1_one_short_searches_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OneShortStartIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_OneShortSearchOut_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    status_api_v1_one_short_searches__search_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                search_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_OneShortSearchOut_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    for_match_api_v1_matches__match_id__one_short_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                match_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_Union_OneShortSearchOut__NoneType__"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    expand_api_v1_one_short_searches__search_id__expand_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                search_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OneShortExpandIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_OneShortSearchOut_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    extend_api_v1_one_short_searches__search_id__extend_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                search_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OneShortExtendIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_OneShortSearchOut_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    cancel_api_v1_one_short_searches__search_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                search_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_OneShortSearchOut_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    my_invite_api_v1_one_short_invitations__invitation_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invitation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_OneShortInviteOut_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    accept_api_v1_one_short_invitations__invitation_id__accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invitation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_OneShortInviteOut_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    decline_api_v1_one_short_invitations__invitation_id__decline_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invitation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_OneShortInviteOut_"];
+                };
             };
             /** @description Bad request */
             400: {
@@ -26011,6 +32537,89 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope_AdminStats_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    dashboard_api_v1_admin_dashboard_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_AdminDashboard_"];
                 };
             };
             /** @description Bad request */
@@ -26449,6 +33058,91 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope_UploadOut_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    search_places_api_v1_venues_places_get: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_list_LocationOut__"];
                 };
             };
             /** @description Bad request */

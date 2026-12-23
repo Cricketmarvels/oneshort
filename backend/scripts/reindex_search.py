@@ -16,7 +16,7 @@ from app.modules.search.indexer import SearchIndexer
 async def main() -> None:
     c = build_container(get_settings())
     try:
-        await ensure_indexes(c.mongo)
+        await ensure_indexes(c.mongo, force=True)
         n = await SearchIndexer(c.mongo).reindex_all()
         print(f"search_index rebuilt: {n['player']} players, {n['team']} teams, {n['ground']} grounds")
     finally:

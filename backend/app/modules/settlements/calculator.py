@@ -72,14 +72,18 @@ def calculate(total_paise: int, participants: list[Participant], mode: RoundingM
     fixed_total = sum(p.fixed_amount_paise or 0 for p in fixed)
     remaining = total_paise - fixed_total
     if remaining < 0:
-        raise BusinessRuleViolation("Manual adjustments exceed the total expenses", code="ADJUSTMENTS_EXCEED_TOTAL")
+        raise BusinessRuleViolation(
+            "The amounts set for individual players add up to more than the total fee", code="ADJUSTMENTS_EXCEED_TOTAL"
+        )
     if remaining > 0 and not shared:
         if not eligible:
             raise BusinessRuleViolation(
                 "There are no eligible (payee) players to share the expenses", code="NO_ELIGIBLE_PLAYERS"
             )
         raise BusinessRuleViolation(
-            "Manual adjustments do not cover the total expenses", code="ADJUSTMENTS_DO_NOT_COVER_TOTAL"
+            "The amounts set for individual players don't cover the total fee. Leave at least one player on the "
+            "equal share, or raise an amount",
+            code="ADJUSTMENTS_DO_NOT_COVER_TOTAL",
         )
 
     amounts: dict[str, int] = {p.player_id: p.fixed_amount_paise or 0 for p in fixed}

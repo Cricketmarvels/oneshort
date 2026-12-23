@@ -103,10 +103,16 @@ class Settings(BaseSettings):
     whatsapp_meta_template: str | None = None  # match invitation template
     whatsapp_meta_notify_template: str | None = None  # notification template: {{1}} title, {{2}} body, {{3}} link
     whatsapp_meta_otp_template: str | None = None  # authentication template: {{1}} code (+ copy-code button)
+    # Utility templates for single notification types, as JSON: {"match_reminder": "oneshort_match_reminder", ...}.
+    # Each takes {{1}} match title, {{2}} detail, {{3}} link to the match. A type without one uses the notify template.
+    whatsapp_meta_type_templates: dict[str, str] = Field(default_factory=dict)
     whatsapp_meta_language: str = "en"
     whatsapp_meta_api_version: str = "v25.0"  # Graph API version (v25.0 supported until July 2028)
     whatsapp_webhook_verify_token: str | None = None  # random string you also enter in Meta's webhook settings
     whatsapp_meta_app_secret: str | None = None  # App settings → Basic → App secret (verifies webhook signatures)
+    # The sender's own number, digits only with country code (e.g. 919315863401). With the app secret set, it
+    # switches on "confirm my number by sending a WhatsApp message" (no code template needed).
+    whatsapp_meta_display_number: str | None = None
     whatsapp_meta_waba_id: str | None = None  # WhatsApp Business Account id — only for scripts.whatsapp_meta_setup
     app_base_url: str | None = Field(
         default=None, description="Where the OneShort app is served, for links in messages"
@@ -132,15 +138,41 @@ class Settings(BaseSettings):
     discovery_partial_overlap_min: float = 0.5
     ranking: RankingWeights = Field(default_factory=RankingWeights)
 
+    # "One Short?" (Find Player): the captain states a need once and the app invites ranked players in batches.
+    # ONE_SHORT_ENABLED shows the option and allows the read-only preview. ONE_SHORT_DISPATCH_ENABLED is the
+    # separate switch for actually sending invitations; it stays off in deployed environments until switched on
+    # deliberately. Turning dispatch off stops new batches at once; see docs/ONE_SHORT.md.
+    one_short_enabled: bool = False
+    one_short_dispatch_enabled: bool = False
+    one_short_batches: list[tuple[int, int]] = Field(  # (seconds after the start, how many more players to invite)
+        default_factory=lambda: [(0, 5), (300, 5), (600, 10)]
+    )
+    one_short_offer_expand_seconds: int = 900
+    one_short_default_expiry_minutes: int = 30
+    one_short_expand_batch: int = 10
+    one_short_min_batch_gap_seconds: int = 60  # a late worker sends one missed batch per pass, this far apart
+    one_short_max_pending_per_player: int = 3  # open automatic invitations one player may hold across searches
+    one_short_max_invites_per_player_day: int = 6
+
     # Invitations / matches
     invitation_ttl_hours: int = 48
     rating_window_days: int = 14
     late_withdrawal_hours: int = 24
     scheduler_enabled: bool = True
     scheduler_interval_seconds: int = 60
+    # Hosts that cannot keep a background loop running (serverless) call GET /internal/cron/tick on a timer
+    # instead, sending this value as a bearer token. Unset = the route answers 404.
+    cron_secret: str | None = None
+    # True only when the platform in front of the API overwrites X-Forwarded-For with the real client address
+    # (Vercel does). Never enable it where clients can reach the API directly.
+    trust_forwarded_for: bool = False
+    # Folder holding the built web app's index.html; set where the API also serves the site's pages.
+    web_index_dir: str | None = None
 
     # Storage
-    storage_provider: Literal["local", "cloudinary"] = "local"
+    storage_provider: Literal["local", "cloudinary", "mongo"] = (
+        "local"  # "mongo" keeps images in the database (hosts with no disk)
+    )
     local_upload_dir: str = "uploads"
     max_upload_bytes: int = 5 * 1024 * 1024
     media_link_ttl_seconds: int = 48 * 3600  # signed media links in API responses expire after this
@@ -152,6 +184,15 @@ class Settings(BaseSettings):
     expo_push_access_token: str | None = None  # only if push security is enabled on the Expo account
     fcm_project_id: str | None = None
     fcm_service_account_json: str | None = None
+
+    # Admin presence alerts (app/modules/presence). Web Push to the admin's installed app needs VAPID keys
+    # (scripts/vapid_keys.py writes them to .env). WhatsApp alerts are OFF until set deliberately: they use the
+    # paid WhatsApp route, one message per person per hour, never between 23:00 and 07:00 IST.
+    vapid_public_key: str | None = None
+    vapid_private_key: str | None = None
+    vapid_subject: str = "mailto:hello@oneshort.co"
+    admin_open_alerts: Literal["off", "whatsapp"] = "off"
+    admin_alert_whatsapp_number: str | None = None  # E.164
 
     # AI (optional, advisory only)
     anthropic_api_key: str | None = None
@@ -179,10 +220,15 @@ class Settings(BaseSettings):
     # Dev OTP adapter: return the code in the API response (dev/test only). Set false whenever the
     # dev server is reachable by others (e.g. a public tunnel); codes are then never shown or logged.
     dev_otp_in_response: bool = True
+    # "Add your WhatsApp number" on a TEST site with no real SMS/WhatsApp sender: show the code on screen so the
+    # flow can be tried. Never honoured in production; with it off and no real sender the feature stays hidden.
+    phone_confirm_test_mode: bool = False
     # Friends/beta testing without SMS: NEW accounts on numbers with this prefix (use the reserved fictional
     # range "+447700900") see their sign-up code on screen and must set a password to log back in.
     # Login codes are never shown, so testers can't enter each other's accounts. Refused in production.
     tester_signup_prefix: str | None = None
+    # False hides "log in with a mobile number" on the login screen (email + password stays). The API still accepts it.
+    mobile_login_enabled: bool = True
 
     # CricHeroes team data. Only "disabled" exists: there is no public API and scraping is
     # prohibited by their terms. See app/infrastructure/integrations/cricheroes.py.

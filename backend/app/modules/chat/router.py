@@ -1,15 +1,14 @@
-"""Captain ↔ player chat for a match invitation, opened once the player accepts.
+"""Captain ↔ player chat for a match invitation. It opens as soon as the request is sent, so a captain who
+finds a player can say hello with the request; while the request is still waiting, nobody can send more than
+PENDING_RUN messages in a row without a reply. It closes if the request is declined, withdrawn or expires.
 
 Only the invitation's player and captain can read or write. The WhatsApp option is a deep link
 (wa.me) to the OTHER person's number, offered only when that person has opted in to WhatsApp
 (notification_prefs.whatsapp) — OneShort never shows a number to someone who hasn't been allowed it.
 """
 
-import re
 from datetime import datetime
 from typing import Any
-from urllib.parse import quote
-from zoneinfo import ZoneInfo
 
 from bson import ObjectId
 from fastapi import APIRouter
@@ -18,11 +17,15 @@ from pydantic import BaseModel, Field
 from app.api.dependencies import ContainerDep, CurrentUser, UserDep
 from app.common.enums import NotificationType
 from app.common.response import ERROR_RESPONSES, Envelope, ok
-from app.common.types import StrictModel, ensure_utc, parse_object_id, utcnow
+from app.common.types import StrictModel, parse_object_id, utcnow
+from app.common.whatsapp_links import wa_link, wa_text
 from app.core.exceptions import BusinessRuleViolation, NotFound
+from app.modules.notifications.service import whatsapp_contact_ok
 
 router = APIRouter(prefix="/invitations", tags=["Chat"], responses=ERROR_RESPONSES)
-OPEN = {"accepted", "confirmed"}
+OPEN = {"accepted", "confirmed"}  # WhatsApp link is offered only here
+CHAT = OPEN | {"pending"}
+PENDING_RUN = 3
 
 
 class ChatPerson(BaseModel):
@@ -46,6 +49,7 @@ class ChatThreadOut(BaseModel):
     match_start_at: datetime
     other: ChatPerson
     can_send: bool
+    waiting: bool = Field(default=False, description="The request has not been answered yet")
     whatsapp_url: str | None = Field(description="wa.me link to the other person, only if they opted in to WhatsApp")
     messages: list[ChatMessageOut]
 
@@ -67,31 +71,7 @@ async def _load(
     return inv, match, other
 
 
-def _wa_text(to_name: str, from_name: str, match: dict[str, Any], base_url: str) -> str:
-    """Opening WhatsApp message with the full match details, so the chat makes sense on its own."""
-    tz = ZoneInfo(match.get("timezone") or "Asia/Kolkata")
-    lines = [f"Hi {to_name.split()[0]}, it's {from_name} from OneShort about this match:", match.get("title", "Match")]
-    if match.get("start_at") and match.get("end_at"):
-        start, end = ensure_utc(match["start_at"]).astimezone(tz), ensure_utc(match["end_at"]).astimezone(tz)
-        lines.append(f"{start.strftime('%a %d %b, %I:%M %p')} to {end.strftime('%I:%M %p')}".replace(" 0", " "))
-    venue = match.get("venue") or {}
-    where = ", ".join(x for x in (venue.get("name"), venue.get("area"), venue.get("city")) if x)
-    lines.append(where or "Venue to be confirmed")
-    if match.get("format"):
-        lines.append("Practice" if match["format"] == "OTHER" else str(match["format"]))
-    fee = match.get("per_head_fee_paise", 0)
-    if fee:
-        lines.append(f"About Rs {fee // 100} per head")
-    if match.get("_id"):
-        lines.append(f"{base_url.rstrip('/')}/match/{match['_id']}")
-    return "\n".join(lines)
-
-
-def _wa_link(mobile: str, text: str) -> str:
-    return f"https://wa.me/{re.sub(r'[^0-9]', '', mobile)}?text={quote(text)}"
-
-
-@router.get("/{invitation_id}/chat", response_model=Envelope[ChatThreadOut], summary="Chat for an accepted invitation")
+@router.get("/{invitation_id}/chat", response_model=Envelope[ChatThreadOut], summary="Chat for an invitation")
 async def thread(invitation_id: str, user: UserDep, c: ContainerDep) -> Envelope[ChatThreadOut]:
     inv, match, other_id = await _load(c, user, invitation_id)
     other = await c.mongo["users"].find_one(
@@ -100,10 +80,10 @@ async def thread(invitation_id: str, user: UserDep, c: ContainerDep) -> Envelope
     is_open = inv["invitation_status"] in OPEN
     wa = None
     # Only a player who switched WhatsApp on themselves shares their number (the default-on updates don't).
-    if is_open and (other.get("notification_prefs") or {}).get("whatsapp") is True and other.get("mobile_number"):
-        wa = _wa_link(
+    if is_open and whatsapp_contact_ok(other.get("notification_prefs")) and other.get("mobile_number"):
+        wa = wa_link(
             other["mobile_number"],
-            _wa_text(other["full_name"], user.full_name, match, c.settings.app_base_url or c.settings.web_base_url),
+            wa_text(other["full_name"], user.full_name, match, c.settings.app_base_url or c.settings.web_base_url),
         )
     rows = [
         m async for m in c.mongo["chat_messages"].find({"invitation_id": inv["_id"]}).sort("created_at", 1).limit(500)
@@ -118,7 +98,8 @@ async def thread(invitation_id: str, user: UserDep, c: ContainerDep) -> Envelope
             match_title=match.get("title", "Match"),
             match_start_at=match.get("start_at", inv["invited_at"]),
             other=ChatPerson(id=str(other_id), full_name=other["full_name"], profile_image=other.get("profile_image")),
-            can_send=is_open,
+            can_send=inv["invitation_status"] in CHAT,
+            waiting=inv["invitation_status"] == "pending",
             whatsapp_url=wa,
             messages=[
                 ChatMessageOut(
@@ -139,11 +120,16 @@ async def thread(invitation_id: str, user: UserDep, c: ContainerDep) -> Envelope
 )
 async def send(invitation_id: str, data: ChatMessageIn, user: UserDep, c: ContainerDep) -> Envelope[ChatMessageOut]:
     inv, match, other_id = await _load(c, user, invitation_id)
-    if inv["invitation_status"] not in OPEN:
-        raise BusinessRuleViolation("Chat opens once the player accepts the invitation", code="CHAT_CLOSED")
+    if inv["invitation_status"] not in CHAT:
+        raise BusinessRuleViolation("This chat is closed because the request is no longer active", code="CHAT_CLOSED")
     body = data.body.strip()
     if not body:
         raise BusinessRuleViolation("Write a message first", code="EMPTY_MESSAGE")
+    if inv["invitation_status"] == "pending":
+        last = c.mongo["chat_messages"].find({"invitation_id": inv["_id"]}, {"sender_id": 1}).sort("created_at", -1)
+        recent = [m["sender_id"] async for m in last.limit(PENDING_RUN)]
+        if len(recent) == PENDING_RUN and all(s == user.id for s in recent):
+            raise BusinessRuleViolation("Wait for a reply before sending more", code="CHAT_WAIT")
     doc = {
         "invitation_id": inv["_id"],
         "match_id": inv["match_id"],

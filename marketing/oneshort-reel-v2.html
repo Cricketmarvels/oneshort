@@ -1,0 +1,211 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:CG;font-weight:400;src:url(f400.woff2)}@font-face{font-family:CG;font-weight:500;src:url(f500.woff2)}
+@font-face{font-family:CG;font-weight:600;src:url(f600.woff2)}@font-face{font-family:CG;font-weight:400;font-style:italic;src:url(f400i.woff2)}
+:root{--bg:#f8f7f4;--surface:#fffefb;--ink:#2a2926;--ink2:#5c5852;--line:#e7e5e0;--accent:#7e6a50;--deep:#5e4f3b;--soft:#efe9df;--dot:#b8613c;--dotsoft:#f6e6de;--ok:#4f7a5a;--oksoft:#e3ede5}
+*{box-sizing:border-box;margin:0;padding:0}html,body{width:1080px;height:1920px;overflow:hidden;background:var(--bg);font-family:CG,Georgia,serif;color:var(--ink);font-weight:500}
+body{background:radial-gradient(1200px 900px at 80% 0%,#fffefb,transparent 60%),radial-gradient(900px 900px at 0% 100%,#efe9df,transparent 60%),var(--bg)}
+.scene{position:absolute;inset:0;padding:250px 80px 440px;display:flex;flex-direction:column;opacity:0}
+.kick{font-size:34px;letter-spacing:.32em;text-transform:uppercase;color:var(--accent);font-weight:600}
+h1{font-size:128px;line-height:.98;font-weight:500;letter-spacing:-.02em;margin-top:18px}
+h1 em{font-style:italic;font-weight:400;color:var(--dot)}
+.sub{font-size:50px;line-height:1.2;color:var(--ink2);margin-top:22px}
+.card{background:var(--surface);border-radius:48px;box-shadow:0 0 0 2px var(--line),0 30px 70px -30px rgba(60,45,25,.28);padding:36px}
+.row{display:flex;align-items:center;gap:26px}
+.av{width:92px;height:92px;border-radius:50%;background:var(--soft);color:var(--deep);display:grid;place-items:center;font-size:36px;font-weight:600;flex:none}
+.name{font-size:46px;font-weight:600;line-height:1.1}.meta{font-size:34px;color:var(--ink2);margin-top:4px}
+.btn{background:var(--accent);color:#fff;border-radius:999px;padding:18px 38px;font-size:36px;font-weight:600;flex:none}
+.btn.dot{background:var(--dot)}.btn.ok{background:var(--ok)}.btn.ghost{background:var(--soft);color:var(--deep)}
+.chip{display:inline-flex;align-items:center;border-radius:999px;background:var(--soft);color:var(--deep);padding:16px 34px;font-size:38px;font-weight:600}
+.chip.on{background:var(--accent);color:#fff}.chip.dot{background:var(--dotsoft);color:var(--dot)}.chip.ok{background:var(--oksoft);color:var(--ok)}
+.days{display:flex;gap:16px}.day{flex:1;border-radius:32px;background:var(--surface);box-shadow:inset 0 0 0 2px var(--line);text-align:center;padding:18px 0}
+.day b{display:block;font-size:54px;font-weight:600;line-height:1}.day span{font-size:26px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink2)}
+.day.on{background:var(--ink);box-shadow:none;color:#fff}.day.on span{color:#d8d2c7}
+.seg{display:flex;background:var(--soft);border-radius:999px;padding:8px}.seg div{flex:1;text-align:center;font-size:36px;font-weight:600;padding:14px 0;border-radius:999px;color:var(--ink2)}
+.seg .on{background:var(--surface);color:var(--ink);box-shadow:0 6px 16px -8px rgba(0,0,0,.3)}
+.step{display:flex;align-items:center;gap:24px;font-size:46px;font-weight:600}
+.num{width:76px;height:76px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:38px;flex:none}
+.rating{font-size:58px;font-weight:600;line-height:1}.small{font-size:28px;color:var(--ink2)}
+.dark{background:var(--ink);color:#f8f7f4;box-shadow:0 30px 70px -30px rgba(0,0,0,.5)}
+.sep{height:2px;background:var(--line);margin:22px 0}
+.stack{display:flex;flex-direction:column;gap:26px}
+.center{align-items:center;justify-content:center;text-align:center}
+.bubble{background:#e6f3e4;border-radius:36px 36px 36px 8px;padding:28px 34px;font-size:38px;line-height:1.25;box-shadow:0 0 0 2px #d3e6d0}
+.tick{width:64px;height:64px;border-radius:50%;background:var(--ok);display:grid;place-items:center;flex:none}
+.tick.off{background:var(--soft)}
+
+.scene{justify-content:center}
+.scene.night{background:radial-gradient(1100px 900px at 50% 30%,#3a342b,transparent 70%),#211f1c;color:#f8f7f4}
+.scene.night .sub{color:#cfc8bb}.scene.night .kick{color:#c9a57c}
+.type{font-size:58px;line-height:1.28;font-weight:500;min-height:300px}
+.caret{display:inline-block;width:5px;height:60px;background:var(--dot);vertical-align:-10px;margin-left:4px}
+.tags{display:flex;flex-wrap:wrap;gap:16px;margin-top:30px}
+.big{font-size:150px;line-height:.95;font-weight:500;letter-spacing:-.02em}
+.bar{height:22px;border-radius:999px;background:var(--soft);overflow:hidden}.bar i{display:block;height:100%;border-radius:999px;background:var(--ok);width:0}
+.wa{background:#ece5dd;border-radius:48px;padding:34px;box-shadow:0 0 0 2px var(--line)}
+.wa .who{font-size:34px;font-weight:600;color:#1f6b4f;margin-bottom:10px}
+.wa .bubble{background:#fff;box-shadow:0 2px 0 #d9d2c8;font-size:42px;line-height:1.24}
+</style></head><body>
+
+<!-- S1 hook -->
+<section class="scene night center" data-start="0" data-end="4.8">
+  <p class="kick" data-at="0.2">Saturday, 9 pm</p>
+  <svg id="ring1" width="560" height="560" viewBox="0 0 560 560" style="overflow:visible;margin-top:50px"></svg>
+  <h1 data-at="1.2" style="margin-top:70px;font-size:132px">Ten are in.<br><em style="color:#e08a62">One short.</em></h1>
+  <p class="sub" data-at="2.6">The match is tomorrow at 7.</p>
+</section>
+
+<!-- S2 type one line -->
+<section class="scene" data-start="4.8" data-end="12">
+  <p class="kick" data-at="4.9">One Short?</p>
+  <h1 data-at="5.1">Just <em>type</em><br>what you need</h1>
+  <div class="card" style="margin-top:44px;padding:44px" data-at="5.7">
+    <div class="type"><span id="typed"></span><span class="caret" id="caret"></span></div>
+    <div class="sep"></div>
+    <div class="small" style="letter-spacing:.2em;text-transform:uppercase;font-weight:600">OneShort understood</div>
+    <div class="tags">
+      <span class="chip on" data-at="9.3" data-pop>1 player</span><span class="chip dot" data-at="9.55" data-pop>Fast bowler</span>
+      <span class="chip" data-at="9.8" data-pop>Tomorrow · 7:00 am</span><span class="chip" data-at="10.05" data-pop>Sector 150, Noida</span>
+      <span class="chip ok" data-at="10.3" data-pop>₹650 per player</span>
+    </div>
+  </div>
+  <div class="row" style="margin-top:34px;justify-content:center" data-at="10.8"><span class="btn dot" id="fi" style="font-size:44px;padding:24px 60px">Find &amp; invite</span></div>
+</section>
+
+<!-- S3 we find and invite -->
+<section class="scene" data-start="12" data-end="16.8">
+  <p class="kick" data-at="12.1">Sit back</p>
+  <h1 data-at="12.3">We find.<br>We <em>invite.</em></h1>
+  <div class="card" style="margin-top:40px;padding:20px 36px" data-at="12.8">
+    <div class="row" style="padding:18px 0"><div class="av">AV</div><div style="flex:1"><div class="name">Aarav · Fast bowler</div><div class="meta">3 km away · free tomorrow</div></div><div class="rating">7.8</div><span class="btn ghost" id="inv1">Asked</span></div><div class="sep" style="margin:0"></div>
+    <div class="row" style="padding:18px 0"><div class="av">IK</div><div style="flex:1"><div class="name">Ishaan · Fast bowler</div><div class="meta">6 km away · free tomorrow</div></div><div class="rating">7.1</div><span class="btn ghost" id="inv2">Asked</span></div><div class="sep" style="margin:0"></div>
+    <div class="row" style="padding:18px 0"><div class="av">VR</div><div style="flex:1"><div class="name">Vihaan · All-rounder</div><div class="meta">8 km away · free tomorrow</div></div><div class="rating">6.9</div><span class="btn ghost" id="inv3">Asked</span></div>
+  </div>
+  <div class="card dark" style="margin-top:28px;padding:36px 44px" data-at="15.2" data-pop>
+    <div class="row"><div class="tick"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><div style="flex:1"><div class="name" style="font-size:54px">Squad complete</div><div class="meta" style="color:#cfc8bb">Aarav accepted in 4 minutes</div></div><div class="rating" style="font-size:76px">11/11</div></div>
+  </div>
+</section>
+
+<!-- S4 find a game -->
+<section class="scene" data-start="16.8" data-end="21.6">
+  <p class="kick" data-at="16.9">Want to play?</p>
+  <h1 data-at="17.1">Find a <em>game</em><br>near you</h1>
+  <div class="days" style="margin-top:40px" data-at="17.6">
+    <div class="day"><b>Fri</b><span>19</span></div><div class="day"><b>Sat</b><span>20</span></div><div class="day" id="gday"><b>Sun</b><span>21</span></div><div class="day"><b>Mon</b><span>22</span></div>
+  </div>
+  <div class="seg" style="margin-top:22px" data-at="17.9"><div>5 km</div><div id="gkm">10 km</div><div>15 km</div><div>20 km</div></div>
+  <div class="card" style="margin-top:28px" data-at="18.6">
+    <div class="row"><div class="av" style="background:var(--dotsoft);color:var(--dot)">RX</div><div style="flex:1"><div class="name">Riverside XI need 2</div><div class="meta">Sun 7:00 am · 4 km · T20 · ₹500</div></div></div>
+    <div class="row" style="margin-top:26px;gap:16px"><span class="chip dot">Batter</span><span class="chip dot">Keeper</span><div style="flex:1"></div><span class="btn dot" id="join1">Ask to join</span></div>
+  </div>
+  <div class="card" style="margin-top:22px;opacity:.75" data-at="19.0">
+    <div class="row"><div class="av">GC</div><div style="flex:1"><div class="name">Greenfield CC need 1</div><div class="meta">Sun 3:30 pm · 9 km · T20 · ₹450</div></div></div>
+  </div>
+</section>
+
+<!-- S5 split the fee -->
+<section class="scene" data-start="21.6" data-end="26.4">
+  <p class="kick" data-at="21.7">After the game</p>
+  <h1 data-at="21.9">Split the fee.<br><em>No chasing.</em></h1>
+  <div class="card dark" style="margin-top:40px;padding:44px" data-at="22.4">
+    <div class="small" style="color:#cfc8bb;letter-spacing:.2em;text-transform:uppercase">Ground + balls</div>
+    <div class="row" style="align-items:flex-end"><div class="big" style="flex:1">₹7,150</div><div style="font-size:44px;color:#e9e3d8;padding-bottom:14px">11 × <b>₹650</b></div></div>
+    <div class="bar" style="margin-top:26px;background:rgba(255,255,255,.16)"><i id="feebar"></i></div>
+    <div class="row" style="margin-top:14px;justify-content:space-between;font-size:36px;color:#e9e3d8"><span id="feepaid">0 of 11 paid</span><span id="feeamt">₹0</span></div>
+  </div>
+  <div class="card" style="margin-top:28px;padding:16px 36px" data-at="23.0">
+    <div class="row" style="padding:14px 0"><div class="av">AV</div><div style="flex:1"><div class="name">Aarav</div></div><div class="name">₹650</div><div class="tick off" data-paid="23.7"></div></div><div class="sep" style="margin:0"></div>
+    <div class="row" style="padding:14px 0"><div class="av">KS</div><div style="flex:1"><div class="name">Kabir</div></div><div class="name">₹650</div><div class="tick off" data-paid="24.2"></div></div><div class="sep" style="margin:0"></div>
+    <div class="row" style="padding:14px 0"><div class="av">DP</div><div style="flex:1"><div class="name">Dev</div><div class="meta" style="color:var(--dot)">₹650 + ₹300 from last match</div></div><div class="name">₹950</div><div class="tick off" data-paid="24.7"></div></div>
+  </div>
+</section>
+
+<!-- S6 match day -->
+<section class="scene" data-start="26.4" data-end="31.2">
+  <p class="kick" data-at="26.5">Match day</p>
+  <h1 data-at="26.7">Nobody <em>forgets.</em></h1>
+  <div class="wa" style="margin-top:40px" data-at="27.2">
+    <div class="who">OneShort · on WhatsApp</div>
+    <div class="bubble"><b>Pads on!</b> Sunday Friendly starts in an hour. First ball at 7:00 am at Sector 150 Ground. Grab your kit and set off now.</div>
+    <div class="row" style="margin-top:20px"><span class="chip ok" style="background:#fff">Open the ground on the map</span></div>
+  </div>
+  <div class="card" style="margin-top:28px" data-at="28.6">
+    <div class="row"><div style="flex:1"><div class="small" style="letter-spacing:.2em;text-transform:uppercase;font-weight:600">And after every game</div><div class="name" style="font-size:54px;margin-top:8px">Your rating, out of 10</div><div class="meta">Teammates and captains vote</div></div><div class="big" id="rate" style="color:var(--dot)">0.0</div></div>
+  </div>
+</section>
+
+<!-- S7 end -->
+<section class="scene night center" data-start="31.2" data-end="36.2">
+  <svg id="ring2" width="340" height="340" viewBox="0 0 340 340" style="overflow:visible" data-at="31.3" data-pop></svg>
+  <h1 data-at="31.6" style="font-size:176px;margin-top:50px">OneShort</h1>
+  <p class="sub" data-at="32.1" style="font-style:italic;font-size:64px;color:#f1ebe0">Never one short again.</p>
+  <div class="row" style="margin-top:56px;gap:18px;flex-wrap:wrap;justify-content:center">
+    <span class="chip" data-at="32.7">Find players</span><span class="chip" data-at="32.9">Find games</span><span class="chip" data-at="33.1">Split fees</span>
+  </div>
+  <div class="btn dot" data-at="33.7" data-pop style="margin-top:70px;font-size:56px;padding:30px 76px">oneshort.co</div>
+  <p class="sub" data-at="34.2" style="font-size:40px;margin-top:26px">Free to join · works on any phone</p>
+</section>
+
+<script>
+const ease = (x) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+const back = (x) => { x = Math.min(1, Math.max(0, x)); const c = 1.70158; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+function ring(svg, size, night) {
+  const r = size / 2; let h = "";
+  for (let i = 0; i < 11; i++) { const a = (i / 11) * Math.PI * 2 - Math.PI / 2; const x = r + Math.cos(a) * r * 0.72, y = r + Math.sin(a) * r * 0.72;
+    h += `<circle data-i="${i}" cx="${x}" cy="${y}" r="${i === 0 ? size * 0.085 : size * 0.065}" fill="${i === 0 ? "#e08a62" : night ? "#f1ebe0" : "#2a2926"}" style="transform-origin:${x}px ${y}px"/>`;
+    if (i === 0) h += `<circle data-gap cx="${x}" cy="${y}" r="${size * 0.085}" fill="none" stroke="#e08a62" stroke-width="5" stroke-dasharray="14 12" style="transform-origin:${x}px ${y}px"/>`; }
+  svg.innerHTML = `<g style="transform-origin:${r}px ${r}px">${h}</g>`;
+}
+ring(document.getElementById("ring1"), 560, true); ring(document.getElementById("ring2"), 340, true);
+const scenes = [...document.querySelectorAll(".scene")].map((el) => ({ el, s: +el.dataset.start, e: +el.dataset.end }));
+const items = [...document.querySelectorAll("[data-at]")].map((el) => ({ el, at: +el.dataset.at, pop: el.hasAttribute("data-pop") }));
+const paid = [...document.querySelectorAll("[data-paid]")].map((el) => ({ el, at: +el.dataset.paid }));
+const LINE = "Need 1 fast bowler tomorrow at 7 am, Sector 150 Noida, ₹650 per player";
+const press = (el, t, at) => { el.style.transform = `scale(${1 - 0.1 * Math.max(0, 1 - Math.abs(t - at) / 0.15)})`; };
+const TICK = '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+window.DUR = 36;
+window.render = (t) => {
+  for (const { el, s, e } of scenes) {
+    const last = e > window.DUR;
+    const a = Math.min(ease((t - s) / 0.3), last ? 1 : 1 - ease((t - (e - 0.25)) / 0.25));
+    el.style.opacity = t < s || t > e ? 0 : a; el.style.transform = `translateY(${(1 - ease((t - s) / 0.5)) * 30}px)`;
+  }
+  for (const { el, at, pop } of items) {
+    const p = (t - at) / (pop ? 0.6 : 0.5);
+    el.style.opacity = ease(p * 1.4);
+    el.style.transform = pop ? `scale(${p <= 0 ? 0.6 : 0.6 + 0.4 * back(p)})` : `translateY(${(1 - ease(p)) * 46}px)`;
+  }
+  // S1: ten dots land, the eleventh place stays an empty dashed ring that pulses
+  const g1 = document.querySelector("#ring1 g"); g1.style.transform = `rotate(${t * 5}deg)`;
+  g1.querySelectorAll("circle").forEach((c) => {
+    if (c.hasAttribute("data-gap")) { c.style.opacity = ease((t - 1.5) / 0.4); c.style.transform = `scale(${1 + 0.16 * Math.sin(t * 6)})`; return; }
+    const i = +c.dataset.i;
+    if (i === 0) { c.style.opacity = 0; return; }
+    const p = (t - 0.3 - 0.1 * i) / 0.4; c.style.opacity = 0.9 * ease(p); c.style.transform = `scale(${p <= 0 ? 0 : back(p)})`; });
+  // S7: the ring is whole, the eleventh dot drops in
+  const g2 = document.querySelector("#ring2 g"); g2.style.transform = `rotate(${t * 8}deg)`;
+  g2.querySelector("[data-gap]").style.opacity = 0;
+  const d0 = g2.querySelector('[data-i="0"]'); const p0 = (t - 31.9) / 0.5; d0.style.opacity = p0 > 0 ? 1 : 0; d0.style.transform = `scale(${p0 <= 0 ? 0 : back(p0) * (1 + 0.12 * Math.sin(t * 5))})`;
+  // S2: the line is typed, then read
+  const n = Math.round(LINE.length * Math.min(1, Math.max(0, (t - 6.2) / 2.8)));
+  document.getElementById("typed").textContent = LINE.slice(0, n);
+  document.getElementById("caret").style.opacity = n >= LINE.length ? (Math.floor(t * 2.5) % 2 ? 0 : 1) : 1;
+  press(document.getElementById("fi"), t, 11.5);
+  // S3: three asked, the first accepts
+  const i1 = document.getElementById("inv1"); const acc = t > 14.6; i1.textContent = acc ? "Accepted ✓" : "Asked"; i1.className = acc ? "btn ok" : "btn ghost"; press(i1, t, 14.6);
+  for (const [id, at] of [["inv1", 13.3], ["inv2", 13.6], ["inv3", 13.9]]) document.getElementById(id).style.opacity = ease((t - at) / 0.3);
+  // S4
+  document.getElementById("gday").className = t > 18.1 ? "day on" : "day";
+  document.getElementById("gkm").className = t > 18.4 ? "on" : "";
+  const j = document.getElementById("join1"); const joined = t > 20.2; j.textContent = joined ? "Request sent ✓" : "Ask to join"; j.className = joined ? "btn ok" : "btn dot"; press(j, t, 20.2);
+  // S5: payments come in
+  const done = paid.filter((p) => t > p.at).length;
+  for (const { el, at } of paid) { const on = t > at; el.className = on ? "tick" : "tick off"; el.innerHTML = on ? TICK : ""; el.style.transform = `scale(${on ? 0.7 + 0.3 * back((t - at) / 0.35) : 1})`; }
+  const count = Math.round([6, 8, 10, 11][done] * ease((t - 22.6) / 1.0));
+  document.getElementById("feebar").style.width = `${(count / 11) * 100}%`;
+  document.getElementById("feepaid").textContent = `${count} of 11 paid`;
+  document.getElementById("feeamt").textContent = `₹${(count * 650 + (done === 3 ? 0 : 0)).toLocaleString("en-IN")}`;
+  // S6: rating counts up
+  document.getElementById("rate").textContent = (7.4 * ease((t - 28.9) / 1.3)).toFixed(1);
+};
+window.render(0);
+</script></body></html>

@@ -256,6 +256,53 @@ class SettlementService:
         )
         return await self.get_out(sid)
 
+    async def status_quo(self, user: CurrentUser, match_id: ObjectId) -> SettlementOut:
+        """Drop a revision in progress and go back to the split as it was shared: the draft is removed and the
+        expenses are put back to what the shared split was calculated from. Payments are untouched, because a
+        draft never changes them."""
+        await self.access.load_managed(match_id, user)
+        published = await self.col.find_one({"match_id": match_id, "settlement_status": SettlementStatus.PUBLISHED})
+        if not published:
+            raise BusinessRuleViolation("There is no shared split to go back to yet", code="NO_SHARED_SPLIT")
+        now = utcnow()
+        dropped = await self.col.delete_many({"match_id": match_id, "settlement_status": SettlementStatus.DRAFT})
+
+        def key(e: dict[str, Any]) -> tuple[str, str, int]:
+            return (e["label"], e["category"], int(e["amount_paise"]))
+
+        live = [e async for e in self.expenses.find({"match_id": match_id, "deleted_at": None})]
+        snapshot = published.get("expenses_snapshot", [])
+        restored = sorted(map(key, live)) != sorted(map(key, snapshot))
+        if restored:
+            await self.expenses.update_many(
+                {"match_id": match_id, "deleted_at": None}, {"$set": {"deleted_at": now, "deleted_by": user.id}}
+            )
+            if snapshot:
+                await self.expenses.insert_many(
+                    [
+                        {
+                            "match_id": match_id,
+                            "label": e["label"],
+                            "category": e["category"],
+                            "amount_paise": int(e["amount_paise"]),
+                            "notes": None,
+                            "added_by": user.id,
+                            "created_at": now,
+                            "deleted_at": None,
+                        }
+                        for e in snapshot
+                    ]
+                )
+        await self.c.audit.log(
+            actor_id=user.id,
+            action="settlement.status_quo",
+            entity_type="settlement",
+            entity_id=published["_id"],
+            new_value={"drafts_dropped": dropped.deleted_count, "expenses_restored": restored},
+            request_id=user.request_id,
+        )
+        return await self.get_out(published["_id"])
+
     async def _extras(
         self, match_id: ObjectId, extras: list[ExtraPlayerIn], taken: set[ObjectId]
     ) -> list[dict[str, Any]]:

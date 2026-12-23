@@ -20,6 +20,8 @@ dependencies = [
   "sentry-sdk[fastapi]>=2.20",
   "google-auth>=2.35",
   "requests>=2.32",
+  "pywebpush>=2.5.0",
+  "tzdata>=2026.6",
 ]
 
 [dependency-groups]
@@ -54,3 +56,7 @@ ignore_missing_imports = true
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S105", "S106", "S108", "E501"]
 "scripts/**" = ["S311", "E501"]
+
+# Vercel imports a module-level ASGI app (see app/asgi.py); everywhere else uses the factory in app/main.py.
+[tool.vercel]
+entrypoint = "app.asgi:app"

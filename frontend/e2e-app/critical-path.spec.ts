@@ -45,9 +45,8 @@ async function acceptAgreementIfShown(page: Page) {
   if (await agree.waitFor({ state: "visible", timeout: 5_000 }).then(() => true, () => false)) {
     const accept = page.getByRole("button", { name: "Accept and continue" });
     await agree.click();
-    await expect(accept).toBeDisabled(); // privacy consent and age confirmation are separate, required steps
+    await expect(accept).toBeDisabled(); // privacy consent is required
     await page.getByRole("switch", { name: "I consent under the Privacy Notice" }).click();
-    await page.getByRole("switch", { name: "I am 18 or older" }).click();
     await accept.click();
   }
 }

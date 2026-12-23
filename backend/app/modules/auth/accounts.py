@@ -29,7 +29,7 @@ from app.core.security import hash_secret
 from app.infrastructure.integrations.google import GoogleIdentity
 from app.modules.auth.schemas import EmailRegisterIn, TokenOut
 from app.modules.search.indexer import SearchIndexer
-from app.modules.users.profile import seed_player_profile
+from app.modules.users.profile import save_home_area, seed_player_profile
 
 PROVIDER_GOOGLE = "google"
 PROVIDER_PASSWORD = "password"  # noqa: S105 - provider name, not a secret
@@ -83,6 +83,8 @@ async def register_with_email(c: Container, data: EmailRegisterIn, user_agent: s
         raise Conflict("This email already has a OneShort account. Log in instead.", code="ACCOUNT_EXISTS") from exc
     if sport == "cricket":
         await seed_player_profile(c, doc, data.playing_roles)
+    if data.home_area:
+        await save_home_area(c, doc["_id"], data.home_area)
     if data.play_as == "captain":
         from app.modules.captains.service import CaptainService  # captains import users
 

@@ -212,13 +212,19 @@ class ModerationAction(StrEnum):
 
 class NotificationType(StrEnum):
     PLAYER_INVITATION = "player_invitation"
+    ONE_SHORT_INVITE = "one_short_invite"  # "One Short?" asked this player; accepting takes the place at once
+    ONE_SHORT_FILLED = "one_short_filled"  # to the captain: a player took the place
+    ONE_SHORT_UPDATE = "one_short_update"  # to the captain: search ran out of time, or could look wider
+    TEAMMATE_INVITED = "teammate_invited"  # a squad player invited someone to the match
     TEAM_INVITATION = "team_invitation"
     JOIN_REQUEST = "join_request"
+    SQUAD_JOINED = "squad_joined"
     INVITATION_ACCEPTED = "invitation_accepted"
     INVITATION_REJECTED = "invitation_rejected"
     INVITATION_CANCELLED = "invitation_cancelled"
     MATCH_CONFIRMED = "match_confirmed"
     MATCH_REMINDER = "match_reminder"
+    MATCH_STARTING = "match_starting"  # about an hour before the start, with the way to the ground
     MATCH_CANCELLED = "match_cancelled"
     MATCH_RESCHEDULED = "match_rescheduled"
     MATCH_UPDATE = "match_update"
@@ -226,6 +232,7 @@ class NotificationType(StrEnum):
     PLAYER_WITHDREW = "player_withdrew"
     SETTLEMENT_CREATED = "settlement_created"
     PAYMENT_MARKED_PAID = "payment_marked_paid"
+    PAYMENT_CLAIMED = "payment_claimed"
     PAYMENT_STATUS_CHANGED = "payment_status_changed"
     PAYMENT_REMINDER = "payment_reminder"
     PAYMENT_DISPUTE = "payment_dispute"
@@ -234,6 +241,8 @@ class NotificationType(StrEnum):
     RATING_REQUEST = "rating_request"
     REPORT_UPDATE = "report_update"
     TEAM_MEMBERSHIP = "team_membership"
+    TEAM_ROLE = "team_role"
+    TEAM_POLL = "team_poll"  # the captain asks the team which day and time to play
     MODERATION = "moderation"
     TEAM_CHALLENGE = "team_challenge"
     CHALLENGE_ACCEPTED = "challenge_accepted"

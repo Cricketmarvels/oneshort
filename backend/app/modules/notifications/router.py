@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from app.api.dependencies import ContainerDep, UserDep
-from app.common.response import ERROR_RESPONSES, PageMeta, PageParams, page_params
+from app.common.response import ERROR_RESPONSES, PageMeta, PageParams, page_params, signed
 from app.common.types import parse_object_id
 from app.modules.notifications.service import NotificationService
 
@@ -42,26 +42,28 @@ Svc = Annotated[NotificationService, Depends(service)]
 @router.get("", response_model=NotificationList, summary="My notifications")
 async def list_notifications(user: UserDep, svc: Svc, page: Page, unread_only: bool = False) -> NotificationList:
     items, total, unread = await svc.list_for_user(user.id, page, unread_only)
-    return NotificationList(
-        data=[
-            NotificationOut(
-                id=str(n["_id"]),
-                type=n["type"],
-                title=n["title"],
-                body=n["body"],
-                data=n.get("data") or {},
-                read=n.get("read_at") is not None,
-                created_at=n["created_at"],
-            )
-            for n in items
-        ],
-        meta=NotificationMeta(
-            page=page.page,
-            page_size=page.page_size,
-            total=total,
-            has_next=page.skip + len(items) < total,
-            unread=unread,
-        ),
+    return signed(
+        NotificationList(
+            data=[
+                NotificationOut(
+                    id=str(n["_id"]),
+                    type=n["type"],
+                    title=n["title"],
+                    body=n["body"],
+                    data=n.get("data") or {},
+                    read=n.get("read_at") is not None,
+                    created_at=n["created_at"],
+                )
+                for n in items
+            ],
+            meta=NotificationMeta(
+                page=page.page,
+                page_size=page.page_size,
+                total=total,
+                has_next=page.skip + len(items) < total,
+                unread=unread,
+            ),
+        )
     )
 
 

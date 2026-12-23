@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Request
 
 from app.api.dependencies import ContainerDep, UserDep
 from app.common.response import ERROR_RESPONSES, Envelope, ok
+from app.core.middleware import client_ip
 from app.modules.agreements.service import (
     AcceptIn,
     AgreementOut,
@@ -30,7 +31,7 @@ async def current(svc: Svc) -> Envelope[AgreementOut]:
 
 @router.post("/acceptance", response_model=Envelope[MyAgreementsOut], summary="Accept the agreement")
 async def accept(data: AcceptIn, request: Request, user: UserDep, svc: Svc) -> Envelope[MyAgreementsOut]:
-    ip = request.client.host if request.client else None
+    ip = client_ip(request, request.app.state.settings)
     return ok(await svc.accept(user, data, ip, request.headers.get("user-agent")))
 
 

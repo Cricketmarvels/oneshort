@@ -58,6 +58,90 @@ class CricHeroesIn(StrictModel):
     stats: CricHeroesStats | None = None
 
 
+class BattingCareerIn(StrictModel):
+    best_runs: int | None = Field(default=None, ge=0, le=300, description="Best T20 score")
+    best_balls: int | None = Field(default=None, ge=1, le=120, description="Balls faced in that innings")
+    strike_rate: float | None = Field(default=None, ge=0, le=400)
+    fours: int | None = Field(default=None, ge=0, le=20_000)
+    sixes: int | None = Field(default=None, ge=0, le=20_000)
+    average: float | None = Field(default=None, ge=0, le=200, description="Batting average")
+    fifties: int | None = Field(default=None, ge=0, le=2000, description="Scores of 50 to 99")
+    hundreds: int | None = Field(default=None, ge=0, le=500, description="Scores of 100 or more")
+
+    @model_validator(mode="after")
+    def _possible(self) -> "BattingCareerIn":
+        if self.best_balls is not None and self.best_runs is None:
+            raise ValueError("Add the runs for your best score too")
+        if self.best_runs is not None and self.best_balls is not None and self.best_runs > 6 * self.best_balls:
+            raise ValueError(f"{self.best_runs} runs needs more than {self.best_balls} balls")
+        return self
+
+
+class BowlingCareerIn(StrictModel):
+    best_wickets: int | None = Field(default=None, ge=0, le=10, description="Wickets in the best spell")
+    best_runs: int | None = Field(default=None, ge=0, le=150, description="Runs conceded in that spell")
+    economy: float | None = Field(default=None, ge=0, le=36)
+    wickets: int | None = Field(default=None, ge=0, le=10_000)
+
+    @model_validator(mode="after")
+    def _possible(self) -> "BowlingCareerIn":
+        if self.best_runs is not None and self.best_wickets is None:
+            raise ValueError("Add the wickets for your best figures too")
+        if self.wickets is not None and self.best_wickets is not None and self.best_wickets > self.wickets:
+            raise ValueError("Your best figures have more wickets than your career total")
+        return self
+
+
+class CareerIn(StrictModel):
+    """The player's own career numbers. Anything they don't know is left out; one real number is enough."""
+
+    role: PlayingRole
+    matches: int = Field(ge=1, le=3000)
+    years_playing: int = Field(ge=0, le=60)
+    batting: BattingCareerIn | None = None
+    bowling: BowlingCareerIn | None = None
+    catches: int | None = Field(default=None, ge=0, le=10_000, description="Catches taken, all matches")
+
+    @model_validator(mode="after")
+    def _usable(self) -> "CareerIn":
+        parts = [p for p in (self.batting, self.bowling) if p is not None]
+        if not any(v is not None for p in parts for v in p.model_dump().values()):
+            raise ValueError("Add at least one batting or bowling number")
+        if self.batting:
+            runs = 4 * (self.batting.fours or 0) + 6 * (self.batting.sixes or 0)
+            if runs > 150 * self.matches:
+                raise ValueError(f"That's a lot of boundaries for {self.matches} matches. Check the count")
+            if (self.batting.fifties or 0) + (self.batting.hundreds or 0) > self.matches:
+                raise ValueError(f"That's more fifties and hundreds than {self.matches} matches. Check the count")
+        if self.bowling and (self.bowling.wickets or 0) > 10 * self.matches:
+            raise ValueError(f"That's more wickets than {self.matches} matches allow. Check the count")
+        if (self.catches or 0) > 10 * self.matches:
+            raise ValueError(f"That's more catches than {self.matches} matches allow. Check the count")
+        return self
+
+
+class EstimateOut(BaseModel):
+    rating: float
+    rd: float
+
+
+class StartingRatingOut(BaseModel):
+    """Estimated from self-reported numbers. Never mixed into verified ratings, ranks or leaderboards."""
+
+    overall: EstimateOut
+    batting: EstimateOut | None
+    bowling: EstimateOut | None
+    all_rounder: float | None
+    fielding: EstimateOut | None = None
+    reasons: list[str]
+    career: CareerIn
+    new_questions: bool = Field(
+        default=False, description="Rated before average, fifties, hundreds and catches were asked: ask them now"
+    )
+    self_reported: bool = True
+    updated_at: datetime
+
+
 class PlayerProfileIn(StrictModel):
     primary_role: PlayingRole
     secondary_roles: list[PlayingRole] = Field(default_factory=list, max_length=3)

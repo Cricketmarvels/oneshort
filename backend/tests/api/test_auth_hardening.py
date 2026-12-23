@@ -139,11 +139,11 @@ async def test_refreshing_keeps_the_device_signed_in(client: httpx.AsyncClient) 
 
 
 async def test_password_reset_stops_existing_access_tokens(client: httpx.AsyncClient) -> None:
-    u = await register(client, "Reset Cutoff", password="ResetPass2026")
+    u = await register(client, "Reset Cutoff", password="ResetPass2026!")
     await asyncio.sleep(1.1)  # iat has second resolution
     code = await _code(client, u.mobile, "reset_password")
     r = await client.post(
-        f"{API}/auth/reset-password", json={"mobile_number": u.mobile, "code": code, "new_password": "NewReset2026"}
+        f"{API}/auth/reset-password", json={"mobile_number": u.mobile, "code": code, "new_password": "NewReset2026!"}
     )
     assert r.status_code == 204, r.text
     r = await client.get(f"{API}/users/me", headers=u.h)

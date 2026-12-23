@@ -39,7 +39,7 @@ class LegalDocOut(BaseModel):
 class AcceptIn(StrictModel):
     version: int
     accepted: bool
-    age_confirmed: bool = False  # "I am 18 or older" (DPDP: no children's data without verifiable parental consent)
+    age_confirmed: bool = False  # legacy: older app builds send it; age is enforced by date of birth at sign-up
     privacy_acknowledged: bool = False  # read the Privacy Notice and consent to the processing it describes
 
 
@@ -113,8 +113,6 @@ class AgreementService:
             raise BusinessRuleViolation(
                 "Please accept the current agreement version", code="AGREEMENT_VERSION_MISMATCH"
             )
-        if data.version >= 2 and not data.age_confirmed:
-            raise BusinessRuleViolation("OneShort is for people aged 18 or over", code="AGE_NOT_CONFIRMED")
         if data.version >= 2 and not data.privacy_acknowledged:
             raise BusinessRuleViolation(
                 "Please read and accept the Privacy Notice to continue", code="PRIVACY_NOT_ACKNOWLEDGED"

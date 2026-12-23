@@ -54,7 +54,17 @@ async def test_find_teams_to_join_shows_open_spots_and_membership(client: httpx.
     s = await setup_two_teams(client, "FT")
     seeker = await player(client, "Joiner FT", "batsman", SECTOR_18)
     start = future(5, 7)
-    await make_match(client, s["cap_b"], s["tb"], start=start, at=SECTOR_62, capacity=11)
+    m = await make_match(client, s["cap_b"], s["tb"], start=start, at=SECTOR_62, capacity=11)
+    discover = f"{API}/teams/discover?{NEAR}&radius_km=20&purpose=join"
+    # until the captain switches on "Look for players from outside" the match's open places stay private
+    assert m["open_to_outside"] is False
+    quiet = {e["team"]["id"]: e for e in (await client.get(f"{discover}&q=FT", headers=seeker.h)).json()["data"]}
+    assert quiet[s["tb"]]["open_spots"] == 0 and quiet[s["tb"]]["next_open_match_id"] is None
+    assert (await client.get(f"{discover}&recruiting=true&q=FT", headers=seeker.h)).json()["data"] == []
+    r = await client.put(f"{API}/matches/{m['id']}", headers=seeker.h, json={"open_to_outside": True})
+    assert r.status_code in (403, 404)  # only the people who run the match can switch it
+    r = await client.put(f"{API}/matches/{m['id']}", headers=s["cap_b"].h, json={"open_to_outside": True})
+    assert r.status_code == 200 and r.json()["data"]["open_to_outside"] is True
     join = (await client.get(f"{API}/teams/discover?{NEAR}&radius_km=20&purpose=join&q=FT", headers=s["a1"].h)).json()[
         "data"
     ]
@@ -69,5 +79,10 @@ async def test_find_teams_to_join_shows_open_spots_and_membership(client: httpx.
         )
     ).json()["data"]
     assert [e["team"]["id"] for e in recruiting] == [s["tb"]]
+    # and off again hides it
+    r = await client.put(f"{API}/matches/{m['id']}", headers=s["cap_b"].h, json={"open_to_outside": False})
+    assert r.status_code == 200 and r.json()["data"]["open_to_outside"] is False
+    assert (await client.get(f"{discover}&recruiting=true&q=FT", headers=seeker.h)).json()["data"] == []
+    await client.put(f"{API}/matches/{m['id']}", headers=s["cap_b"].h, json={"open_to_outside": True})
     challenge = (await client.get(f"{API}/teams/discover?{NEAR}&radius_km=20&q=FT", headers=s["a1"].h)).json()["data"]
     assert s["ta"] not in {e["team"]["id"] for e in challenge}  # challenge mode still excludes own teams

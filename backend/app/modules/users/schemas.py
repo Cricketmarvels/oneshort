@@ -20,6 +20,13 @@ class NotificationPrefs(BaseModel):
             "false = switched off. Only an explicit true also lets accepted teammates open a WhatsApp chat with you."
         ),
     )
+    whatsapp_contact: bool | None = Field(
+        default=None,
+        description=(
+            "Captains may contact you on WhatsApp (a wa.me link to your number on Find players and in invite chats). "
+            "null = not chosen: falls back to an explicit whatsapp=true. Independent of WhatsApp updates."
+        ),
+    )
     muted_types: list[NotificationType] = Field(default_factory=list, max_length=50)
 
 
@@ -100,13 +107,25 @@ class ProfilePatchIn(StrictModel):
     playing_roles: PlayingRoles | None = None
 
 
+class HomeAreaIn(StrictModel):
+    """Where a player plays, picked from the place search (GET /venues/places). The point is stored on the
+    player profile for nearby search and never shown to others; the city and area are public."""
+
+    city: ShortText = Field(min_length=2)
+    locality: ShortText | None = Field(default=None, description="Neighbourhood, e.g. 'Sector 62'")
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
+
+
 class CompleteRegistrationIn(StrictModel):
     """Last step of sign-up, after the mobile number is verified. Verification flags are never accepted
     from the client (StrictModel rejects unknown fields)."""
 
     full_name: Name
     email: EmailStr = Field(description="Collected now, verified in a later release (email_verified stays false)")
-    play_as: Literal["player", "captain"]
+    play_as: Literal["player", "captain"] = Field(
+        default="player", description="Captains get the team, match and challenge tools; players only the player side"
+    )
     sport: Literal["cricket", "badminton", "pickleball"] | None = Field(
         default=None, description="Sport chosen before sign-in; the beta sport wins when one is set"
     )
@@ -118,6 +137,7 @@ class CompleteRegistrationIn(StrictModel):
     playing_roles: PlayingRoles | None = Field(
         default=None, description="Cricket roles the player can fill (several allowed); replaces primary_role"
     )
+    home_area: HomeAreaIn | None = Field(default=None, description="Where the player plays (from place search)")
     password: Password | None = Field(default=None, description="Test mode only: lets a tester log back in by email")
 
 

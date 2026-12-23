@@ -101,12 +101,14 @@ async def complete_registration(c: Container, user: CurrentUser, data: CompleteR
         raise Conflict("Your registration is already complete", code="REGISTRATION_COMPLETE")
 
     # Imported here: both services import the users module.
-    from app.modules.captains.service import CaptainService
     from app.modules.players.schemas import PlayerProfileIn
     from app.modules.players.service import PlayerService
 
     if data.play_as == "captain":
-        await CaptainService(c).ensure_profile(user.id)
+        from app.modules.captains.service import CaptainService  # captains import users
+
+        await CaptainService(c).ensure_profile(updated["_id"])
+        updated = await users.find_one({"_id": updated["_id"]}) or updated  # tokens carry the granted role
     if data.playing_roles and fields["preferred_sport"] == "cricket":
         from app.modules.users.profile import seed_player_profile
 
@@ -115,6 +117,10 @@ async def complete_registration(c: Container, user: CurrentUser, data: CompleteR
         if not await c.mongo["player_profiles"].count_documents({"user_id": user.id}, limit=1):
             fresh = replace(user, doc=updated, full_name=updated["full_name"], roles=updated.get("roles", []))
             await PlayerService(c).upsert_me(fresh, PlayerProfileIn(primary_role=data.primary_role))
+    if data.home_area:
+        from app.modules.users.profile import save_home_area
+
+        await save_home_area(c, user.id, data.home_area)
     await SearchIndexer(c.mongo).index_user(user.id)
     await c.audit.log(
         actor_id=user.id,

@@ -18,6 +18,7 @@ from app.common.enums import AvailabilityStatus
 from app.common.types import ensure_utc, utcnow
 from app.core.container import Container
 from app.core.exceptions import BusinessRuleViolation, Conflict, NotFound, ValidationFailed
+from app.modules.availability.city_points import home_point_from_city
 from app.modules.availability.schemas import (
     MAX_SLOT_HOURS,
     AvailabilityIn,
@@ -56,6 +57,9 @@ class AvailabilityService:
             raise BusinessRuleViolation("Create your player profile first", code="PLAYER_PROFILE_MISSING")
         return prof
 
+    async def _city_location(self, user_id: ObjectId, prof: dict[str, Any]) -> dict[str, Any] | None:
+        return await home_point_from_city(self.c, user_id, prof)
+
     async def _conflict(
         self, player_id: ObjectId, start: datetime, end: datetime, exclude: ObjectId | None, s: AsyncClientSession
     ) -> dict[str, Any] | None:
@@ -71,9 +75,12 @@ class AvailabilityService:
         elif prof.get("home_location"):
             location = prof["home_location"]
         else:
-            raise ValidationFailed(
-                "Share your location or choose a preferred location for this slot", code="LOCATION_REQUIRED"
-            )
+            fallback = await self._city_location(user.id, prof)
+            if fallback is None:
+                raise ValidationFailed(
+                    "Share your location or choose a preferred location for this slot", code="LOCATION_REQUIRED"
+                )
+            location = fallback
         now = utcnow()
         base = {
             "player_id": user.id,

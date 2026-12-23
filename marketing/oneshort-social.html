@@ -1,0 +1,33 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:CG;font-weight:400;src:url(f400.woff2)}@font-face{font-family:CG;font-weight:500;src:url(f500.woff2)}
+@font-face{font-family:CG;font-weight:600;src:url(f600.woff2)}@font-face{font-family:CG;font-weight:400;font-style:italic;src:url(f400i.woff2)}
+*{box-sizing:border-box;margin:0;padding:0}body{font-family:CG,Georgia,serif;font-weight:500;background:#888}
+.night{background:radial-gradient(60% 60% at 50% 42%,#3d362c,transparent 75%),#211f1c;color:#f8f7f4}
+.paper{background:radial-gradient(70% 70% at 70% 10%,#fffefb,transparent 70%),#f3efe8;color:#2a2926}
+#profile,#profile-light{width:1080px;height:1080px;display:grid;place-items:center}
+#cover{width:1640px;height:924px;display:flex;align-items:center;justify-content:center;gap:90px;position:relative;overflow:hidden}
+#cover h1{font-size:150px;font-weight:500;letter-spacing:-.02em;line-height:1}
+#cover .tag{font-size:58px;font-style:italic;font-weight:400;color:#f1ebe0;margin-top:10px}
+#cover .chips{display:flex;gap:16px;margin-top:38px}
+#cover .chip{border-radius:999px;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 2px rgba(255,255,255,.18);padding:12px 30px;font-size:34px;font-weight:600;color:#f1ebe0}
+#cover .url{margin-top:34px;font-size:40px;font-weight:600;color:#e08a62;letter-spacing:.04em}
+.ghost{position:absolute;opacity:.07}
+</style></head><body>
+<div id="profile" class="night"><svg data-ring="620"></svg></div>
+<div id="profile-light" class="paper"><svg data-ring="620" data-light></svg></div>
+<div id="cover" class="night">
+  <svg class="ghost" data-ring="1100" style="left:-760px;top:-420px"></svg>
+  <svg class="ghost" data-ring="700" style="right:-260px;bottom:-300px"></svg>
+  <svg data-ring="330"></svg>
+  <div><h1>OneShort</h1><p class="tag">Never one short again.</p>
+    <div class="chips"><span class="chip">Find players</span><span class="chip">Find games</span><span class="chip">Split fees</span></div>
+    <p class="url">oneshort.co</p></div>
+</div>
+<script>
+for (const svg of document.querySelectorAll("[data-ring]")) {
+  const size = +svg.dataset.ring, r = size / 2, light = svg.hasAttribute("data-light"); let h = "";
+  for (let i = 0; i < 11; i++) { const a = (i / 11) * Math.PI * 2 - Math.PI / 2; const x = r + Math.cos(a) * r * 0.74, y = r + Math.sin(a) * r * 0.74;
+    h += `<circle cx="${x}" cy="${y}" r="${i === 0 ? size * 0.098 : size * 0.074}" fill="${i === 0 ? (light ? "#b8613c" : "#e5804f") : light ? "#2a2926" : "#f4efe6"}"/>`; }
+  svg.setAttribute("width", size); svg.setAttribute("height", size); svg.setAttribute("viewBox", `0 0 ${size} ${size}`); svg.style.overflow = "visible"; svg.innerHTML = h;
+}
+</script></body></html>

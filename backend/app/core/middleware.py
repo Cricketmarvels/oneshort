@@ -139,6 +139,16 @@ CREDENTIAL_PATHS = (
 )
 
 
+def client_ip(request: Request, settings: Settings) -> str | None:
+    """The caller's address. Behind a platform that overwrites X-Forwarded-For (TRUST_FORWARDED_FOR=true) the
+    first entry is the real client; otherwise only the socket address is believed."""
+    if settings.trust_forwarded_for:
+        first = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+        if first:
+            return first[:64]
+    return request.client.host if request.client else None
+
+
 class RateLimitMiddleware(BaseHTTPMiddleware):
     def __init__(self, app: Any, settings: Settings, limiter: "InMemoryRateLimiter | MongoRateLimiter") -> None:
         super().__init__(app)
@@ -146,7 +156,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         self.limiter = limiter
 
     async def dispatch(self, request: Request, call_next: Call) -> Response:
-        ip = request.client.host if request.client else "unknown"
+        ip = client_ip(request, self.settings) or "unknown"
         path = request.url.path
         is_auth = path.rstrip("/").endswith(CREDENTIAL_PATHS)
         group = "auth" if is_auth else "default"

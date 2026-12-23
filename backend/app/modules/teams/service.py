@@ -187,6 +187,7 @@ class TeamService:
             cricheroes_team_url=safe_profile_url(team.get("cricheroes_team_url"), "team")[0],
             cricheroes_team_id=safe_profile_url(team.get("cricheroes_team_url"), "team")[1],
             upcoming_matches=upcoming,
+            record_set=team.get("record_before") is not None,
             created_at=team["created_at"],
         )
 
@@ -246,7 +247,7 @@ class TeamService:
         out.sort(key=lambda m: (m.status != "active", order.get(m.member_role, 3), m.user.full_name))
         return out
 
-    async def add_member(self, user: CurrentUser, team_id: ObjectId, data: AddMemberIn) -> None:
+    async def add_member(self, user: CurrentUser, team_id: ObjectId, data: AddMemberIn, *, quiet: bool = False) -> None:
         team = await self.get_team(team_id)
         ensure_team_manager(team, user.id)
         if data.member_role == TeamMemberRole.CAPTAIN:
@@ -289,6 +290,8 @@ class TeamService:
             new_value={"user_id": target["_id"]},
             request_id=user.request_id,
         )
+        if quiet:  # joined through a squad link: the player already said yes, so no "you're invited" message
+            return
         await self.c.notifications.notify(
             [target["_id"]],
             NotificationType.TEAM_INVITATION,
@@ -297,7 +300,9 @@ class TeamService:
             {"team_id": team_id},
         )
 
-    async def respond_membership(self, user: CurrentUser, team_id: ObjectId, accept: bool) -> None:
+    async def respond_membership(
+        self, user: CurrentUser, team_id: ObjectId, accept: bool, *, quiet: bool = False
+    ) -> None:
         team = await self.get_team(team_id)
         now = utcnow()
 
@@ -323,7 +328,11 @@ class TeamService:
                 await self.teams.update_one({"_id": team_id}, upd, session=s)
 
         await self.c.mongo.transaction(txn)
+        if accept and user.id in ((await self.get_team(team_id)).get("admin_ids") or []):
+            await CaptainService(self.c).ensure_profile(user.id)  # invited as co-captain: captain tools on
         await SearchIndexer(self.c.mongo).index_team(team_id)
+        if quiet:  # the squad-link join sends one "joined your squad" message instead
+            return
         await self.c.notifications.notify(
             [team["captain_id"]],
             NotificationType.TEAM_MEMBERSHIP,
@@ -336,16 +345,27 @@ class TeamService:
     async def update_member_role(
         self, user: CurrentUser, team_id: ObjectId, member_id: ObjectId, role: TeamMemberRole
     ) -> None:
+        """Captain makes a member co-captain (``admin``) or back to member.
+
+        A co-captain manages the team like the captain (matches, squad, fees, results) and gets the captain tools
+        switched on for their own account, so the Captain hub opens for them. Only the captain changes roles, and
+        the captaincy itself is not transferred here.
+        """
         team = await self.get_team(team_id)
         ensure_team_captain(team, user.id)
         if role == TeamMemberRole.CAPTAIN or member_id == team["captain_id"]:
             raise BusinessRuleViolation("Captaincy transfer is not supported yet", code="UNSUPPORTED")
-        res = await self.members.update_one(
-            {"team_id": team_id, "user_id": member_id, "status": {"$in": ["active", "invited"]}},
-            {"$set": {"member_role": role, "updated_at": utcnow()}},
+        member = await self.members.find_one(
+            {"team_id": team_id, "user_id": member_id, "status": {"$in": ["active", "invited"]}}
         )
-        if res.matched_count == 0:
+        if member is None:
             raise NotFound("Member not found")
+        if role == TeamMemberRole.ADMIN and member["status"] != "active":
+            raise BusinessRuleViolation(
+                "They need to accept the team invitation before they can be co-captain", code="MEMBER_NOT_ACTIVE"
+            )
+        was = member.get("member_role")
+        await self.members.update_one({"_id": member["_id"]}, {"$set": {"member_role": role, "updated_at": utcnow()}})
         op = "$addToSet" if role == TeamMemberRole.ADMIN else "$pull"
         await self.teams.update_one({"_id": team_id}, {op: {"admin_ids": member_id}})
         await self.c.audit.log(
@@ -356,6 +376,35 @@ class TeamService:
             new_value={"user_id": member_id, "role": role},
             request_id=user.request_id,
         )
+        name = team["team_name"]
+        if role == TeamMemberRole.ADMIN and was != TeamMemberRole.ADMIN.value:
+            target = await self.c.mongo["users"].find_one({"_id": member_id}, {"roles": 1})
+            if "captain" not in ((target or {}).get("roles") or []):
+                await self.c.audit.log(
+                    actor_id=user.id,
+                    action="user.captain_enabled",
+                    entity_type="user",
+                    entity_id=member_id,
+                    new_value={"roles_added": ["captain"], "via": "team_co_captain", "team_id": team_id},
+                    request_id=user.request_id,
+                )
+            await CaptainService(self.c).ensure_profile(member_id)  # captain tools on for their account
+            await self.c.notifications.notify(
+                [member_id],
+                NotificationType.TEAM_ROLE,
+                f"You're now co-captain of {name}",
+                f"{user.full_name} made you co-captain. You can create matches, invite players, split fees and add "
+                f"results for {name}. Your Captain hub is switched on.",
+                {"team_id": team_id},
+            )
+        elif role == TeamMemberRole.MEMBER and was == TeamMemberRole.ADMIN.value:
+            await self.c.notifications.notify(
+                [member_id],
+                NotificationType.TEAM_ROLE,
+                f"You're no longer co-captain of {name}",
+                f"{user.full_name} changed your role in {name} to member.",
+                {"team_id": team_id},
+            )
 
     async def remove_member(self, user: CurrentUser, team_id: ObjectId, member_id: ObjectId) -> None:
         team = await self.get_team(team_id)

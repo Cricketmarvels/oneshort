@@ -62,7 +62,7 @@ def build_container(settings: Settings) -> Container:
         otp_sender=build_otp_sender(settings),
         push=build_push_provider(settings),
         places=build_places_provider(settings),
-        storage=build_storage(settings),
+        storage=build_storage(settings, mongo),
         hub=InProcessHub(),
         ai=build_ai_assistant(settings),
         cricheroes=build_cricheroes_source(settings),

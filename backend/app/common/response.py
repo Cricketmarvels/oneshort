@@ -15,6 +15,12 @@ class PageMeta(BaseModel):
     has_next: bool
 
 
+def signed[M: BaseModel](model: M) -> M:
+    """For replies sent without an envelope: the same model with upload keys turned into signed media links.
+    Done here rather than in a serializer so the reply keeps its field list in the API description."""
+    return type(model).model_validate(media_signer.sign_tree(model.model_dump(mode="json")))
+
+
 class Envelope[T](BaseModel):
     data: T
 

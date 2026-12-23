@@ -17,6 +17,7 @@ from app.common.response import (
     paged,
 )
 from app.common.types import parse_object_id
+from app.modules.admin.dashboard import AdminDashboard, build_dashboard
 from app.modules.ratings.service import ModerateRatingIn, RatingOut, RatingService
 from app.modules.reports.service import AdminReportOut, ReportService, ReportUpdateIn
 
@@ -50,6 +51,11 @@ async def stats(_: AdminDep, c: ContainerDep) -> Envelope[AdminStats]:
             ai_triage_enabled=c.ai.enabled,
         )
     )
+
+
+@router.get("/dashboard", response_model=Envelope[AdminDashboard], summary="One-screen summary for the owner")
+async def dashboard(_: AdminDep, c: ContainerDep) -> Envelope[AdminDashboard]:
+    return ok(await build_dashboard(c))
 
 
 @router.get("/reports", response_model=PagedEnvelope[AdminReportOut], summary="Misconduct reports")

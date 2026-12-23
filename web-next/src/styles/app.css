@@ -1,0 +1,181 @@
+@import "tailwindcss";
+@import "@fontsource/cormorant-garamond/400.css";
+@import "@fontsource/cormorant-garamond/400-italic.css";
+@import "@fontsource/cormorant-garamond/500.css";
+@import "@fontsource/cormorant-garamond/600.css";
+@import "@fontsource/cormorant-garamond/600-italic.css";
+@import "@fontsource/cormorant-garamond/700.css";
+@font-face {
+  font-family: "Material Symbols Rounded";
+  font-style: normal;
+  font-weight: 100 700;
+  font-display: block;
+  src: url("../assets/material-symbols.woff2") format("woff2");
+}
+
+
+/* OneShort tokens, taken from the reference invitation: warm paper, soft charcoal ink, one quiet bronze accent,
+   hairline rules. Light only. The "eleventh dot" stays as a muted terracotta for what is missing. */
+:root {
+  --bg: #f8f7f4;
+  --bg-deep: #f1efea;
+  --surface: #fffefb;
+  --surface-2: #f3f1ec;
+  --ink: #2a2926;
+  --ink-2: #5c5852;
+  --muted: #8b867d;
+  --line: #e7e5e0;
+  --line-strong: #d5d1c8;
+  --accent: #7e6a50;
+  --accent-deep: #5e4f3b;
+  --accent-soft: #efe9df;
+  --on-accent: #fbfaf7;
+  --hero: #f3efe7;
+  --dot: #b8613c;
+  --dot-soft: #f6e8e0;
+  --ok: #4f7a5a;
+  --ok-soft: #e7efe7;
+  --warn: #8f6a22;
+  --warn-soft: #f6eedc;
+  --bad: #a3433f;
+  --bad-soft: #f6e4e2;
+  --veil: rgb(42 41 38 / 0.32);
+  --shadow: 0 1px 2px rgb(42 41 38 / 0.04), 0 10px 30px -18px rgb(42 41 38 / 0.22);
+  --radius: 16px;
+  --radius-lg: 26px;
+  color-scheme: light;
+}
+
+@theme inline {
+  --font-serif: "Cormorant Garamond", "Cormorant Garamond Fallback", Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-serif);
+  --color-bg: var(--bg);
+  --color-bg-deep: var(--bg-deep);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-accent-deep: var(--accent-deep);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--on-accent);
+  --color-dot: var(--dot);
+  --color-dot-soft: var(--dot-soft);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --radius-card: var(--radius);
+  --radius-sheet: var(--radius-lg);
+  --shadow-card: var(--shadow);
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out-soft: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+@font-face {
+  font-family: "Cormorant Garamond Fallback";
+  src: local("Times New Roman");
+  ascent-override: 96.16%;
+  descent-override: 29.87%;
+  line-gap-override: 0%;
+  size-adjust: 96.09%;
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; text-rendering: optimizeLegibility; -webkit-tap-highlight-color: transparent; overflow-x: clip; }
+  a, button, [role="button"], [role="tab"], [role="switch"], label { touch-action: manipulation; }
+  img { max-width: 100%; }
+  body {
+    @apply bg-bg text-ink font-serif antialiased;
+    font-size: 18px;
+    line-height: 1.45;
+    font-feature-settings: "kern", "liga", "onum" 0, "lnum";
+    min-height: 100dvh;
+    overscroll-behavior-y: none;
+    overflow-x: clip;
+  }
+  h1, h2, h3, h4 { @apply font-serif text-ink; letter-spacing: -0.005em; text-wrap: balance; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  input, textarea { @apply bg-transparent; }
+  input::placeholder, textarea::placeholder { @apply text-muted; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+  ::selection { background: var(--accent-soft); }
+  .material-symbols-rounded {
+    font-family: "Material Symbols Rounded";
+    font-weight: normal;
+    font-style: normal;
+    letter-spacing: normal;
+    text-transform: none;
+    white-space: nowrap;
+    word-wrap: normal;
+    direction: ltr;
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: "liga";
+    font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
+    font-size: 24px;
+    line-height: 1;
+    display: inline-block;
+    vertical-align: middle;
+    user-select: none;
+  }
+  .material-symbols-rounded.is-filled { font-variation-settings: "FILL" 1, "wght" 400, "GRAD" 0, "opsz" 24; }
+}
+
+@layer utilities {
+  .bg-hero { background-color: var(--hero); }
+  .text-hero { font-size: clamp(2.4rem, 8vw, 3.4rem); line-height: 1.02; font-weight: 500; letter-spacing: -0.015em; }
+  .text-display { font-size: clamp(1.7rem, 6vw, 2.5rem); line-height: 1.08; font-weight: 500; letter-spacing: -0.01em; }
+  .text-title { font-size: 1.5rem; line-height: 1.15; font-weight: 600; }
+  .text-lead { font-size: 1.25rem; line-height: 1.35; font-weight: 400; }
+  .text-body { font-size: 1.125rem; line-height: 1.45; }
+  .text-small { font-size: 1rem; line-height: 1.4; }
+  .text-micro { font-size: 0.875rem; line-height: 1.3; }
+  .kicker { font-size: 0.8125rem; letter-spacing: 0.18em; text-transform: uppercase; font-weight: 600; }
+  .tabular { font-variant-numeric: tabular-nums lining-nums; }
+  .hairline { box-shadow: inset 0 0 0 1px var(--line); }
+  .paper { background-color: var(--bg); background-image: radial-gradient(120% 70% at 50% -10%, var(--surface) 0%, transparent 60%), radial-gradient(rgb(42 41 38 / 0.035) 0.6px, transparent 0.7px); background-size: 100% 100%, 4px 4px; background-attachment: fixed; }
+  .safe-top { padding-top: max(env(safe-area-inset-top), 12px); }
+  .safe-bottom { padding-bottom: max(env(safe-area-inset-bottom), 12px); }
+  .no-scrollbar { scrollbar-width: none; } .no-scrollbar::-webkit-scrollbar { display: none; }
+  .veil { background: var(--veil); backdrop-filter: blur(6px); }
+}
+
+/* Career game slider: the thumb is a cricket ball with a seam. */
+.ball-range { appearance: none; -webkit-appearance: none; height: 44px; background: transparent; cursor: pointer; touch-action: pan-y; }
+.ball-range::-webkit-slider-runnable-track { height: 8px; border-radius: 99px; background: linear-gradient(to right, var(--dot) var(--fill, 0%), var(--surface-2) var(--fill, 0%)); }
+.ball-range::-moz-range-track { height: 8px; border-radius: 99px; background: linear-gradient(to right, var(--dot) var(--fill, 0%), var(--surface-2) var(--fill, 0%)); }
+.ball-range::-webkit-slider-thumb { -webkit-appearance: none; width: 32px; height: 32px; margin-top: -12px; border-radius: 50%; border: 3px solid var(--surface); box-shadow: 0 1px 6px rgb(42 41 38 / 0.35); background: linear-gradient(90deg, transparent 44%, var(--on-accent) 44% 48%, transparent 48% 52%, var(--on-accent) 52% 56%, transparent 56%), var(--dot); }
+.ball-range::-moz-range-thumb { width: 26px; height: 26px; border-radius: 50%; border: 3px solid var(--surface); box-shadow: 0 1px 6px rgb(42 41 38 / 0.35); background: linear-gradient(90deg, transparent 44%, var(--on-accent) 44% 48%, transparent 48% 52%, var(--on-accent) 52% 56%, transparent 56%), var(--dot); }
+
+/* Motion vocabulary borrowed from printed invitations: things rise, settle, and arrive one after another. */
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes card-arrive { from { opacity: 0; transform: translateY(22px) scale(0.985); } to { opacity: 1; transform: none; } }
+@keyframes veil-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes unravel { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes dot-pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.35); opacity: 0.55; } }
+@keyframes drift { 0% { transform: translate3d(0, -6vh, 0) rotate(0deg); opacity: 0; } 10% { opacity: 0.9; } 100% { transform: translate3d(var(--dx, 20px), 106vh, 0) rotate(var(--rot, 300deg)); opacity: 0; } }
+/* The logo: the ring of players turns once every 18s, and the eleventh dot breathes. */
+@keyframes mark-turn { to { transform: rotate(360deg); } }
+@keyframes mark-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.45); } }
+.mark-turn { transform-box: view-box; transform-origin: center; animation: mark-turn 18s linear infinite; }
+.mark-breathe { animation: mark-breathe 2.6s var(--ease-in-out-soft) infinite; }
+@keyframes shimmer { from { background-position: -200% 0; } to { background-position: 200% 0; } }
+
+.rise { animation: rise 0.6s var(--ease-out-soft) both; }
+.card-arrive { animation: card-arrive 0.7s var(--ease-out-soft) both; }
+.veil-in { animation: veil-in 0.5s ease both; }
+.unravel { animation: unravel 0.9s var(--ease-in-out-soft) both; }
+.skeleton { background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface) 50%, var(--surface-2) 75%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; border-radius: 10px; }
+.stagger > * { animation: card-arrive 0.7s var(--ease-out-soft) both; }
+.stagger > *:nth-child(1) { animation-delay: 0.04s; } .stagger > *:nth-child(2) { animation-delay: 0.1s; } .stagger > *:nth-child(3) { animation-delay: 0.16s; }
+.stagger > *:nth-child(4) { animation-delay: 0.22s; } .stagger > *:nth-child(5) { animation-delay: 0.28s; } .stagger > *:nth-child(6) { animation-delay: 0.34s; }
+.stagger > *:nth-child(n + 7) { animation-delay: 0.4s; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}

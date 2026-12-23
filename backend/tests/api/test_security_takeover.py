@@ -37,7 +37,7 @@ async def test_register_cannot_take_over_an_invite_account(client: httpx.AsyncCl
         "full_name": "Invite Victim",
         "mobile_number": "+447700900931",
         "email": "invite.victim@example.in",
-        "password": "VictimPass2026",
+        "password": "VictimPass2026!",
     }
     assert (await client.post(f"{API}/auth/invite-register", json=victim)).status_code == 201
 
@@ -47,13 +47,13 @@ async def test_register_cannot_take_over_an_invite_account(client: httpx.AsyncCl
             "full_name": "Attacker",
             "mobile_number": victim["mobile_number"],
             "email": "attacker.c1@example.in",
-            "password": "AttackerPass2026",
+            "password": "AttackerPass2026!",
         },
     )
     assert r.status_code == 201  # identical reply (H2); nothing changes until the code is verified
     # attacker's credentials never attached; the victim still signs in
     bad = await client.post(
-        f"{API}/auth/login", json={"email": "attacker.c1@example.in", "password": "AttackerPass2026"}
+        f"{API}/auth/login", json={"email": "attacker.c1@example.in", "password": "AttackerPass2026!"}
     )
     assert bad.status_code == 401
     good = await client.post(f"{API}/auth/login", json={"email": victim["email"], "password": victim["password"]})
@@ -70,7 +70,7 @@ async def test_login_otp_removes_preverification_credentials(client: httpx.Async
             "full_name": "Attacker",
             "mobile_number": num,
             "email": "attacker.c2@example.in",
-            "password": "AttackerPass2026",
+            "password": "AttackerPass2026!",
         },
     )
     assert r.status_code == 201 and r.json()["data"]["user_id"] is None
@@ -81,7 +81,7 @@ async def test_login_otp_removes_preverification_credentials(client: httpx.Async
     assert owner.json()["data"]["user"]["email"] is None
 
     after = await client.post(
-        f"{API}/auth/login", json={"email": "attacker.c2@example.in", "password": "AttackerPass2026"}
+        f"{API}/auth/login", json={"email": "attacker.c2@example.in", "password": "AttackerPass2026!"}
     )
     assert after.status_code == 401
     doc = await container.mongo["users"].find_one({"mobile_number": num})
@@ -92,7 +92,7 @@ async def test_signup_details_come_from_the_verifier(client: httpx.AsyncClient, 
     """Race: the owner starts sign-up, then an attacker re-registers the number with their own details.
     The account gets whatever the person entering the code sends, never the attacker's form."""
     num = "+447700900935"
-    owner_form = {"full_name": "Owner", "email": "owner.race@example.in", "password": "OwnerPass2026"}
+    owner_form = {"full_name": "Owner", "email": "owner.race@example.in", "password": "OwnerPass2026!"}
     await client.post(f"{API}/auth/register", json={**owner_form, "mobile_number": num})
     await container.mongo["otp_codes"].delete_many({"kind": "send_log", "mobile_number": num})
     atk = await client.post(
@@ -101,7 +101,7 @@ async def test_signup_details_come_from_the_verifier(client: httpx.AsyncClient, 
             "full_name": "Attacker",
             "mobile_number": num,
             "email": "atk.race@example.in",
-            "password": "AttackerPass2026",
+            "password": "AttackerPass2026!",
         },
     )
     code = atk.json()["data"]["otp"]["dev_otp"]  # the owner's phone receives the newest code
@@ -110,7 +110,7 @@ async def test_signup_details_come_from_the_verifier(client: httpx.AsyncClient, 
         json={"mobile_number": num, "code": code, "purpose": "register", "profile": owner_form},
     )
     assert v.status_code == 200 and v.json()["data"]["user"]["email"] == "owner.race@example.in"
-    bad = await client.post(f"{API}/auth/login", json={"email": "atk.race@example.in", "password": "AttackerPass2026"})
+    bad = await client.post(f"{API}/auth/login", json={"email": "atk.race@example.in", "password": "AttackerPass2026!"})
     assert bad.status_code == 401
     good = await client.post(
         f"{API}/auth/login", json={"email": owner_form["email"], "password": owner_form["password"]}
@@ -134,7 +134,7 @@ async def test_invite_account_otp_login_revokes_password_and_sessions(
             "full_name": "Invite Holder",
             "mobile_number": "+447700900933",
             "email": "holder.c2b@example.in",
-            "password": "HolderPass2026",
+            "password": "HolderPass2026!",
         },
     )
     assert reg.status_code == 201
@@ -144,7 +144,7 @@ async def test_invite_account_otp_login_revokes_password_and_sessions(
     assert owner.status_code == 200
     # password sign-in and the pre-verification session are both gone
     assert (
-        await client.post(f"{API}/auth/login", json={"email": "holder.c2b@example.in", "password": "HolderPass2026"})
+        await client.post(f"{API}/auth/login", json={"email": "holder.c2b@example.in", "password": "HolderPass2026!"})
     ).status_code == 401
     r = await client.post(f"{API}/auth/refresh", json={"refresh_token": stale_refresh})
     assert r.status_code == 401
@@ -158,7 +158,7 @@ async def test_normal_registration_keeps_its_own_password(client: httpx.AsyncCli
             "full_name": "Honest Signup",
             "mobile_number": "+447700900934",
             "email": "honest.signup@example.in",
-            "password": "HonestPass2026",
+            "password": "HonestPass2026!",
         },
     )
     code = r.json()["data"]["otp"]["dev_otp"]
@@ -171,11 +171,13 @@ async def test_normal_registration_keeps_its_own_password(client: httpx.AsyncCli
             "profile": {
                 "full_name": "Honest Signup",
                 "email": "honest.signup@example.in",
-                "password": "HonestPass2026",
+                "password": "HonestPass2026!",
             },
         },
     )
     assert v.status_code == 200
     assert (
-        await client.post(f"{API}/auth/login", json={"email": "honest.signup@example.in", "password": "HonestPass2026"})
+        await client.post(
+            f"{API}/auth/login", json={"email": "honest.signup@example.in", "password": "HonestPass2026!"}
+        )
     ).status_code == 200

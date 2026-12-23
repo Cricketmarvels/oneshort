@@ -252,7 +252,7 @@ async def test_result_verification_dispute_ratings_and_leaderboards(
     assert a1["career"]["runs"] == 72 and a1["career"]["catches"] == 2
     hist = (await client.get(f"{API}/ratings/players/{s['a1'].id}/history", headers=s["a1"].h)).json()
     reasons = hist["data"][0]["reasons"]
-    assert any(x.startswith("Batting +") and "72* off 44" in x for x in reasons)
+    assert any(x.startswith("Batting up:") and "72* off 44" in x for x in reasons)
     teams = (
         await container.mongo["team_ratings"]
         .find({"team_id": {"$in": [ObjectId(s["ta"]), ObjectId(s["tb"])]}})
@@ -286,8 +286,18 @@ async def test_result_verification_dispute_ratings_and_leaderboards(
         )
     ).json()
     assert "Batter BRV" in {e["user"]["full_name"] for e in wide["data"]}
+    # No map pin: a known city's centre is used; an unknown city still asks for a location.
     r = await client.get(f"{API}/players/leaderboard?scope=5km", headers=(await register(client, "No Home")).h)
-    assert r.json()["error"]["code"] == "LOCATION_REQUIRED"
+    assert r.status_code == 200, r.text
+    from app.infrastructure.integrations.places import DisabledPlaces
+
+    places, container.places = container.places, DisabledPlaces()  # type: ignore[assignment]
+    try:
+        nowhere = await register(client, "No Home Either", city="Nowhere Test Town")
+        r = await client.get(f"{API}/players/leaderboard?scope=5km", headers=nowhere.h)
+        assert r.json()["error"]["code"] == "LOCATION_REQUIRED"
+    finally:
+        container.places = places
     fmt = (await client.get(f"{API}/players/leaderboard?scope=national&format=T20", headers=s["a1"].h)).json()
     assert fmt["meta"]["insufficient_data"] in (True, False) and all(e["matches"] >= 3 for e in fmt["data"])
     tl = (await client.get(f"{API}/teams/leaderboard?scope=city&city=Noida", headers=s["a1"].h)).json()

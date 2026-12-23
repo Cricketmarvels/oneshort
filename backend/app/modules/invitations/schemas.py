@@ -105,4 +105,6 @@ class InvitationOut(BaseModel):
     )
     commitment: Commitment = Field(default="confirmed", description="confirmed, or tentative with a note")
     commitment_note: str | None = None
-    can_chat: bool = Field(default=False, description="Captain and player can chat once the invitation is accepted")
+    can_chat: bool = Field(
+        default=False, description="Captain and player can chat while the request is waiting, accepted or confirmed"
+    )

@@ -125,7 +125,7 @@ def test_reasons_come_from_real_numbers() -> None:
         True,
         "won",
     )
-    assert reasons[0] == "Batting +18: 54* off 38 against Sector 62 Tech XI, a higher-rated side"
-    assert reasons[1].startswith("Fielding +6: 2 catches")
+    assert reasons[0] == "Batting up: 54* off 38 against Sector 62 Tech XI, a higher-rated side"
+    assert reasons[1].startswith("Fielding up: 2 catches")
     assert not any(r.startswith("Bowling") for r in reasons)
     assert reasons[-1] == "Team win added to match impact"

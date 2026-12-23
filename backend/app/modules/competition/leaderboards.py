@@ -9,8 +9,9 @@ Ranking integrity
 """
 
 import re
-from datetime import timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from bson import ObjectId
 
@@ -34,6 +35,7 @@ from app.modules.competition.fixtures import FixtureService
 from app.modules.competition.schemas import (
     ContributionOut,
     DisciplineOut,
+    EstimatedLeaderboardEntry,
     HeadToHeadOut,
     LeaderboardMeta,
     NearbyPlayerOut,
@@ -49,15 +51,18 @@ from app.modules.competition.schemas import (
     TeamLeaderboardOut,
 )
 from app.modules.cricheroes.urls import safe_profile_url
-from app.modules.players.service import cricheroes_stats_out
+from app.modules.players.service import cricheroes_stats_out, starting_rating_out
 from app.modules.rating_engine.composite import all_rounder_rating, confidence_from_rd
 from app.modules.rating_engine.config import FORMAT_MIN_MATCHES, RISING_MIN_MATCHES, RISING_WINDOW_DAYS
-from app.modules.rating_engine.explain import trend_summary
+from app.modules.rating_engine.explain import plain_reason, trend_summary
 from app.modules.rating_engine.glicko2 import Glicko
+from app.modules.ratings.player_card import PlayerCardService
 from app.modules.users.schemas import public_user
 
+IST = ZoneInfo("Asia/Kolkata")
 RADIUS_KM = {"5km": 5, "10km": 10, "20km": 20, "50km": 50}
 CANDIDATE_CAP = 5000
+CITY_RADIUS_KM = 25  # a city picked on the map also covers players living around it
 MIN_FOR_BOARD = 3
 METHOD = (
     "Glicko-2 skill ratings from captain-verified results only, with cricket-specific batting, bowling and "
@@ -74,6 +79,14 @@ LABELS = {
     "rising": "Gain (30 days)",
 }
 _DISC = {"batting": "bat", "bowling": "bowl", "fielding": "field"}
+# rating-card field used to place not-yet-verified players, per board category
+ESTIMATE_KEYS = {
+    "overall": "overall",
+    "batting": "batting",
+    "bowling": "bowling",
+    "fielding": "fielding",
+    "all_rounder": "all_rounder",
+}
 
 
 def _disc_out(d: dict[str, Any] | None) -> DisciplineOut:
@@ -92,9 +105,14 @@ class LeaderboardService:
     async def _origin(self, user: CurrentUser, at: GeoPointIn | None) -> list[float]:
         if at:
             return [at.lng, at.lat]
-        prof = await self.c.mongo["player_profiles"].find_one({"user_id": user.id}, {"home_location": 1})
+        prof = await self.c.mongo["player_profiles"].find_one({"user_id": user.id}, {"home_location": 1, "city": 1})
         if prof and prof.get("home_location"):
             return list(prof["home_location"]["coordinates"])
+        from app.modules.availability.city_points import home_point_from_city  # city centre when there's no pin
+
+        point = await home_point_from_city(self.c, user.id, prof)
+        if point:
+            return list(point["coordinates"])
         raise ValidationFailed(
             "Share your location or set a home area to see nearby rankings", code="LOCATION_REQUIRED"
         )
@@ -140,7 +158,23 @@ class LeaderboardService:
             .find({"city": {"$regex": pattern, "$options": "i"}, "account_status": {"$ne": "deleted"}}, {"_id": 1})
             .limit(CANDIDATE_CAP)
         ]
-        return ids, {}, label
+        near: dict[ObjectId, float] = {}
+        if scope == "city" and at:  # a city picked from place search: also count players who live around it
+            around: list[dict[str, Any]] = [
+                {
+                    "$geoNear": {
+                        "near": {"type": "Point", "coordinates": [at.lng, at.lat]},
+                        "distanceField": "d",
+                        "maxDistance": CITY_RADIUS_KM * 1000,
+                        "spherical": True,
+                    }
+                },
+                {"$limit": CANDIDATE_CAP},
+                {"$project": {"user_id": 1, "d": 1}},
+            ]
+            near = {p["user_id"]: p["d"] async for p in await self.c.mongo["player_profiles"].aggregate(around)}
+            ids = list(dict.fromkeys([*ids, *near]))
+        return ids, near, label
 
     # ---------------------------------------------------------------- players
     async def players(
@@ -153,10 +187,16 @@ class LeaderboardService:
         city: str | None,
         state: str | None,
         page: PageParams,
+        role: str | None = None,
     ) -> PlayerLeaderboardOut:
         if fmt and category != "overall":
             raise ValidationFailed("Format rankings are available for the overall category", code="FORMAT_OVERALL_ONLY")
         ids, dist, label = await self._scope_users(user, scope, at, city, state)
+        if role:  # players whose main or other role matches
+            scope_q: dict[str, Any] = {"$or": [{"primary_role": role}, {"secondary_roles": role}]}
+            if ids is not None:
+                scope_q["user_id"] = {"$in": ids}
+            ids = await self.c.mongo["player_profiles"].distinct("user_id", scope_q)
         q: dict[str, Any] = {"matches": {"$gte": 1}}
         if ids is not None:
             q["user_id"] = {"$in": ids}
@@ -221,7 +261,15 @@ class LeaderboardService:
             )
 
         data = [e for e in (entry(r) for r in page_rows) if e]
+        est, est_me, est_total = (
+            await self._estimated(user, ids, dist, category, {r["user_id"] for r in rows}, page.page_size)
+            if page.page == 1 and not fmt
+            else ([], None, 0)
+        )
         return PlayerLeaderboardOut(
+            estimated=est,
+            estimated_me=est_me,
+            estimated_total=est_total,
             data=data,
             me=entry(mine) if mine else None,
             meta=LeaderboardMeta(
@@ -238,6 +286,67 @@ class LeaderboardService:
                 method=METHOD,
             ),
         )
+
+    async def _estimated(
+        self,
+        user: CurrentUser,
+        ids: list[ObjectId] | None,
+        dist: dict[ObjectId, float],
+        category: str,
+        verified: set[ObjectId],
+        limit: int,
+    ) -> tuple[list[EstimatedLeaderboardEntry], EstimatedLeaderboardEntry | None, int]:
+        """Players not on the verified board yet, placed by their out-of-10 card (career answers, votes, or both)."""
+        key = ESTIMATE_KEYS.get(category)
+        if key is None:  # consistency and rising need verified matches
+            return [], None, 0
+        scope: dict[str, Any] = {"$in": ids} if ids is not None else {"$exists": True}
+        voted = await self.c.mongo["skill_votes"].distinct("player_id", {"player_id": scope})
+        profs = {
+            p["user_id"]: p
+            async for p in self.c.mongo["player_profiles"]
+            .find({"user_id": scope, "$or": [{"career": {"$exists": True, "$ne": None}}, {"user_id": {"$in": voted}}]})
+            .limit(CANDIDATE_CAP)
+        }
+        cand = [u for u in profs if u not in verified]
+        if not cand:
+            return [], None, 0
+        users = {
+            u["_id"]: u
+            async for u in self.c.mongo["users"].find({"_id": {"$in": cand}, "account_status": {"$ne": "deleted"}})
+        }
+        votes: dict[ObjectId, list[dict[str, Any]]] = {}
+        async for v in self.c.mongo["skill_votes"].find({"player_id": {"$in": cand}}):
+            votes.setdefault(v["player_id"], []).append(v)
+        ratings = {r["user_id"]: r async for r in self.c.mongo["player_ratings"].find({"user_id": {"$in": cand}})}
+        cards = PlayerCardService(self.c)
+        scored: list[tuple[float, ObjectId, Any]] = []
+        for uid in cand:
+            if uid not in users:
+                continue
+            card = await cards.card(uid, profs[uid], ratings.get(uid), votes.get(uid, []))
+            score = getattr(card, key)
+            if score is not None:
+                scored.append((score, uid, card))
+        scored.sort(key=lambda t: (-t[0], str(t[1])))
+
+        def entry(rank: int, score: float, uid: ObjectId, card: Any) -> EstimatedLeaderboardEntry:
+            m = dist.get(uid)
+            return EstimatedLeaderboardEntry(
+                rank=rank,
+                user=public_user(users[uid]),
+                locality=profs[uid].get("locality"),
+                distance_km=approx_km(m) if m is not None else None,
+                primary_role=profs[uid].get("primary_role"),
+                score=round(score, 1),
+                own_numbers=card.own_numbers,
+                captains=card.captains,
+                teammates=card.teammates,
+            )
+
+        out = [entry(i + 1, sc, uid, card) for i, (sc, uid, card) in enumerate(scored[:limit])]
+        me = next((entry(i + 1, sc, uid, card) for i, (sc, uid, card) in enumerate(scored) if uid == user.id), None)
+        return out, me, len(scored)
 
     @staticmethod
     def _category_row(
@@ -359,8 +468,12 @@ class LeaderboardService:
             marked=len(marks),
             rate=round(attended / len(marks), 2) if len(marks) >= MIN_ATTENDANCE else None,
         )
+        cards = PlayerCardService(self.c)
         return PlayerRatingOut(
             user=public_user(u),
+            card=await cards.card(uid, prof, d),
+            can_rate=await cards.relation(viewer.id, uid) is not None,
+            my_vote=await cards.my_vote(viewer.id, uid),
             locality=prof.get("locality"),
             primary_role=prof.get("primary_role"),
             batting_style=prof.get("batting_style"),
@@ -391,6 +504,7 @@ class LeaderboardService:
             achievements=evaluate(metrics_from(hist, career, attended)),
             cricheroes_profile_url=safe_profile_url(prof.get("cricheroes_url"), "player")[0],
             cricheroes_stats=cricheroes_stats_out(prof.get("cricheroes_stats")),
+            starting_rating=starting_rating_out(prof),
             bio=prof.get("bio"),
             cricheroes_player_id=safe_profile_url(prof.get("cricheroes_url"), "player")[1],
             attendance=attendance if marks else None,
@@ -418,7 +532,7 @@ class LeaderboardService:
                 before=h["before"],
                 after=h["after"],
                 performance=h["performance"],
-                reasons=h.get("reasons") or [],
+                reasons=[plain_reason(r) for r in h.get("reasons") or []],
                 is_demo=bool(h.get("is_demo")),
             )
             for h in rows
@@ -588,6 +702,7 @@ class LeaderboardService:
         q: str | None,
         sort: str,
         limit: int = 60,
+        available_on: date | None = None,
     ) -> list[NearbyPlayerOut]:
         """Find a Player: everyone discoverable nearby, rated or not (finding is not ranking)."""
         origin = await self._origin(user, at)
@@ -633,6 +748,24 @@ class LeaderboardService:
                 {"player_id": 1},
             )
         }
+        # A chosen day: only players who shared availability overlapping that day (India time), earliest slot shown.
+        on_day: dict[ObjectId, tuple[datetime, datetime]] = {}
+        if available_on is not None:
+            day_start = datetime(available_on.year, available_on.month, available_on.day, tzinfo=IST)
+            async for a in (
+                self.c.mongo["availability"]
+                .find(
+                    {
+                        "player_id": {"$in": uids},
+                        "status": {"$in": ["available", "tentative"]},
+                        "start_at": {"$lt": day_start + timedelta(days=1)},
+                        "end_at": {"$gt": max(day_start, now)},
+                    },
+                    {"player_id": 1, "start_at": 1, "end_at": 1},
+                )
+                .sort("start_at", 1)
+            ):
+                on_day.setdefault(a["player_id"], (a["start_at"], a["end_at"]))
         member_rows = [
             m
             async for m in self.c.mongo["team_members"].find(
@@ -661,6 +794,9 @@ class LeaderboardService:
             is_free = p["user_id"] in free
             if available and not is_free:
                 continue
+            slot = on_day.get(p["user_id"])
+            if available_on is not None and slot is None:
+                continue
             out.append(
                 NearbyPlayerOut(
                     user=public_user(u),
@@ -673,6 +809,8 @@ class LeaderboardService:
                     rating=brief,
                     verified_matches=(r or {}).get("matches", 0),
                     available_this_week=is_free,
+                    free_start_at=slot[0] if slot else None,
+                    free_end_at=slot[1] if slot else None,
                     teams=teams_of.get(p["user_id"], [])[:3],
                     has_cricheroes=bool(safe_profile_url(p.get("cricheroes_url"), "player")[0]),
                 )
@@ -754,6 +892,8 @@ class LeaderboardService:
                     "team_id": {"$in": ids},
                     "match_status": {"$in": ["published", "recruiting"]},
                     "start_at": {"$gt": utcnow()},
+                    # only matches whose captain switched on "Look for players from outside"
+                    "open_to_outside": True,
                 },
                 {
                     "team_id": 1,

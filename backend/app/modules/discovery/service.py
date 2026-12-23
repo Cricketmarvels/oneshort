@@ -11,6 +11,7 @@ Pipeline for Find a Player (origin = match venue):
 5. Role and min-rating filters; then the ``Ranker`` orders the eligible set.
 """
 
+from datetime import datetime
 from typing import Any
 
 from bson import ObjectId
@@ -19,6 +20,7 @@ from app.api.dependencies import CurrentUser, latest_material_version
 from app.common.enums import AvailabilityStatus, MatchStatus
 from app.common.response import PageMeta
 from app.common.types import approx_km, ensure_utc, utcnow
+from app.common.whatsapp_links import wa_link, wa_text
 from app.core.container import Container
 from app.core.exceptions import BusinessRuleViolation, ValidationFailed
 from app.modules.availability.overlap import contribution_for, merged_coverage
@@ -35,6 +37,7 @@ from app.modules.discovery.schemas import (
 )
 from app.modules.matches import lifecycle
 from app.modules.matches.service import ROLES, MatchAccess
+from app.modules.notifications.service import whatsapp_contact_ok
 from app.modules.players.service import DEFAULT_RELIABILITY
 from app.modules.users.schemas import public_user
 
@@ -49,8 +52,10 @@ class DiscoveryService:
     async def find_players(self, user: CurrentUser, req: PlayerSearchIn) -> PlayerSearchOut:
         excluded: set[ObjectId] = {user.id}
         team_id: ObjectId | None = None
+        match: dict[str, Any] | None = None
+        manager = "captain" in user.roles  # no match: day-and-time search; WhatsApp buttons only with captain tools
         if req.match_id:
-            match, _ = await self.access.load_managed(ObjectId(req.match_id), user)
+            match, _, manager = await self.access.load_for_finding(ObjectId(req.match_id), user)
             if MatchStatus(match["match_status"]) in lifecycle.TERMINAL:
                 raise BusinessRuleViolation("This match is closed", code="MATCH_CLOSED")
             start, end = ensure_utc(match["start_at"]), ensure_utc(match["end_at"])
@@ -120,6 +125,8 @@ class DiscoveryService:
                                 "city": 1,
                                 "account_status": 1,
                                 "agreement_version_accepted": 1,
+                                "mobile_number": 1,
+                                "notification_prefs": 1,
                             }
                         }
                     ],
@@ -236,6 +243,8 @@ class DiscoveryService:
                     is_team_member=r["_id"] in members,
                     score=s.score,
                     score_breakdown=s.factors,
+                    # WhatsApp contact is a captain tool: players said yes to captains, not to everyone.
+                    whatsapp_url=self._whatsapp(r["u"], user, match, start, end) if manager else None,
                 )
             )
         return PlayerSearchOut(
@@ -253,15 +262,31 @@ class DiscoveryService:
             ),
         )
 
+    def _whatsapp(
+        self, u: dict[str, Any], captain: CurrentUser, match: dict[str, Any] | None, start: datetime, end: datetime
+    ) -> str | None:
+        """wa.me link to a player who said yes to WhatsApp contact; never the number itself, never by default."""
+        if not u.get("mobile_number") or not whatsapp_contact_ok(u.get("notification_prefs")):
+            return None
+        base = self.c.settings.app_base_url or self.c.settings.web_base_url
+        about = match or {"title": "A game you're free for", "start_at": start, "end_at": end}
+        return wa_link(u["mobile_number"], wa_text(u.get("full_name") or "there", captain.full_name, about, base))
+
     # ============================================================== teams
     async def find_teams(self, user: CurrentUser, req: TeamSearchIn) -> TeamSearchOut:
         if req.location is not None:
             origin = req.location.to_geojson()
         else:
-            prof = await self.c.mongo["player_profiles"].find_one({"user_id": user.id}, {"home_location": 1})
-            if not prof or not prof.get("home_location"):
-                raise ValidationFailed("Share your location or pick an area to search", code="LOCATION_REQUIRED")
-            origin = prof["home_location"]
+            prof = await self.c.mongo["player_profiles"].find_one({"user_id": user.id}, {"home_location": 1, "city": 1})
+            if prof and prof.get("home_location"):
+                origin = prof["home_location"]
+            else:  # no pin yet: city centre, then the team's ground area (same order as nearby players)
+                from app.modules.availability.city_points import home_point_from_city
+
+                point = await home_point_from_city(self.c, user.id, prof)
+                if not point:
+                    raise ValidationFailed("Share your location or pick an area to search", code="LOCATION_REQUIRED")
+                origin = point
         radius_m = int(req.radius_km) * 1000
         now = utcnow()
         q: dict[str, Any] = {
@@ -272,6 +297,8 @@ class DiscoveryService:
         }
         if req.end_at:
             q["end_at"] = {"$lte": req.end_at}
+        if req.starts_before:
+            q["start_at"]["$lt"] = req.starts_before
         if req.format:
             q["format"] = req.format.value
         if req.category:

@@ -109,6 +109,8 @@ class UserService:
             "ratings_received": await all_of(
                 "ratings", {"reviewed_user_id": uid, "status": "visible"}, {"reviewer_id": 0}
             ),
+            "skill_votes_given": await all_of("skill_votes", {"reviewer_id": uid}),
+            "skill_votes_received": await all_of("skill_votes", {"player_id": uid}, {"reviewer_id": 0}),
             "agreements": await all_of("user_agreements", {"user_id": uid}),
             "reports_filed": await all_of("reports", {"reporter_id": uid}, {"ai_triage": 0, "investigation_notes": 0}),
         }
@@ -151,11 +153,13 @@ class UserService:
                         "cricheroes_url": "",
                         "cricheroes_player_id": "",
                         "previous_teams": "",
+                        "career": "",
                     },
                     "$set": {"availability_visibility": "private", "updated_at": now},
                 },
                 session=s,
             )
+            await m["skill_votes"].delete_many({"$or": [{"player_id": uid}, {"reviewer_id": uid}]}, session=s)
             await m["availability"].delete_many({"player_id": uid}, session=s)
             await m["invitations"].update_many(
                 {"player_id": uid, "invitation_status": {"$in": [InvitationStatus.PENDING, InvitationStatus.ACCEPTED]}},

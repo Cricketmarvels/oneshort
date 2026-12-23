@@ -26,7 +26,8 @@ log = get_logger("whatsapp")
 Status = Literal["sent", "failed", "not_configured", "opted_out", "no_number"]
 
 
-Kind = Literal["invite", "notify", "otp"]
+#: "invite", "notify", "otp", or "notify:<notification type>" for a notification that has its own template
+Kind = str
 
 
 class WhatsAppSender(Protocol):
@@ -129,6 +130,11 @@ class MetaWhatsApp:
     configured = True
     last_error: int | None = None
 
+    @property
+    def kinds(self) -> frozenset[str]:
+        """Message kinds that have their own approved template (e.g. "notify:match_reminder")."""
+        return frozenset(k for k, v in self._templates.items() if v)
+
     def __init__(
         self,
         token: str,
@@ -222,10 +228,11 @@ def build_whatsapp_sender(settings: Settings, mongo: Any = None) -> WhatsAppSend
             settings.twilio_account_sid, settings.twilio_auth_token, settings.twilio_whatsapp_from, content
         )
     if p == "meta" and settings.whatsapp_meta_token and settings.whatsapp_meta_phone_number_id:
-        templates = {
+        templates: dict[str, str | None] = {
             "invite": settings.whatsapp_meta_template,
             "notify": settings.whatsapp_meta_notify_template,
             "otp": settings.whatsapp_meta_otp_template,
+            **{f"notify:{t}": name for t, name in settings.whatsapp_meta_type_templates.items()},
         }
         return MetaWhatsApp(
             settings.whatsapp_meta_token,

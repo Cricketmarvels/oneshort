@@ -78,6 +78,9 @@ class PlayerResultOut(BaseModel):
     is_team_member: bool
     score: float
     score_breakdown: dict[str, float]
+    whatsapp_url: str | None = Field(
+        default=None, description="wa.me link, only if the player said yes to WhatsApp contact and has a number"
+    )
 
 
 class PlayerSearchMeta(PageMeta):
@@ -100,6 +103,9 @@ class TeamSearchIn(StrictModel):
     radius_km: Radius = 10
     start_at: AwareDatetime | None = Field(default=None, description="Window start (match must start after)")
     end_at: AwareDatetime | None = Field(default=None, description="Window end (match must end before)")
+    starts_before: AwareDatetime | None = Field(
+        default=None, description="Match must start before this (a day search: games starting that day)"
+    )
     use_my_availability: bool = Field(default=False, description="Only matches inside my declared slots")
     role: PlayingRole | None = None
     format: MatchFormat | None = None

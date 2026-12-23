@@ -1,0 +1,14 @@
+# Never upload secrets, local data or anything the running API does not need.
+# Folder rules start with "/" so they only match at the top level (app/modules/uploads must stay).
+.env
+.env.*
+*.env
+/uploads
+/tests
+/.venv
+/docs
+.mypy_cache
+.pytest_cache
+.ruff_cache
+__pycache__
+*.pyc

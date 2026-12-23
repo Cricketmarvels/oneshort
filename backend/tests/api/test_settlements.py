@@ -442,3 +442,114 @@ async def test_remind_everyone_unpaid_in_one_tap(client: httpx.AsyncClient) -> N
             assert "₹200" in got[0]["body"] and "skip@okicici" in got[0]["body"]
     r = await client.post(f"{API}/settlements/{st['id']}/remind-all", headers=captain.h)
     assert r.status_code == 422 and r.json()["error"]["code"] == "REMIND_COOLDOWN"
+
+
+async def test_waive_one_player_and_give_another_their_own_amount(client: httpx.AsyncClient) -> None:
+    """The captain waives one player's fee and sets ₹250 for another; the other four share what is left."""
+    captain, match, players = await _squad(client, 96, 5)  # 6 people, ₹3000: ₹500 each if split equally
+    waived, half = players[0], players[1]
+    st = await _publish(
+        client,
+        captain,
+        match,
+        [("Ground", 300000)],
+        exempt_player_ids=[waived.id],
+        adjustments=[{"player_id": half.id, "amount_paise": 25000}],
+    )
+    lines = {line["player"]["id"]: line for line in st["lines"]}
+    assert lines[waived.id]["amount_paise"] == 0 and lines[waived.id]["exempt"] and not lines[waived.id]["eligible"]
+    assert lines[half.id]["amount_paise"] == 25000 and lines[half.id]["adjusted"] is True
+    rest = [line for pid, line in lines.items() if pid not in (waived.id, half.id)]
+    assert (
+        len(rest) == 4 and {line["amount_paise"] for line in rest} == {68750} and not any(x["adjusted"] for x in rest)
+    )
+    assert sum(line["amount_paise"] for line in st["lines"]) == 300000  # nothing lost or invented
+    assert st["eligible_players"] == 5
+
+    dash = (await client.get(f"{API}/settlements/{st['id']}/payments", headers=captain.h)).json()["data"]
+    by = {r["player"]["id"]: r for r in dash["records"]}
+    assert by[waived.id]["status"] == "exempted" and by[half.id]["amount_paise"] == 25000
+    assert dash["outstanding_paise"] == 300000
+    # the waived player is told nothing is due; the group message lists them as not paying
+    mine = (await client.get(f"{API}/settlements/me", headers=waived.h)).json()["data"]
+    assert mine["outstanding_paise"] == 0 and mine["pending_count"] == 0
+    share = (await client.get(f"{API}/settlements/{st['id']}/share", headers=captain.h)).json()["data"]
+    assert "Not paying" in share["text"] and "250" in share["text"]
+
+
+async def test_own_amounts_must_fit_the_total(client: httpx.AsyncClient) -> None:
+    captain, match, players = await _squad(client, 97, 2)  # 3 people, ₹900
+    r = await client.post(
+        f"{API}/matches/{match['id']}/expenses",
+        headers=captain.h,
+        json={"label": "Ground", "category": "ground", "amount_paise": 90000},
+    )
+    assert r.status_code == 201
+
+    async def draft(**body):  # type: ignore[no-untyped-def]
+        return await client.post(f"{API}/matches/{match['id']}/settlements", headers=captain.h, json=body)
+
+    too_much = await draft(adjustments=[{"player_id": players[0].id, "amount_paise": 100000}])
+    assert too_much.status_code == 422 and too_much.json()["error"]["code"] == "ADJUSTMENTS_EXCEED_TOTAL"
+    everyone = [captain.id, players[0].id, players[1].id]
+    short = await draft(adjustments=[{"player_id": pid, "amount_paise": 10000} for pid in everyone])
+    assert short.status_code == 422 and short.json()["error"]["code"] == "ADJUSTMENTS_DO_NOT_COVER_TOTAL"
+    nobody = await draft(exempt_player_ids=everyone)
+    assert nobody.status_code == 422 and nobody.json()["error"]["code"] == "NO_ELIGIBLE_PLAYERS"
+    outsider = await make_player(client, "Not In This Match", "batsman", HSR_LAYOUT)
+    assert (await draft(exempt_player_ids=[outsider.id])).status_code == 422
+    assert (await draft(adjustments=[{"player_id": players[0].id, "amount_paise": -1}])).status_code == 422
+    # exact cover is fine: everyone has their own amount and it adds up
+    exact = await draft(adjustments=[{"player_id": pid, "amount_paise": 30000} for pid in everyone])
+    assert exact.status_code == 201 and all(line["adjusted"] for line in exact.json()["data"]["lines"])
+
+
+async def test_status_quo_drops_the_revision_and_restores_the_shared_split(client: httpx.AsyncClient) -> None:
+    """Revising must never change what was shared until the revision itself is shared. 'Status quo' throws the
+    revision away: same players (guests included), same amounts, same expenses, same payments."""
+    captain, match, (a, b, _c) = await _squad(client, 97, 3)
+    mid = match["id"]
+    exp = {"label": "Ground", "category": "ground", "amount_paise": 600000}
+    await client.post(f"{API}/matches/{mid}/expenses", headers=captain.h, json=exp)
+    # nothing shared yet: there is no original to go back to
+    r = await client.post(f"{API}/matches/{mid}/settlements/status-quo", headers=captain.h)
+    assert r.status_code == 422 and r.json()["error"]["code"] == "NO_SHARED_SPLIT"
+
+    body = {"extra_players": [{"name": "Abhiram"}, {"name": "Abhay"}]}
+    v1 = (await client.post(f"{API}/matches/{mid}/settlements", headers=captain.h, json=body)).json()["data"]
+    assert v1["eligible_players"] == 6 and v1["individual_contribution_paise"] == 100000
+    v1 = (await client.post(f"{API}/settlements/{v1['id']}/publish", headers=captain.h)).json()["data"]
+    await client.post(
+        f"{API}/settlements/{v1['id']}/payments/{a.id}/mark-paid", headers=captain.h, json={"method": "upi"}
+    )
+
+    # a revision that loses the two guests, adds a due for one player and an expense
+    await client.post(
+        f"{API}/matches/{mid}/expenses",
+        headers=captain.h,
+        json={"label": "Balls", "category": "equipment", "amount_paise": 40000},
+    )
+    revised = {"manual_dues": [{"player_id": b.id, "amount_paise": 50000}], "revision_reason": "testing"}
+    d = (await client.post(f"{API}/matches/{mid}/settlements", headers=captain.h, json=revised)).json()["data"]
+    assert d["settlement_status"] == "draft" and d["eligible_players"] == 4
+    assert d["individual_contribution_paise"] == 160000  # everyone else went up
+
+    r = await client.post(f"{API}/matches/{mid}/settlements/status-quo", headers=captain.h)
+    assert r.status_code == 200, r.text
+    back = r.json()["data"]
+    assert back["id"] == v1["id"] and back["settlement_status"] == "published"
+    versions = (await client.get(f"{API}/matches/{mid}/settlements", headers=captain.h)).json()["data"]
+    assert [v["settlement_status"] for v in versions] == ["published"]  # the draft is gone
+    assert {line["player"]["full_name"]: line["amount_paise"] for line in back["lines"]} == {
+        line["player"]["full_name"]: line["amount_paise"] for line in v1["lines"]
+    }
+    expenses = (await client.get(f"{API}/matches/{mid}/expenses", headers=captain.h)).json()["data"]
+    assert [(e["label"], e["amount_paise"]) for e in expenses] == [("Ground", 600000)]
+    dash = (await client.get(f"{API}/settlements/{v1['id']}/payments", headers=captain.h)).json()["data"]
+    rec = {x["player"]["id"]: x for x in dash["records"]}
+    assert rec[a.id]["status"] == "paid" and rec[b.id]["status"] == "pending" and len(dash["records"]) == 6
+
+    # asking again with nothing to undo is harmless
+    assert (await client.post(f"{API}/matches/{mid}/settlements/status-quo", headers=captain.h)).status_code == 200
+    # a player cannot do it
+    assert (await client.post(f"{API}/matches/{mid}/settlements/status-quo", headers=a.h)).status_code == 403

@@ -32,7 +32,7 @@ async def test_tester_signup_shows_code_only_for_new_test_numbers(
         "full_name": "Friend One",
         "mobile_number": "+447700900561",
         "email": "friend.one@example.in",
-        "password": "FriendPass2026",
+        "password": "FriendPass2026!",
     }
     r = await client.post(f"{API}/auth/register", json=body)
     code = r.json()["data"]["otp"]["dev_otp"]
@@ -64,7 +64,7 @@ async def test_tester_signup_shows_code_only_for_new_test_numbers(
             "full_name": "Real Person",
             "mobile_number": "+919812300777",
             "email": "real.person@example.in",
-            "password": "RealPass2026",
+            "password": "RealPass2026!",
         },
     )
     assert r.status_code == 201 and r.json()["data"]["otp"]["dev_otp"] is None

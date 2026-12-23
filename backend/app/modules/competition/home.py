@@ -23,6 +23,11 @@ from app.modules.competition.schemas import (
     RatingBrief,
     TeamDiscoverEntry,
 )
+from app.modules.players.schemas import StartingRatingOut
+from app.modules.players.service import starting_rating_out
+from app.modules.rating_engine.explain import plain_reason
+from app.modules.ratings.card_schemas import RatingCardOut
+from app.modules.ratings.player_card import PlayerCardService
 from app.modules.users.schemas import PublicUserOut, public_user
 
 
@@ -47,6 +52,10 @@ class HomeOut(BaseModel):
     locality: str | None
     has_location: bool
     rating: RatingBrief | None
+    starting_rating: StartingRatingOut | None
+    rating_card: RatingCardOut
+    career_prompt: bool  # has a cricket player profile but no career numbers yet
+    primary_role: str | None
     verified_matches: int
     rank_city: int | None
     rank_10km: int | None
@@ -80,7 +89,7 @@ async def build_home(c: Container, user: CurrentUser, at: GeoPointIn | None) -> 
             total_10 = near.meta.total
             managed = await _managed(c, user)
             teams_looking = await lb.discover_teams(
-                user, at, 20, managed[0] if managed else None, None, None, None, None, 6
+                user, at, 20, managed[0] if managed else None, None, None, None, None, 6, recruiting=True
             )
         except ValidationFailed:
             pass
@@ -122,6 +131,12 @@ async def build_home(c: Container, user: CurrentUser, at: GeoPointIn | None) -> 
         locality=prof.get("locality"),
         has_location=at is not None,
         rating=player_rating_brief(rating),
+        starting_rating=starting_rating_out(prof),
+        rating_card=await PlayerCardService(c).card(user.id, prof, rating),
+        career_prompt=bool(prof)
+        and not prof.get("career")
+        and (c.settings.oneshort_beta_sport or user.doc.get("preferred_sport") or "cricket") == "cricket",
+        primary_role=prof.get("primary_role"),
         verified_matches=(rating or {}).get("matches", 0),
         rank_city=await lb.city_rank(user.id, user.doc.get("city")),
         rank_10km=rank_10,
@@ -192,7 +207,7 @@ async def _spotlight(c: Container, user: CurrentUser, at: GeoPointIn | None) -> 
         return None
     prof = await c.mongo["player_profiles"].find_one({"user_id": g["_id"]}) or {}
     last = await c.mongo["player_rating_history"].find_one({"user_id": g["_id"]}, sort=[("at", -1)])
-    headline = (last.get("reasons") or ["Strong verified performances this week"])[0] if last else ""
+    headline = plain_reason((last.get("reasons") or ["Strong verified performances this week"])[0]) if last else ""
     return SpotlightOut(
         user=public_user(u),
         locality=prof.get("locality"),

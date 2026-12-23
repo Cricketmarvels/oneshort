@@ -87,7 +87,7 @@ async def test_login_via_otp_and_unknown_number(client: httpx.AsyncClient) -> No
 
 
 async def test_password_reset_replies_identically_for_unknown_numbers(client: httpx.AsyncClient) -> None:
-    u = await register(client, agree=False, password="ResetPass2026")
+    u = await register(client, agree=False, password="ResetPass2026!")
     known = await client.post(f"{API}/auth/send-otp", json={"mobile_number": u.mobile, "purpose": "reset_password"})
     unknown = await client.post(
         f"{API}/auth/send-otp", json={"mobile_number": unique_mobile(), "purpose": "reset_password"}
@@ -130,21 +130,21 @@ async def test_logout_revokes(client: httpx.AsyncClient) -> None:
 
 
 async def test_password_login_and_reset(client: httpx.AsyncClient) -> None:
-    u = await register(client, agree=False, password="Cover2Drive")
+    u = await register(client, agree=False, password="Cover2Drive!")
     email = f"{u.mobile[1:]}@example.com"
     bad = await client.post(f"{API}/auth/login", json={"email": email, "password": "wrong1234"})
     assert bad.status_code == 401 and bad.json()["error"]["code"] == "INVALID_CREDENTIALS"
-    good = await client.post(f"{API}/auth/login", json={"email": email, "password": "Cover2Drive"})
+    good = await client.post(f"{API}/auth/login", json={"email": email, "password": "Cover2Drive!"})
     assert good.status_code == 200
 
     code = (
         await client.post(f"{API}/auth/send-otp", json={"mobile_number": u.mobile, "purpose": "reset_password"})
     ).json()["data"]["dev_otp"]
     r = await client.post(
-        f"{API}/auth/reset-password", json={"mobile_number": u.mobile, "code": code, "new_password": "Yorker99x"}
+        f"{API}/auth/reset-password", json={"mobile_number": u.mobile, "code": code, "new_password": "Yorker99x!"}
     )
     assert r.status_code == 204
-    assert (await client.post(f"{API}/auth/login", json={"email": email, "password": "Yorker99x"})).status_code == 200
+    assert (await client.post(f"{API}/auth/login", json={"email": email, "password": "Yorker99x!"})).status_code == 200
 
 
 async def test_requires_auth_and_rejects_garbage_token(client: httpx.AsyncClient) -> None:

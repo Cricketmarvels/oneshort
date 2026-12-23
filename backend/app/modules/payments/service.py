@@ -72,6 +72,16 @@ MANAGER_TRANSITIONS = {
 }
 
 
+METHOD_LABEL = {
+    "upi": "UPI",
+    "gpay": "GPay",
+    "phonepe": "PhonePe",
+    "paytm": "Paytm",
+    "cash": "cash",
+    "bank_transfer": "bank transfer",
+}
+
+
 class PaymentService:
     def __init__(self, c: Container) -> None:
         self.c = c
@@ -263,6 +273,40 @@ class PaymentService:
         )
         return await self._out(updated)
 
+    async def claim_paid(
+        self, user: CurrentUser, settlement_id: ObjectId, method: str | None, note: str | None
+    ) -> PaymentRecordOut:
+        """ "I've paid": the player's own record stays pending until the captain confirms it, but the captain is
+        told straight away (and sees it on the fee page). Repeating it within an hour does not notify again."""
+        await self._ensure_current(settlement_id)
+        rec = await self._record(settlement_id, user.id)
+        if rec["status"] not in (P.PENDING, P.DISPUTED):
+            raise BusinessRuleViolation("This fee is already settled", code="ALREADY_SETTLED")
+        now = utcnow()
+        before = (rec.get("paid_claim") or {}).get("at")
+        await self.records.update_one(
+            {"_id": rec["_id"]},
+            {"$set": {"paid_claim": {"at": now, "method": method, "note": note}, "updated_at": now}},
+        )
+        match, team = await self.access.load(rec["match_id"])
+        if not before or now - ensure_utc(before) > timedelta(hours=1):
+            managers = [m for m in {rec["captain_id"], *((team or {}).get("admin_ids") or [])} if m != user.id]
+            how = f" by {METHOD_LABEL.get(str(method), str(method))}" if method else ""
+            await self.c.notifications.notify(
+                managers,
+                NotificationType.PAYMENT_CLAIMED,
+                f"{user.full_name} says they paid {rupees(rec['amount_paise'] - rec.get('credited_paise', 0))}",
+                f"{match.get('title', 'Match')}{how}. Tap to check and mark it paid."
+                + (f" Note: {note}" if note else ""),
+                {
+                    "settlement_id": settlement_id,
+                    "match_id": rec["match_id"],
+                    "ledger": str(rec["match_id"]),
+                    "player_id": user.id,
+                },
+            )
+        return await self._out(await self.records.find_one({"_id": rec["_id"]}) or rec)
+
     # ------------------------------------------------------------ dashboards
     async def captain_dashboard(self, user: CurrentUser, settlement_id: ObjectId) -> CaptainDashboardOut:
         st = await self.c.mongo["settlements"].find_one({"_id": settlement_id})
@@ -420,6 +464,10 @@ class PaymentService:
             carried_to_match_title=moved_to,
             prior_paise=r.get("prior_paise", 0),
             prior_note=r.get("prior_note"),
+            paid_claim_at=(r.get("paid_claim") or {}).get("at") if r["status"] in (P.PENDING, P.DISPUTED) else None,
+            paid_claim_method=(r.get("paid_claim") or {}).get("method")
+            if r["status"] in (P.PENDING, P.DISPUTED)
+            else None,
             updated_by=str(r["updated_by"]) if r.get("updated_by") else None,
             updated_at=r["updated_at"],
             history=[

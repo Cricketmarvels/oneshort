@@ -17,7 +17,7 @@ def form(mobile: str | None = None, **over: str) -> dict[str, str]:
         "full_name": "Meera Iyer",
         "email": f"e{m[1:]}@example.in",
         "mobile_number": m,
-        "password": "MeeraPass2026",
+        "password": "MeeraPass2026!",
         **over,
     }
 
@@ -121,11 +121,11 @@ async def test_email_password_reset_only_for_verified_emails(client: httpx.Async
     code = r.json()["data"]["dev_otp"]
     assert code
     r = await client.post(
-        f"{API}/auth/email-reset/verify", json={"email": f["email"], "code": code, "new_password": "NewMeera2026"}
+        f"{API}/auth/email-reset/verify", json={"email": f["email"], "code": code, "new_password": "NewMeera2026!"}
     )
     assert r.status_code == 204
     assert (
-        await client.post(f"{API}/auth/login", json={"email": f["email"], "password": "NewMeera2026"})
+        await client.post(f"{API}/auth/login", json={"email": f["email"], "password": "NewMeera2026!"})
     ).status_code == 200
     # an unverified email (e.g. typed at SMS sign-up) gets the same reply but no code: never a recovery route
     await container.mongo["users"].update_one({"email": f["email"]}, {"$set": {"email_verified": False}})
@@ -178,7 +178,7 @@ async def test_sms_signup_stores_email_unverified(client: httpx.AsyncClient, con
     r = await client.post(f"{API}/auth/send-otp", json={"mobile_number": m, "purpose": "register"})
     assert r.status_code == 200, r.text
     code = r.json()["data"]["dev_otp"]
-    profile = {"full_name": "Kabir Rao", "email": f"k{m[1:]}@example.in", "password": "KabirPass2026"}
+    profile = {"full_name": "Kabir Rao", "email": f"k{m[1:]}@example.in", "password": "KabirPass2026!"}
     r = await client.post(
         f"{API}/auth/verify-otp", json={"mobile_number": m, "code": code, "purpose": "register", "profile": profile}
     )

@@ -1,8 +1,11 @@
-"""Index and collection-validator definitions. Applied idempotently at startup.
+"""Index and collection-validator definitions. Applied at startup only when they change.
 
 Each index is justified by a query pattern documented in docs/DATABASE_DESIGN.md.
 """
 
+import asyncio
+import hashlib
+import json
 from typing import Any
 
 from pymongo import ASCENDING, DESCENDING, GEOSPHERE, TEXT, IndexModel
@@ -34,6 +37,7 @@ INDEXES: dict[str, list[IndexModel]] = {
         IndexModel([("account_status", ASCENDING)]),
         IndexModel([("updated_at", ASCENDING)], name="updated_at_sync"),
     ],
+    "password_change_failures": [IndexModel([("expires_at", ASCENDING)], expireAfterSeconds=0)],
     "login_failures": [
         IndexModel([("email", ASCENDING)], unique=True),
         IndexModel([("expires_at", ASCENDING)], expireAfterSeconds=0),
@@ -140,6 +144,10 @@ INDEXES: dict[str, list[IndexModel]] = {
         IndexModel([("player_id", ASCENDING), ("is_active", ASCENDING)]),
     ],
     "user_blocks": [IndexModel([("user_id", ASCENDING), ("blocked_id", ASCENDING)], unique=True)],
+    "team_invite_links": [
+        IndexModel([("code", ASCENDING)], unique=True),
+        IndexModel([("team_id", ASCENDING)], unique=True, partialFilterExpression={"active": True}),
+    ],
     "match_invite_links": [
         IndexModel([("code", ASCENDING)], unique=True),
         IndexModel([("match_id", ASCENDING), ("active", ASCENDING)]),
@@ -177,6 +185,19 @@ INDEXES: dict[str, list[IndexModel]] = {
         ),
         IndexModel([("end_at", ASCENDING)]),  # nightly cleanup of old slots
     ],
+    "app_opens": [
+        IndexModel([("at", DESCENDING)]),  # admin feed, stats windows
+        IndexModel([("device_id", ASCENDING), ("at", DESCENDING)]),  # per-device dedupe
+        IndexModel([("at", ASCENDING)], expireAfterSeconds=180 * 86400, name="ttl_app_opens"),
+    ],
+    "invite_links": [
+        IndexModel([("token", ASCENDING)], unique=True, name="uniq_invite_token"),
+        IndexModel([("user_id", ASCENDING)]),
+        IndexModel([("created_at", DESCENDING)]),
+    ],
+    "admin_push_subscriptions": [
+        IndexModel([("endpoint", ASCENDING)], unique=True, name="uniq_push_endpoint"),
+    ],
     "invitations": [
         IndexModel(
             [("match_id", ASCENDING), ("player_id", ASCENDING)],
@@ -190,6 +211,27 @@ INDEXES: dict[str, list[IndexModel]] = {
         IndexModel([("team_id", ASCENDING), ("invited_at", DESCENDING)]),  # manager inbox ($or clause 2)
         IndexModel([("captain_id", ASCENDING), ("direction", ASCENDING), ("invitation_status", ASCENDING)]),
         IndexModel([("invitation_status", ASCENDING), ("expires_at", ASCENDING)]),
+        # one invitation per player per "One Short?" search, whatever happened to it (never ask twice)
+        IndexModel(
+            [("search_id", ASCENDING), ("player_id", ASCENDING)],
+            unique=True,
+            partialFilterExpression={"search_id": {"$exists": True}},
+            name="uniq_search_recipient",
+        ),
+    ],
+    # "One Short?" searches. One active search per match; a repeated start with the same key returns the first.
+    "player_searches": [
+        IndexModel(
+            [("match_id", ASCENDING)], unique=True, partialFilterExpression=_ACTIVE, name="one_active_search_per_match"
+        ),
+        IndexModel([("owner_id", ASCENDING), ("idempotency_key", ASCENDING)], unique=True, name="uniq_search_start"),
+        IndexModel([("state", ASCENDING), ("next_batch_at", ASCENDING)]),  # the worker's "what is due"
+        IndexModel([("state", ASCENDING), ("expires_at", ASCENDING)]),
+    ],
+    # Messages owed after a committed change (invite sent, place taken). Sent outside the transaction, once.
+    "one_short_notices": [
+        IndexModel([("key", ASCENDING)], unique=True, name="uniq_notice"),
+        IndexModel([("state", ASCENDING), ("next_at", ASCENDING)]),
     ],
     "expenses": [IndexModel([("match_id", ASCENDING)])],
     "settlements": [
@@ -215,11 +257,21 @@ INDEXES: dict[str, list[IndexModel]] = {
         IndexModel([("captain_id", ASCENDING), ("status", ASCENDING)]),
     ],
     "payment_discussions": [IndexModel([("payment_record_id", ASCENDING), ("created_at", ASCENDING)])],
+    "skill_votes": [
+        IndexModel([("player_id", ASCENDING), ("reviewer_id", ASCENDING)], unique=True),
+        IndexModel([("reviewer_id", ASCENDING)]),
+    ],
     "ratings": [
         IndexModel([("match_id", ASCENDING), ("reviewer_id", ASCENDING), ("reviewed_user_id", ASCENDING)], unique=True),
         IndexModel([("reviewed_user_id", ASCENDING), ("rating_type", ASCENDING), ("status", ASCENDING)]),
         IndexModel([("reviewer_id", ASCENDING)]),  # data export / ratings given
         IndexModel([("team_id", ASCENDING), ("rating_type", ASCENDING), ("status", ASCENDING)]),
+    ],
+    "polls": [
+        IndexModel([("team_id", ASCENDING), ("status", ASCENDING), ("created_at", DESCENDING)]),
+    ],
+    "poll_votes": [
+        IndexModel([("poll_id", ASCENDING), ("user_id", ASCENDING)], unique=True),
     ],
     "notifications": [
         IndexModel([("user_id", ASCENDING), ("read_at", ASCENDING), ("created_at", DESCENDING)]),
@@ -349,18 +401,47 @@ RETIRED_INDEXES: list[tuple[str, str]] = [
 ]
 
 
-async def ensure_indexes(mongo: Mongo) -> None:
+SCHEMA_META = "schema_meta"
+
+
+def schema_fingerprint() -> str:
+    """Hash of every index, validator and retired index above: changes whenever a definition does."""
+    spec = {
+        "indexes": {name: [m.document for m in models] for name, models in INDEXES.items()},
+        "validators": VALIDATORS,
+        "retired": RETIRED_INDEXES,
+    }
+    return hashlib.sha256(json.dumps(spec, sort_keys=True, default=str).encode()).hexdigest()
+
+
+async def ensure_indexes(mongo: Mongo, *, force: bool = False) -> bool:
+    """Bring collections and indexes up to date. Returns False when nothing needed doing.
+
+    A fresh server (every serverless cold start) used to send ~150 index commands one by one
+    before answering its first request. Now it reads one fingerprint document and stops there,
+    unless a deploy changed a definition (or ``force``), in which case the work runs in parallel.
+    """
+    fingerprint = schema_fingerprint()
+    meta = mongo[SCHEMA_META]
+    if not force:
+        done = await meta.find_one({"_id": "indexes"}, {"fingerprint": 1})
+        if done and done.get("fingerprint") == fingerprint:
+            return False
     existing = set(await mongo.db.list_collection_names())
-    for name, validator in VALIDATORS.items():
+
+    async def validator(name: str, rules: dict[str, Any]) -> None:
         if name not in existing:
             try:
-                await mongo.db.create_collection(name, validator=validator)
+                await mongo.db.create_collection(name, validator=rules)
+                return
             except CollectionInvalid:
                 pass
-        else:
-            await mongo.db.command({"collMod": name, "validator": validator})
+        await mongo.db.command({"collMod": name, "validator": rules})
+
+    await asyncio.gather(*(validator(n, v) for n, v in VALIDATORS.items()))
     for coll, index in RETIRED_INDEXES:  # replaced indexes whose key pattern is reused with new options
         if coll in existing and index in await mongo[coll].index_information():
             await mongo[coll].drop_index(index)
-    for name, models in INDEXES.items():
-        await mongo[name].create_indexes(models)
+    await asyncio.gather(*(mongo[name].create_indexes(models) for name, models in INDEXES.items()))
+    await meta.update_one({"_id": "indexes"}, {"$set": {"fingerprint": fingerprint}}, upsert=True)
+    return True

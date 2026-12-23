@@ -4,7 +4,7 @@ import io
 import re
 import secrets
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 
 from PIL import Image, ImageOps, UnidentifiedImageError
 
@@ -108,7 +108,38 @@ class CloudinaryStorage:
         raise NotImplementedError("Cloudinary storage not configured")
 
 
-def build_storage(settings: Settings) -> StorageProvider:
+MEDIA_COLLECTION = "media_files"
+
+
+class MongoStorage:
+    """Keeps processed images in the database, under the same ``/uploads/<folder>/<name>`` keys as local disk.
+    For hosts with no lasting disk. Images are small (re-encoded, longest edge 2000 px at most)."""
+
+    def __init__(self, mongo: Any) -> None:
+        self.mongo = mongo
+
+    async def save_image(self, content: bytes, ext: str, folder: str) -> str:
+        from app.common.types import utcnow
+
+        safe_folder = "".join(c for c in folder if c.isalnum() or c in "-_") or "misc"
+        key = f"/uploads/{safe_folder}/{secrets.token_hex(16)}.{ext}"
+        await self.mongo[MEDIA_COLLECTION].insert_one(
+            {"_id": key, "data": content, "size": len(content), "created_at": utcnow()}
+        )
+        return key
+
+
+async def load_media(mongo: Any, keys: list[str]) -> dict[str, bytes]:
+    """Stored bytes for the given keys (missing keys are left out)."""
+    wanted = [k for k in keys if _OWN_MEDIA.match(k)]
+    if not wanted:
+        return {}
+    return {d["_id"]: bytes(d["data"]) async for d in mongo[MEDIA_COLLECTION].find({"_id": {"$in": wanted}})}
+
+
+def build_storage(settings: Settings, mongo: Any = None) -> StorageProvider:
+    if settings.storage_provider == "mongo" and mongo is not None:
+        return MongoStorage(mongo)
     if settings.storage_provider == "cloudinary" and settings.cloudinary_url:
         return CloudinaryStorage(settings.cloudinary_url)
     return LocalStorage(settings.local_upload_dir, settings.public_base_url)

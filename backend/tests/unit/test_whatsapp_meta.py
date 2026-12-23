@@ -51,3 +51,18 @@ async def test_meta_error_code_is_kept_and_explained() -> None:
     assert await wa2.send("+919800000001", "x", ["x"], "notify") == "failed" and "message OneShort" in failure_reason(
         wa2
     )
+
+
+async def test_notification_type_with_its_own_template() -> None:
+    seen: list[dict] = []  # type: ignore[type-arg]
+    wa = _adapter(
+        {"notify": "oneshort_update", "notify:match_reminder": "oneshort_match_reminder", "otp": None},
+        httpx.Response(200, json={}),
+        seen,
+    )
+    assert wa.kinds == {"notify", "notify:match_reminder"}
+    params = ["Sunday T20", "Sun 27 Dec, 7:00 AM at Noida Stadium.", "https://oneshort.co/match/abc"]
+    assert await wa.send("+919800000001", "text", params, "notify:match_reminder") == "sent"
+    t = seen[0]["json"]["template"]
+    assert t["name"] == "oneshort_match_reminder"
+    assert [p["text"] for p in t["components"][0]["parameters"]] == params

@@ -1,0 +1,178 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:CG;font-weight:400;src:url(f400.woff2)}@font-face{font-family:CG;font-weight:500;src:url(f500.woff2)}
+@font-face{font-family:CG;font-weight:600;src:url(f600.woff2)}@font-face{font-family:CG;font-weight:400;font-style:italic;src:url(f400i.woff2)}
+:root{--bg:#f8f7f4;--surface:#fffefb;--ink:#2a2926;--ink2:#5c5852;--line:#e7e5e0;--accent:#7e6a50;--deep:#5e4f3b;--soft:#efe9df;--dot:#b8613c;--dotsoft:#f6e6de;--ok:#4f7a5a;--oksoft:#e3ede5}
+*{box-sizing:border-box;margin:0;padding:0}html,body{width:1080px;height:1920px;overflow:hidden;background:var(--bg);font-family:CG,Georgia,serif;color:var(--ink);font-weight:500}
+body{background:radial-gradient(1200px 900px at 80% 0%,#fffefb,transparent 60%),radial-gradient(900px 900px at 0% 100%,#efe9df,transparent 60%),var(--bg)}
+.scene{position:absolute;inset:0;padding:250px 80px 440px;display:flex;flex-direction:column;opacity:0}
+.kick{font-size:34px;letter-spacing:.32em;text-transform:uppercase;color:var(--accent);font-weight:600}
+h1{font-size:128px;line-height:.98;font-weight:500;letter-spacing:-.02em;margin-top:18px}
+h1 em{font-style:italic;font-weight:400;color:var(--dot)}
+.sub{font-size:50px;line-height:1.2;color:var(--ink2);margin-top:22px}
+.card{background:var(--surface);border-radius:48px;box-shadow:0 0 0 2px var(--line),0 30px 70px -30px rgba(60,45,25,.28);padding:36px}
+.row{display:flex;align-items:center;gap:26px}
+.av{width:92px;height:92px;border-radius:50%;background:var(--soft);color:var(--deep);display:grid;place-items:center;font-size:36px;font-weight:600;flex:none}
+.name{font-size:46px;font-weight:600;line-height:1.1}.meta{font-size:34px;color:var(--ink2);margin-top:4px}
+.btn{background:var(--accent);color:#fff;border-radius:999px;padding:18px 38px;font-size:36px;font-weight:600;flex:none}
+.btn.dot{background:var(--dot)}.btn.ok{background:var(--ok)}.btn.ghost{background:var(--soft);color:var(--deep)}
+.chip{display:inline-flex;align-items:center;border-radius:999px;background:var(--soft);color:var(--deep);padding:16px 34px;font-size:38px;font-weight:600}
+.chip.on{background:var(--accent);color:#fff}.chip.dot{background:var(--dotsoft);color:var(--dot)}.chip.ok{background:var(--oksoft);color:var(--ok)}
+.days{display:flex;gap:16px}.day{flex:1;border-radius:32px;background:var(--surface);box-shadow:inset 0 0 0 2px var(--line);text-align:center;padding:18px 0}
+.day b{display:block;font-size:54px;font-weight:600;line-height:1}.day span{font-size:26px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink2)}
+.day.on{background:var(--ink);box-shadow:none;color:#fff}.day.on span{color:#d8d2c7}
+.seg{display:flex;background:var(--soft);border-radius:999px;padding:8px}.seg div{flex:1;text-align:center;font-size:36px;font-weight:600;padding:14px 0;border-radius:999px;color:var(--ink2)}
+.seg .on{background:var(--surface);color:var(--ink);box-shadow:0 6px 16px -8px rgba(0,0,0,.3)}
+.step{display:flex;align-items:center;gap:24px;font-size:46px;font-weight:600}
+.num{width:76px;height:76px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:38px;flex:none}
+.rating{font-size:58px;font-weight:600;line-height:1}.small{font-size:28px;color:var(--ink2)}
+.dark{background:var(--ink);color:#f8f7f4;box-shadow:0 30px 70px -30px rgba(0,0,0,.5)}
+.sep{height:2px;background:var(--line);margin:22px 0}
+.stack{display:flex;flex-direction:column;gap:26px}
+.center{align-items:center;justify-content:center;text-align:center}
+.bubble{background:#e6f3e4;border-radius:36px 36px 36px 8px;padding:28px 34px;font-size:38px;line-height:1.25;box-shadow:0 0 0 2px #d3e6d0}
+.tick{width:64px;height:64px;border-radius:50%;background:var(--ok);display:grid;place-items:center;flex:none}
+.tick.off{background:var(--soft)}
+</style></head><body>
+
+<!-- S1 hook -->
+<section class="scene center" data-start="0" data-end="3.6">
+  <svg id="ring1" width="560" height="560" viewBox="0 0 560 560" style="overflow:visible"></svg>
+  <h1 data-at="0.5" style="margin-top:70px;font-size:120px">One short<br>for <em>Sunday?</em></h1>
+  <p class="sub" data-at="1.7">Ten confirmed. The eleventh is a tap away.</p>
+</section>
+
+<!-- S2 brand -->
+<section class="scene center" data-start="3.6" data-end="6.6">
+  <svg id="ring2" width="380" height="380" viewBox="0 0 380 380" style="overflow:visible" data-at="3.7" data-pop></svg>
+  <h1 data-at="4.0" style="font-size:170px;margin-top:50px">OneShort</h1>
+  <p class="sub" data-at="4.5" style="font-style:italic;font-size:60px">Your game, one tap away.</p>
+  <div class="row" style="margin-top:60px;gap:18px;flex-wrap:wrap;justify-content:center">
+    <span class="chip" data-at="5.0">Find players</span><span class="chip" data-at="5.2">Find games</span><span class="chip" data-at="5.4">Split fees</span>
+  </div>
+</section>
+
+<!-- S3 find a player -->
+<section class="scene" data-start="6.6" data-end="12.4">
+  <p class="kick" data-at="6.7">01 · Captains</p>
+  <h1 data-at="6.9">Find a <em>player</em></h1>
+  <div class="stack" style="margin-top:44px">
+    <div class="card stack" data-at="7.5" style="gap:24px">
+      <div class="step"><span class="num">1</span>Pick the day you need them</div>
+      <div class="days"><div class="day"><span>Fri</span><b>25</b></div><div class="day"><span>Sat</span><b>26</b></div><div class="day" id="pday"><span>Sun</span><b>27</b></div><div class="day"><span>Mon</span><b>28</b></div><div class="day"><span>Tue</span><b>29</b></div></div>
+      <div class="step" data-at="8.5"><span class="num">2</span>Choose how far</div>
+      <div class="seg" data-at="8.5"><div>5 km</div><div id="pkm">10 km</div><div>15 km</div><div>20 km</div></div>
+    </div>
+    <div class="card" data-at="9.4" style="padding:26px 36px">
+      <div class="step" style="margin-bottom:14px"><span class="num">3</span>Ask who is free that day</div>
+      <div class="row" data-at="9.8" style="padding:16px 0"><div class="av">AS</div><div style="flex:1"><div class="name">Arjun Sharma</div><div class="meta">Batter · 2.4 km · Free 7 to 10 am</div></div><div class="rating">6.1</div><div class="btn" id="ask1">Ask</div></div>
+      <div class="sep" style="margin:0"></div>
+      <div class="row" data-at="10.1" style="padding:16px 0"><div class="av">IK</div><div style="flex:1"><div class="name">Imran Khan</div><div class="meta">Bowler · 4.1 km · Free all morning</div></div><div class="rating">5.8</div><div class="btn ghost">Ask</div></div>
+      <div class="sep" style="margin:0"></div>
+      <div class="row" data-at="10.4" style="padding:16px 0"><div class="av">VR</div><div style="flex:1"><div class="name">Varun Rao</div><div class="meta">Keeper · 6.8 km · Free 6 to 9 am</div></div><div class="rating">5.5</div><div class="btn ghost">Ask</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- S4 find a match -->
+<section class="scene" data-start="12.4" data-end="17.8">
+  <p class="kick" data-at="12.5">02 · Players</p>
+  <h1 data-at="12.7">Find a <em>game</em><br>near you</h1>
+  <p class="sub" data-at="13.2">Say which day. See who needs a player.</p>
+  <div class="row" style="margin-top:36px;gap:16px" data-at="13.6"><span class="chip">5 km</span><span class="chip">10 km</span><span class="chip">15 km</span><span class="chip on">20 km</span></div>
+  <div class="stack" style="margin-top:32px">
+    <div class="card" data-at="14.1"><div class="row"><div class="day on" style="flex:none;width:150px"><span>Sat</span><b>26</b></div><div style="flex:1"><div class="name">T20 at Sector 76 Nets</div><div class="meta">7:00 am · 2.5 km away</div></div></div><div class="sep"></div><div class="row"><span class="chip dot" style="font-size:34px">2 spots open</span><span class="chip" style="font-size:34px">₹500 a head</span><span style="flex:1"></span><div class="btn dot" id="join1">Ask to join</div></div></div>
+    <div class="card" data-at="14.6"><div class="row"><div class="day" style="flex:none;width:150px"><span>Sat</span><b>26</b></div><div style="flex:1"><div class="name">Tennis-ball game, Sector 50</div><div class="meta">4:30 pm · 5.2 km away</div></div></div><div class="sep"></div><div class="row"><span class="chip dot" style="font-size:34px">Needs a bowler</span><span style="flex:1"></span><div class="btn ghost">Ask to join</div></div></div>
+  </div>
+</section>
+
+<!-- S5 create a match -->
+<section class="scene" data-start="17.8" data-end="22.6">
+  <p class="kick" data-at="17.9">03 · Captains</p>
+  <h1 data-at="18.1">Create a <em>match</em></h1>
+  <p class="sub" data-at="18.5">Ground, time, squad. Done in a minute.</p>
+  <div class="card stack" style="margin-top:40px;gap:20px" data-at="18.9">
+    <div class="row"><div class="av" style="background:var(--dotsoft);color:var(--dot)">⌖</div><div><div class="small">Ground</div><div class="name">Sector 76 Cricket Ground</div></div></div>
+    <div class="sep" style="margin:0"></div>
+    <div class="row"><div class="av">◷</div><div style="flex:1"><div class="small">When</div><div class="name">Sun 27 Dec · 7:00 am</div></div><span class="chip on" style="font-size:34px">T20</span></div>
+    <div class="sep" style="margin:0"></div>
+    <div class="row"><div class="av">11</div><div style="flex:1"><div class="small">Squad</div><div class="name"><span id="squadn">9</span> of 11 in</div></div><span class="chip dot" style="font-size:34px" id="shortn">2 short</span></div>
+  </div>
+  <div class="bubble" style="margin-top:34px" data-at="20.3"><b>Sunday T20, 7 am at Sector 76.</b><br>Tap to join the squad:<br><span style="color:#2f6f4f">oneshort.co/j/SUN27</span></div>
+  <p class="sub" data-at="20.9" style="font-size:42px">Share one link. Players join themselves.</p>
+</section>
+
+<!-- S6 split the fee -->
+<section class="scene" data-start="22.6" data-end="27.8">
+  <p class="kick" data-at="22.7">04 · After the game</p>
+  <h1 data-at="22.9">Split the <em>match fee</em></h1>
+  <div class="card dark" style="margin-top:40px;padding:44px" data-at="23.4">
+    <div class="row"><div style="flex:1"><div class="small" style="color:#cfc8bb;letter-spacing:.2em;text-transform:uppercase">Ground + balls</div><div style="font-size:120px;font-weight:500;line-height:1">₹6,000</div><div style="font-size:42px;color:#e9e3d8;margin-top:8px">12 players · <b>₹500 each</b></div></div>
+      <svg width="210" height="210" viewBox="0 0 76 76"><circle cx="38" cy="38" r="30" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="8"/><circle id="feering" cx="38" cy="38" r="30" fill="none" stroke="#6fa37c" stroke-width="8" stroke-linecap="round" transform="rotate(-90 38 38)" stroke-dasharray="0 189"/><text id="feepct" x="38" y="41" text-anchor="middle" fill="#fff" style="font:600 17px CG">0%</text><text x="38" y="52" text-anchor="middle" fill="#cfc8bb" style="font:600 5.6px CG;letter-spacing:.8px">COLLECTED</text></svg></div>
+  </div>
+  <div class="card" style="margin-top:28px;padding:20px 36px" data-at="24.2">
+    <div class="row" style="padding:14px 0"><div class="av">RM</div><div style="flex:1"><div class="name">Rohan</div></div><div class="name">₹500</div><div class="tick off" data-paid="24.9"></div></div><div class="sep" style="margin:0"></div>
+    <div class="row" style="padding:14px 0"><div class="av">KS</div><div style="flex:1"><div class="name">Kabir</div></div><div class="name">₹500</div><div class="tick off" data-paid="25.4"></div></div><div class="sep" style="margin:0"></div>
+    <div class="row" style="padding:14px 0"><div class="av">DP</div><div style="flex:1"><div class="name">Dev</div><div class="meta" style="color:var(--dot)">₹500 + ₹300 earlier dues</div></div><div class="name">₹800</div><div class="tick off" data-paid="25.9"></div></div>
+  </div>
+  <div class="row" style="margin-top:28px;gap:16px;flex-wrap:wrap" data-at="26.2"><span class="chip ok">One WhatsApp message</span><span class="chip">UPI or cash</span><span class="chip">Reminders</span></div>
+</section>
+
+<!-- S7 more + CTA -->
+<section class="scene center" data-start="27.8" data-end="40">
+  <div class="row" style="gap:16px;flex-wrap:wrap;justify-content:center;margin-bottom:70px">
+    <span class="chip" data-at="27.9">Team polls</span><span class="chip" data-at="28.05">Player ratings</span><span class="chip" data-at="28.2">Leaderboard</span><span class="chip" data-at="28.35">Availability</span>
+  </div>
+  <svg id="ring3" width="300" height="300" viewBox="0 0 300 300" style="overflow:visible" data-at="28.5" data-pop></svg>
+  <h1 data-at="28.8" style="font-size:132px;margin-top:44px">Never one<br>short <em>again.</em></h1>
+  <div class="btn" data-at="29.5" data-pop style="margin-top:60px;font-size:60px;padding:30px 70px">oneshort.co</div>
+  <p class="sub" data-at="29.9" style="font-size:44px">Free for players and captains. Open it on your phone.</p>
+</section>
+
+<script>
+const ease = (x) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+const back = (x) => { x = Math.min(1, Math.max(0, x)); const c = 1.70158; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+function ring(svg, size) {
+  const r = size / 2; let h = "";
+  for (let i = 0; i < 11; i++) { const a = (i / 11) * Math.PI * 2 - Math.PI / 2; const x = r + Math.cos(a) * r * 0.72, y = r + Math.sin(a) * r * 0.72;
+    h += `<circle data-i="${i}" cx="${x}" cy="${y}" r="${i === 0 ? size * 0.085 : size * 0.065}" fill="${i === 0 ? "#b8613c" : "#2a2926"}" opacity="${i === 0 ? 1 : 0.85}" style="transform-origin:${x}px ${y}px"/>`; }
+  svg.innerHTML = `<g style="transform-origin:${r}px ${r}px">${h}</g>`;
+}
+ring(document.getElementById("ring1"), 560); ring(document.getElementById("ring2"), 380); ring(document.getElementById("ring3"), 300);
+const scenes = [...document.querySelectorAll(".scene")].map((el) => ({ el, s: +el.dataset.start, e: +el.dataset.end }));
+const items = [...document.querySelectorAll("[data-at]")].map((el) => ({ el, at: +el.dataset.at, pop: el.hasAttribute("data-pop") }));
+const paid = [...document.querySelectorAll("[data-paid]")].map((el) => ({ el, at: +el.dataset.paid }));
+window.render = (t) => {
+  for (const { el, s, e } of scenes) {
+    const a = Math.min(ease((t - s) / 0.35), 1 - ease((t - (e - 0.3)) / 0.3));
+    el.style.opacity = t < s || t > e ? 0 : a; el.style.transform = `translateY(${(1 - ease((t - s) / 0.5)) * 30}px)`;
+  }
+  for (const { el, at, pop } of items) {
+    const p = (t - at) / (pop ? 0.6 : 0.5);
+    el.style.opacity = ease(p * 1.4);
+    el.style.transform = pop ? `scale(${p <= 0 ? 0.6 : 0.6 + 0.4 * back(p)})` : `translateY(${(1 - ease(p)) * 46}px)`;
+  }
+  // S1: ten dots land one by one, the ring turns slowly, then the eleventh drops in and pulses
+  const g1 = document.querySelector("#ring1 g"); g1.style.transform = `rotate(${t * 6}deg)`;
+  g1.querySelectorAll("circle").forEach((c) => { const i = +c.dataset.i;
+    if (i === 0) { const p = (t - 2.1) / 0.55; c.style.opacity = p > 0 ? 1 : 0; c.style.transform = `scale(${p <= 0 ? 0 : back(p) * (1 + 0.12 * Math.sin((t - 2.6) * 6) * (t > 2.65 ? 1 : 0))})`; }
+    else { const p = (t - 0.12 * i) / 0.4; c.style.opacity = 0.85 * ease(p); c.style.transform = `scale(${p <= 0 ? 0 : back(p)})`; } });
+  for (const id of ["ring2", "ring3"]) { const g = document.querySelector(`#${id} g`); g.style.transform = `rotate(${t * 8}deg)`; g.querySelector('[data-i="0"]').style.transform = `scale(${1 + 0.14 * Math.sin(t * 5)})`; }
+  // S3: Sunday and 10 km get picked, the first Ask is pressed
+  document.getElementById("pday").className = t > 8.0 ? "day on" : "day";
+  document.getElementById("pkm").className = t > 9.0 ? "on" : "";
+  const ask = document.getElementById("ask1"); const asked = t > 11.1; ask.textContent = asked ? "Asked ✓" : "Ask"; ask.className = asked ? "btn ok" : "btn";
+  ask.style.transform = `scale(${1 - 0.1 * Math.max(0, 1 - Math.abs(t - 11.1) / 0.15)})`;
+  // S4
+  const j = document.getElementById("join1"); const joined = t > 16.3; j.textContent = joined ? "Request sent ✓" : "Ask to join"; j.className = joined ? "btn ok" : "btn dot";
+  j.style.transform = `scale(${1 - 0.1 * Math.max(0, 1 - Math.abs(t - 16.3) / 0.15)})`;
+  // S5: the squad fills after the link goes out
+  const n = t > 21.9 ? 11 : t > 21.4 ? 10 : 9; document.getElementById("squadn").textContent = n;
+  const sh = document.getElementById("shortn"); sh.textContent = n === 11 ? "Full squad" : `${11 - n} short`; sh.className = n === 11 ? "chip ok" : "chip dot"; sh.style.fontSize = "34px";
+  // S6: payments come in
+  const done = paid.filter((p) => t > p.at).length;
+  for (const { el, at } of paid) { const on = t > at; el.className = on ? "tick" : "tick off"; el.innerHTML = on ? '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : ""; el.style.transform = `scale(${on ? 0.7 + 0.3 * back((t - at) / 0.35) : 1})`; }
+  const target = [58, 67, 75, 83][done]; const pct = Math.round(target * ease((t - 23.6) / 1.1) * (done ? 1 : 1));
+  document.getElementById("feering").setAttribute("stroke-dasharray", `${(pct / 100) * 188.5} 189`); document.getElementById("feepct").textContent = `${pct}%`;
+};
+window.render(0);
+</script></body></html>

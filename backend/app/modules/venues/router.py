@@ -17,10 +17,38 @@ from pydantic import BaseModel, Field
 from pymongo import ReturnDocument
 
 from app.api.dependencies import ContainerDep, UserDep
+from app.common.regions import CITY_STATE
 from app.common.response import ERROR_RESPONSES, Envelope, ok
 from app.common.types import approx_km, utcnow
 from app.core.logging import get_logger
 from app.infrastructure.integrations.places import Place
+
+STATES = {s.casefold() for s in CITY_STATE.values()} | {
+    "karnataka",
+    "uttar pradesh",
+    "haryana",
+    "maharashtra",
+    "tamil nadu",
+    "west bengal",
+    "gujarat",
+    "rajasthan",
+    "madhya pradesh",
+    "kerala",
+    "bihar",
+    "punjab",
+    "odisha",
+    "assam",
+    "telangana",
+    "andhra pradesh",
+    "jharkhand",
+    "chhattisgarh",
+    "uttarakhand",
+    "himachal pradesh",
+    "goa",
+    "delhi",
+    "jammu and kashmir",
+    "india",
+}
 
 log = get_logger("venues")
 router = APIRouter(prefix="/venues", tags=["Venues"], responses=ERROR_RESPONSES)
@@ -132,6 +160,54 @@ async def _suggest(c: ContainerDep, q: str, lat: float | None, lng: float | None
             upsert=True,
         )
     return found
+
+
+suggest_places = _suggest  # shared with availability (city → point fallback)
+
+
+class LocationOut(BaseModel):
+    """A place a player can pick as where they play: shown as label + detail, saved as city/locality/point."""
+
+    label: str
+    detail: str
+    city: str
+    locality: str | None
+    lat: float
+    lng: float
+
+
+def _location(p: Place) -> LocationOut:
+    """Ola returns a city itself with the state as its 'city' (Noida | Uttar Pradesh), and a neighbourhood with
+    its city (Indirapuram | Ghaziabad). Pick the real city either way."""
+    state_like = p.city.strip().casefold() in STATES
+    if state_like and (not p.area or p.area.strip().casefold() in STATES):
+        city, locality = p.name, None
+    elif state_like:
+        city, locality = p.area, p.name
+    else:
+        city, locality = p.city or p.name, (p.area if p.area and p.area != p.city else p.name)
+    if locality and locality.strip().casefold() == city.strip().casefold():
+        locality = None
+    return LocationOut(label=p.name, detail=p.address, city=city, locality=locality, lat=p.lat, lng=p.lng)
+
+
+@router.get(
+    "/places",
+    response_model=Envelope[list[LocationOut]],
+    summary="Find a city or area (Ola Maps); used at sign-up, so no sign-in needed",
+)
+async def search_places(
+    c: ContainerDep, q: Annotated[str, Query(min_length=MIN_QUERY, max_length=80)]
+) -> Envelope[list[LocationOut]]:
+    seen: set[str] = set()
+    out: list[LocationOut] = []
+    for p in await _suggest(c, q.strip(), None, None):
+        loc = _location(p)
+        key = f"{loc.label}|{loc.city}".casefold()
+        if key not in seen:
+            seen.add(key)
+            out.append(loc)
+    return ok(out[:8])
 
 
 @router.get("", response_model=Envelope[list[VenueSearchOut]], summary="Search cricket grounds")

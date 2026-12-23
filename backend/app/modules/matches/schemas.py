@@ -65,6 +65,9 @@ class MatchIn(StrictModel):
     captain_plays: bool = True
     captain_role: PlayingRole | None = None
     publish: bool = True
+    open_to_outside: bool = Field(
+        default=False, description="Look for players from outside: nearby players see this team as looking"
+    )
 
     @model_validator(mode="after")
     def _validate(self) -> "MatchIn":
@@ -88,6 +91,9 @@ class MatchUpdateIn(StrictModel):
     estimated_expenses_paise: int | None = Field(default=None, ge=0, le=10_000_000)
     default_contribution_type: ContributionType | None = None
     cover_image: OwnMediaUrl | None = Field(default=None, description="Match photo (uploaded); null removes")
+    open_to_outside: bool | None = Field(
+        default=None, description="Look for players from outside: on shows this team to nearby players, off hides it"
+    )
     reschedule_reason: ShortText | None = None
     notify_squad: bool = Field(
         default=True, description="Tell the squad and pending invitees about a time change (default on)"
@@ -147,6 +153,12 @@ class CompositionOut(BaseModel):
     capacity: int
     confirmed_total: int
     vacancies: int
+    extras: list[str] = Field(
+        default_factory=list,
+        description="Finished matches only: players the captain added on the shared fee split who were never in "
+        "the squad list (guests and late additions), by name",
+    )
+    played_total: int = Field(default=0, description="Finished matches only: squad players plus the extras")
 
 
 class MatchOut(BaseModel):
@@ -156,6 +168,7 @@ class MatchOut(BaseModel):
     team_name: str
     team_logo: str | None
     cover_image: str | None = None
+    open_to_outside: bool = False
     captain: PublicUserOut
     title: str
     description: str | None
@@ -176,6 +189,7 @@ class MatchOut(BaseModel):
     viewer_relation: Literal["manager", "roster", "invitee", "public"]
     my_invitation_id: str | None
     my_invitation_status: str | None
+    my_invitation_direction: str | None = None  # "invite" (captain asked me) | "request" (I asked)
     my_contribution_type: str | None
     cancelled_reason: str | None
     reschedule_count: int

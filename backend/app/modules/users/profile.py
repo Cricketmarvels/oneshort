@@ -12,7 +12,7 @@ from app.api.dependencies import CurrentUser
 from app.common.enums import PlayingRole
 from app.common.types import utcnow
 from app.core.container import Container
-from app.modules.users.schemas import ProfilePatchIn
+from app.modules.users.schemas import HomeAreaIn, ProfilePatchIn
 
 
 async def seed_player_profile(c: Container, doc: dict[str, Any], roles: list[PlayingRole]) -> None:
@@ -44,6 +44,22 @@ async def seed_player_profile(c: Container, doc: dict[str, Any], roles: list[Pla
                 }
             },
         )
+
+
+async def save_home_area(c: Container, uid: Any, area: HomeAreaIn) -> None:
+    """City on the account (public, used by city leaderboards); point and area on the player profile."""
+    now = utcnow()
+    await c.mongo["users"].update_one({"_id": uid}, {"$set": {"city": area.city, "updated_at": now}})
+    await c.mongo["player_profiles"].update_one(
+        {"user_id": uid},
+        {
+            "$set": {
+                "home_location": {"type": "Point", "coordinates": [area.lng, area.lat]},
+                "locality": area.locality,
+                "updated_at": now,
+            }
+        },
+    )
 
 
 async def patch_profile(c: Container, user: CurrentUser, data: ProfilePatchIn) -> dict[str, Any]:

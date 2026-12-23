@@ -108,4 +108,7 @@ class TeamOut(BaseModel):
     cricheroes_team_url: str | None = None
     cricheroes_team_id: str | None = None
     upcoming_matches: list[UpcomingMatchBrief]
+    record_set: bool = Field(
+        default=False, description="True once the captain has entered the team's record before OneShort"
+    )
     created_at: datetime

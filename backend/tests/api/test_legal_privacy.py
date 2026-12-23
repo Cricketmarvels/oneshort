@@ -23,23 +23,20 @@ async def test_public_terms_and_privacy_need_no_login(client: httpx.AsyncClient)
         assert must in text, must
 
 
-async def test_acceptance_requires_age_and_privacy_and_records_fingerprints(
+async def test_acceptance_requires_privacy_and_records_fingerprints(
     client: httpx.AsyncClient, container: Container
 ) -> None:
     u = await register(client, "Legal Accept", agree=False)
     cur = (await client.get(f"{API}/agreements/current", headers=u.h)).json()["data"]
     assert cur["version"] == 2 and cur["privacy_version"] == 1 and cur["effective_date"]
     base = {"version": 2, "accepted": True}
-    r = await client.post(f"{API}/agreements/acceptance", headers=u.h, json={**base, "privacy_acknowledged": True})
-    assert r.status_code == 422 and r.json()["error"]["code"] == "AGE_NOT_CONFIRMED"
-    r = await client.post(f"{API}/agreements/acceptance", headers=u.h, json={**base, "age_confirmed": True})
+    r = await client.post(f"{API}/agreements/acceptance", headers=u.h, json=base)
     assert r.status_code == 422 and r.json()["error"]["code"] == "PRIVACY_NOT_ACKNOWLEDGED"
-    r = await client.post(
-        f"{API}/agreements/acceptance", headers=u.h, json={**base, "age_confirmed": True, "privacy_acknowledged": True}
-    )
+    # No separate "I am 18 or older" tick: age is enforced by the date of birth at sign-up.
+    r = await client.post(f"{API}/agreements/acceptance", headers=u.h, json={**base, "privacy_acknowledged": True})
     assert r.status_code == 200 and r.json()["data"]["satisfied"] is True
     rec = await container.mongo["user_agreements"].find_one({"user_id": ObjectId(u.id), "agreement_version": 2})
-    assert rec and rec["age_confirmed"] and rec["privacy_version"] == 1
+    assert rec and rec["privacy_version"] == 1
     assert len(rec["terms_sha256"]) == 64 and len(rec["privacy_sha256"]) == 64
 
 

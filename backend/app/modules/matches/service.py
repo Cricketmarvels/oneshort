@@ -19,7 +19,7 @@ from app.common.enums import (
 from app.common.response import PageParams
 from app.common.types import ensure_utc, utcnow
 from app.core.container import Container
-from app.core.exceptions import BusinessRuleViolation, NotFound, ValidationFailed
+from app.core.exceptions import BusinessRuleViolation, Forbidden, NotFound, ValidationFailed
 from app.modules.matches import lifecycle
 from app.modules.matches.schemas import (
     CompleteIn,
@@ -85,6 +85,21 @@ class MatchAccess:
         ensure_match_manager(match, team, user.id)
         return match, team
 
+    async def load_for_finding(
+        self, match_id: ObjectId, user: CurrentUser
+    ) -> tuple[dict[str, Any], dict[str, Any] | None, bool]:
+        """Match, team and whether the user manages it. Managers, and players with a seat in the squad, may look
+        for players: squad players help fill their own match (with limits enforced by the caller)."""
+        match, team = await self.load(match_id)
+        if can_manage_match(match, team, user.id):
+            return match, team, True
+        seat = await self.c.mongo["match_rosters"].count_documents(
+            {"match_id": match["_id"], "player_id": user.id, "is_active": True}, limit=1
+        )
+        if not seat:
+            raise Forbidden("Only the captain or players in this squad can find players for it", code="NOT_IN_SQUAD")
+        return match, team, False
+
     async def relation(
         self, match: dict[str, Any], team: dict[str, Any] | None, user_id: ObjectId
     ) -> tuple[Literal["manager", "roster", "invitee", "public"], dict[str, Any] | None]:
@@ -115,12 +130,34 @@ class MatchAccess:
             if role in counts:
                 counts[role] += 1
         confirmed = match.get("confirmed_count", 0)
+        # A finished match has no places to fill. Who played = the squad plus anyone the captain added on the
+        # fee split he shared (guests, last-minute players), so the count agrees with the split.
+        done = match["match_status"] in {MatchStatus.COMPLETED, MatchStatus.CANCELLED}
+        extras: list[str] = []
+        if match["match_status"] == MatchStatus.COMPLETED:
+            split = await self.c.mongo["settlements"].find_one(
+                {"match_id": match["_id"], "settlement_status": "published"}, {"lines": 1}, session=session
+            )
+            if split:
+                seated = {
+                    r["player_id"]
+                    async for r in self.c.mongo["match_rosters"].find(
+                        {"match_id": match["_id"], "is_active": True}, {"player_id": 1}, session=session
+                    )
+                }
+                extras = [
+                    str(ln.get("name") or "Guest")
+                    for ln in split.get("lines", [])
+                    if (ln.get("added") or ln.get("guest")) and ln.get("player_id") not in seated
+                ]
         return CompositionOut(
             required=match.get("required_roles") or {},
             confirmed=counts,
             capacity=match["squad_capacity"],
             confirmed_total=confirmed,
-            vacancies=max(0, match["squad_capacity"] - confirmed),
+            vacancies=0 if done else max(0, match["squad_capacity"] - confirmed),
+            extras=extras,
+            played_total=confirmed + len(extras) if match["match_status"] == MatchStatus.COMPLETED else 0,
         )
 
     async def to_out(self, match: dict[str, Any], team: dict[str, Any] | None, user: CurrentUser) -> MatchOut:
@@ -143,6 +180,7 @@ class MatchAccess:
             team_name=(team or {}).get("team_name", "Team"),
             team_logo=(team or {}).get("logo"),
             cover_image=match.get("cover_image"),
+            open_to_outside=bool(match.get("open_to_outside")),
             captain=public_user(captain),
             title=match.get("title", "Match"),
             description=match.get("description"),
@@ -171,6 +209,7 @@ class MatchAccess:
             viewer_relation=relation,
             my_invitation_id=str(inv["_id"]) if inv else None,
             my_invitation_status=inv["invitation_status"] if inv else None,
+            my_invitation_direction=inv.get("direction") if inv else None,
             my_contribution_type=(seat or {}).get("contribution_type") or (inv or {}).get("contribution_type"),
             cancelled_reason=match.get("cancelled_reason"),
             reschedule_count=len(match.get("reschedule_history") or []),
@@ -243,6 +282,7 @@ class MatchService:
             "per_head_fee_paise": per_head_fee(data.estimated_expenses_paise, data.squad_capacity),
             "default_contribution_type": data.default_contribution_type.value,
             "captain_plays": data.captain_plays,
+            "open_to_outside": data.open_to_outside,
             "confirmed_count": 1 if data.captain_plays else 0,
             "match_status": status.value,
             "status_history": [self._history(None, MatchStatus.DRAFT.value, user.id)]

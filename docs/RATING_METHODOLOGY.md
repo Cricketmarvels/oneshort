@@ -44,6 +44,21 @@ Rank movement compares the current order with the order using each player's scor
 ## Explanations
 `explain.py` fills fixed templates from the stored scorecard and the actual before/after ratings. For example: "Batting +10: 42 off 26 against Mayur Vihar Mavericks, a higher-rated side". No language model is involved.
 
+## Starting rating (self-reported)
+Code: `rating_engine/starting.py` (pure), `PUT/DELETE /players/me/career`, web screen `/career`.
+
+A player can give their own career numbers (best knock, strike rate, fours and sixes, best figures, economy, wickets, years, matches) and gets a batting, bowling, all-rounder and overall **estimate** on the same 1500-centred scale. It is stored on `player_profiles.career`, always labelled self-reported, and **never** written to `player_ratings`, ranked, or used to seed Glicko-2. Once verified matches exist, the verified rating leads everywhere.
+
+- **Model:** Bayesian. Skill has a normal prior (mean rises slightly with years played); each answer is a noisy log-scale reading of it; the posterior is the precision-weighted mean. 170 points = 1 player standard deviation.
+- **Best score and best figures** are judged as the maximum of many matches (exponential innings, Poisson wickets), so 60 in 5 matches says more than 60 in 300.
+- **Rates** count for more over more matches. Implausible rates are capped; impossible ones are refused by the API.
+- **Uncertainty:** self-report error (RD 145) is added to the statistical error, so RD always stays above the provisional limit.
+- **Overall** uses the same role weights as verified ratings; all-rounder is the same harmonic mean.
+- The club pars (14 runs a match, strike rate 120, economy 8.0, 1.1 wickets a match) are initial values, **not fitted to data**. Calibrate them once enough players have both a starting and a verified rating.
+- No language model is used: results must be repeatable, explainable and free to compute.
+
+Tests: `tests/unit/test_starting_rating.py`, `tests/api/test_career_rating.py`, `web-next/e2e/career.spec.ts`.
+
 ## Phase 2 (not active)
 `model.py` defines a `PerformanceModel` protocol (predict + explain/SHAP); `NoModel` is the only implementation. A CatBoost or LightGBM model may be added only after training on real, verified, time-ordered data with temporal validation (train on earlier seasons, validate on later ones, no leakage). Official ratings never depend on it.
 
@@ -59,3 +74,30 @@ Rank movement compares the current order with the order using each player's scor
   - consistency needs history
   - explanations quote the real numbers
 - `tests/api/test_competition.py`: disputed results leave ratings untouched; verified results move winners up and losers down; admin void recomputes ratings; admin confirm applies them.
+
+## The rating card (out of 10)
+
+Players see one rating out of 10 instead of points. Points convert with
+`to_ten(points) = 1 + 9 / (1 + exp(-(points - 1500) / 200))`, so 1500 points is 5.5, a typical club player.
+The web app mirrors this in `toTen` (`web-next/src/lib/format.ts`).
+
+Batting, bowling and fielding are each a weighted average of whatever sources exist:
+
+| Source | Weight |
+|---|---|
+| The player's own career numbers (starting rating) | 1 |
+| Each captain's vote | 2 |
+| Each teammate's vote | 1, capped at 4 for all teammates together |
+| Verified matches | `(160 / RD)^2`, capped at 10 |
+| Neutral 5.5 | 1, only when there are no own numbers and no verified matches |
+
+The overall figure weights the skills by the player's role; the all-rounder figure is the harmonic mean of batting
+and bowling. Code: `rating_engine/card.py`, `ratings/player_card.py`.
+
+**Who can vote.** A captain who manages a team the player is in, or who captained a started match the player was on.
+A teammate who shares a team or such a match. Nobody else; never yourself; not across a block. One vote per rater
+per player (`skill_votes`, unique on player and reviewer), scores 1–10 for any of batting, bowling, fielding; it can
+be changed or removed. The player is told they were rated, not by whom or what the scores were.
+
+**What votes do not touch.** The verified Glicko-2 ratings and the leaderboards, which still come from
+captain-verified fixtures only. Team member rows and leaderboards show the verified rating on the out-of-10 scale.

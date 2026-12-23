@@ -26,15 +26,22 @@ def _tz(v: str) -> str:
 
 
 def _password(v: str) -> str:
-    if len(v) < 8 or not re.search(r"[A-Za-z]", v) or not re.search(r"\d", v):
-        raise ValueError("must be at least 8 characters and include a letter and a digit")
+    """One rule wherever a password is set: 8+ characters with upper, lower, digit and special character."""
+    if (
+        len(v) < 8
+        or not re.search(r"[A-Z]", v)
+        or not re.search(r"[a-z]", v)
+        or not re.search(r"\d", v)
+        or not re.search(r"[^A-Za-z0-9\s]", v)
+    ):
+        raise ValueError(
+            "must be at least 8 characters and include an uppercase letter, a lowercase letter, "
+            "a number and a special character"
+        )
     return v
 
 
-def _strong_password(v: str) -> str:
-    if len(v) < 12 or not re.search(r"[A-Za-z]", v) or not re.search(r"\d", v):
-        raise ValueError("must be at least 12 characters and include a letter and a digit")
-    return v
+_strong_password = _password
 
 
 def _date_of_birth(v: date) -> date:

@@ -22,6 +22,7 @@ from app.modules.settlements.schemas import (
     FeeDueOut,
     MarkPaidIn,
     OtherDueOut,
+    PaidClaimIn,
     PaymentRecordOut,
     PlayerDashboardOut,
     PreviousDueOut,
@@ -100,6 +101,15 @@ async def create_settlement(
     match_id: str, data: SettlementDraftIn, user: MatchmakerDep, svc: St
 ) -> Envelope[SettlementOut]:
     return ok(await svc.create_draft(user, _id(match_id, "match"), data))
+
+
+@router.post(
+    "/matches/{match_id}/settlements/status-quo",
+    response_model=Envelope[SettlementOut],
+    summary="Drop the revision in progress and go back to the split as it was shared",
+)
+async def status_quo(match_id: str, user: MatchmakerDep, svc: St) -> Envelope[SettlementOut]:
+    return ok(await svc.status_quo(user, _id(match_id, "match")))
 
 
 @router.get(
@@ -206,6 +216,15 @@ async def correct(
     return ok(
         await svc.correct(user, _id(settlement_id, "settlement"), _id(player_id, "player"), data.status, data.reason)
     )
+
+
+@router.post(
+    "/settlements/{settlement_id}/payments/me/paid",
+    response_model=Envelope[PaymentRecordOut],
+    summary="Tell the captain I've paid (they still confirm it)",
+)
+async def claim_paid(settlement_id: str, data: PaidClaimIn, user: UserDep, svc: Pay) -> Envelope[PaymentRecordOut]:
+    return ok(await svc.claim_paid(user, _id(settlement_id, "settlement"), data.method, data.note))
 
 
 @router.post(

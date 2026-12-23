@@ -15,6 +15,7 @@ import { DEFAULT_LOGIN } from "@/lib/config";
 import { useSimCode } from "@/lib/simulator";
 import { SPORTS, useSport } from "@/lib/sports";
 import { SP, T } from "@/theme";
+import { passwordError } from "@/lib/validation";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -79,7 +80,7 @@ export default function Login() {
     const e: typeof fieldErr = {};
     if (f.name.trim().length < 2) e.name = "Enter your full name";
     if (!EMAIL_RE.test(f.email.trim())) e.email = "Enter a valid email address";
-    if (f.password.length < 8 || !/[A-Za-z]/.test(f.password) || !/\d/.test(f.password)) e.password = "At least 8 characters, with a letter and a number";
+    { const pe = passwordError(f.password); if (pe) e.password = pe; }
     if (!f.confirm) e.confirm = "Enter your password again";
     else if (f.confirm !== f.password) e.confirm = "Passwords don't match";
     setFieldErr(e);
@@ -154,7 +155,7 @@ export default function Login() {
   const doReset = async () => {
     setErr(null);
     if (!OTP_REGEX.test(f.code)) return setErr("Enter the 6-digit code");
-    if (f.password.length < 8 || !/[A-Za-z]/.test(f.password) || !/\d/.test(f.password)) return setErr("At least 8 characters, with a letter and a number");
+    { const pe = passwordError(f.password); if (pe) return setErr(pe); }
     if (f.confirm !== f.password) return setErr("Passwords don't match");
     setBusy(true);
     try {
@@ -227,7 +228,7 @@ export default function Login() {
               <Field testID="login-mobile" label="Mobile number" value={f.mobile} onChangeText={(m) => { setF({ ...f, mobile: m }); if (err) setErr(null); }} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" placeholder="+91  98765 43210" error={err} autoFocus={!signup} />
               {signup && emailCodes ? (
                 <Field label="Set password" value={f.password} onChangeText={(password) => { setF({ ...f, password }); setFieldErr({ ...fieldErr, password: undefined }); }} secureTextEntry autoCapitalize="none" autoComplete="new-password" textContentType="newPassword"
-                  hint="At least 8 characters, with a letter and a number." error={fieldErr.password} />
+                  hint="At least 8 characters, with an uppercase letter, a lowercase letter, a number and a special character." error={fieldErr.password} />
               ) : null}
               {signup && emailCodes ? (
                 <Field label="Confirm password" value={f.confirm} onChangeText={(confirm) => { setF({ ...f, confirm }); setFieldErr({ ...fieldErr, confirm: undefined }); }} secureTextEntry autoCapitalize="none" autoComplete="new-password" textContentType="newPassword"

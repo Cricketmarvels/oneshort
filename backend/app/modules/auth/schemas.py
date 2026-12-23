@@ -6,7 +6,7 @@ from pydantic import AfterValidator, BaseModel, EmailStr, Field, model_validator
 from app.common.enums import PlayingRole
 from app.common.types import StrictModel
 from app.common.validators import DateOfBirth, MobileNumber, Name, Otp, Password, ShortText, StrongPassword, Timezone
-from app.modules.users.schemas import UserOut
+from app.modules.users.schemas import HomeAreaIn, UserOut
 
 OtpPurpose = Literal["register", "login", "reset_password"]
 OtpChannel = Literal["sms", "whatsapp"]
@@ -47,6 +47,7 @@ class EmailRegisterIn(StrictModel):
     sport: Literal["cricket", "badminton", "pickleball"] = "cricket"
     city: ShortText | None = None
     timezone: Timezone = "Asia/Kolkata"
+    home_area: HomeAreaIn | None = Field(default=None, description="Where the player plays (from place search)")
 
     @model_validator(mode="after")
     def _confirm(self) -> "EmailRegisterIn":
@@ -63,6 +64,36 @@ class EmailVerifyIn(StrictModel):
     code: Otp
 
 
+class PhoneStartIn(StrictModel):
+    mobile_number: MobileNumber
+
+
+class PhoneConfirmIn(StrictModel):
+    code: Otp
+
+
+class PhoneCodeOut(BaseModel):
+    sent: bool
+    expires_in: int
+    resend_after: int
+    channel: Literal["whatsapp", "sms", "test"] = Field(description="How the code travelled; test = shown on screen")
+    number_last4: str
+    dev_otp: str | None = Field(default=None, description="Only on a test site with no real sender")
+
+
+class PhoneMessageOut(BaseModel):
+    """Confirm a number by sending us a WhatsApp message: open ``link`` and press send."""
+
+    code: str = Field(description="Short code the message must contain, e.g. OS-4K7Q2M")
+    link: str = Field(description="Opens WhatsApp with the message ready to send to OneShort's number")
+    expires_in: int
+
+
+class PhoneMessageStatusOut(BaseModel):
+    state: Literal["none", "waiting", "confirmed", "taken", "expired"]
+    number_last4: str | None = None
+
+
 class SendOtpIn(StrictModel):
     mobile_number: MobileNumber
     purpose: OtpPurpose = "login"
@@ -74,15 +105,23 @@ class AuthOptionsOut(BaseModel):
     whatsapp_otp: bool = Field(description="WhatsApp codes can be delivered (provider configured)")
     email_otp: bool = Field(default=False, description="Sign-up codes can be sent by email")
     google: bool = Field(default=False, description="Google sign-in is configured on the server")
+    mobile_login: bool = Field(default=True, description="The login screen offers a code to the mobile number")
     password_signup: bool = Field(default=True, description="Create an account with email + password (no code)")
     email_test_mode: bool = Field(
         default=False,
         description="No email account is connected: codes are not delivered (shown only for test numbers)",
     )
+    phone_confirm: Literal["whatsapp", "sms", "message", "test"] | None = Field(
+        default=None,
+        description="How a signed-in player can confirm a mobile number; message = they send us a WhatsApp "
+        "message; null = not available yet",
+    )
     whatsapp_simulator: bool = Field(
         default=False, description="Test mode: WhatsApp messages go to the in-app simulator"
     )
     beta_sport: str | None = Field(default=None, description="Set during a single-sport beta: the only sport offered")
+    one_short: bool = Field(default=False, description='Find Player offers "One Short?" (preview and review)')
+    one_short_dispatch: bool = Field(default=False, description='"One Short?" may send invitations')
     tester_signup_prefix: str | None = Field(
         default=None, description="Test mode: sign up with a number starting with this; the code shows on screen"
     )
@@ -146,6 +185,11 @@ class PasswordLoginIn(StrictModel):
 
 class RefreshIn(StrictModel):
     refresh_token: str = Field(min_length=20, max_length=200)
+
+
+class ChangePasswordIn(StrictModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: Password
 
 
 class ResetPasswordIn(StrictModel):

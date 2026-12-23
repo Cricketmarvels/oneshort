@@ -10,10 +10,13 @@ export function emailError(v: string): string | null {
   return EMAIL_RE.test(v.trim()) ? null : "Enter a valid email address";
 }
 
-/** Strong password for email sign-up: 12+ characters with a letter and a digit (phone-OTP accounts keep the old 8). */
+/** One password rule everywhere: 8+ characters with an uppercase letter, a lowercase letter, a number and a special character. */
 export function passwordError(v: string): string | null {
-  if (v.length < 12) return "Use at least 12 characters";
-  if (!/[A-Za-z]/.test(v) || !/\d/.test(v)) return "Include at least one letter and one number";
+  if (v.length < 8) return "Use at least 8 characters";
+  if (!/[A-Z]/.test(v)) return "Add an uppercase letter (A-Z)";
+  if (!/[a-z]/.test(v)) return "Add a lowercase letter (a-z)";
+  if (!/\d/.test(v)) return "Add a number";
+  if (!/[^A-Za-z0-9\s]/.test(v)) return "Add a special character, like @ or #";
   return null;
 }
 

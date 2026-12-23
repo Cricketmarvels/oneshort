@@ -172,6 +172,51 @@ class InvitationService:
                 },
             )
 
+    # ------------------------------------------------------------ squad player → player (helping fill the squad)
+    HELPER_MAX_PENDING = 5
+
+    async def _helper_limits(
+        self, match: dict[str, Any], user: CurrentUser, data: CreateInvitationsIn, is_substitute: bool
+    ) -> None:
+        """A squad player may ask others only while the squad is short, and never for more people than there are
+        open spots (counting their own requests still waiting)."""
+        if is_substitute:
+            raise Forbidden("Only the captain can bring in a substitute", code="NOT_MATCH_MANAGER")
+        open_spots = int(match["squad_capacity"]) - int(match.get("confirmed_count", 0))
+        if open_spots <= 0:
+            raise BusinessRuleViolation("This squad is already full", code="SQUAD_FULL")
+        mine = await self.col.count_documents(
+            {"match_id": match["_id"], "invited_by": user.id, "invitation_status": S.PENDING.value, "is_active": True}
+        )
+        allowed = min(open_spots, self.HELPER_MAX_PENDING) - mine
+        if len(data.invites) > max(allowed, 0):
+            raise BusinessRuleViolation(
+                f"You can have up to {min(open_spots, self.HELPER_MAX_PENDING)} requests waiting for this match "
+                f"(the squad needs {open_spots}). Wait for replies or ask the captain.",
+                code="HELPER_LIMIT",
+            )
+
+    async def _tell_managers_about_helper(
+        self, match: dict[str, Any], team: dict[str, Any] | None, user: CurrentUser, player_ids: list[str]
+    ) -> None:
+        names = [
+            u["full_name"]
+            async for u in self.c.mongo["users"].find(
+                {"_id": {"$in": [ObjectId(p) for p in player_ids]}}, {"full_name": 1}
+            )
+        ]
+        managers = {match["captain_id"], *((team or {}).get("admin_ids") or [])}
+        if team and team.get("captain_id"):
+            managers.add(team["captain_id"])
+        who = ", ".join(names) if len(names) <= 3 else f"{', '.join(names[:3])} and {len(names) - 3} more"
+        await self.c.notifications.notify(
+            list(managers),
+            NotificationType.TEAMMATE_INVITED,
+            f"{user.full_name} invited {who}",
+            f"To help fill {match.get('title', 'your match')}. You'll see their replies on the request board.",
+            {"match_id": match["_id"]},
+        )
+
     # ------------------------------------------------------------ captain → player
     async def invite(
         self,
@@ -182,7 +227,9 @@ class InvitationService:
         is_substitute: bool = False,
         replaces: ObjectId | None = None,
     ) -> list[InvitationResultItem]:
-        match, team = await self.access.load_managed(match_id, user)
+        match, team, manager = await self.access.load_for_finding(match_id, user)
+        if not manager:
+            await self._helper_limits(match, user, data, is_substitute)
         if MatchStatus(match["match_status"]) not in lifecycle.RECRUITABLE | {
             MatchStatus.SQUAD_CONFIRMED,
             MatchStatus.SCHEDULED,
@@ -203,7 +250,9 @@ class InvitationService:
                 ):
                     raise Conflict("Player is already in the squad", code="ALREADY_IN_SQUAD")
                 state = await self._check_availability(match, pid, await self._is_member(match["team_id"], pid))
-                ctype = item.contribution_type or ContributionType(match.get("default_contribution_type", "payee"))
+                ctype = (item.contribution_type if manager else None) or ContributionType(
+                    match.get("default_contribution_type", "payee")
+                )  # only a captain can agree that someone plays free
                 doc = {
                     "match_id": match_id,
                     "team_id": match["team_id"],
@@ -239,8 +288,13 @@ class InvitationService:
                     [pid],
                     NotificationType.PLAYER_INVITATION,
                     f"{'Substitute ' if is_substitute else ''}Invitation: {match.get('title', 'Match')}",
-                    f"{user.full_name} invited you to play for {(team or {}).get('team_name', 'their team')} "
-                    f"({'Payee' if ctype == ContributionType.PAYEE else 'Non-payee'}).",
+                    (
+                        f"{user.full_name} invited you to play for {(team or {}).get('team_name', 'their team')} "
+                        if manager
+                        else f"{user.full_name}, who's playing in this match, invited you to join "
+                        f"{(team or {}).get('team_name', 'their team')} "
+                    )
+                    + f"({'Payee' if ctype == ContributionType.PAYEE else 'Non-payee'}).",
                     {"match_id": match_id, "invitation_id": res.inserted_id},
                 )
                 await self.c.notifications.emit(
@@ -260,6 +314,8 @@ class InvitationService:
                     InvitationResultItem(player_id=str(pid), ok=False, error_code=err.code, message=err.message)
                 )
         if any(r.ok for r in results):
+            if not manager:  # the captain hears who was asked, and can withdraw a request from the request board
+                await self._tell_managers_about_helper(match, team, user, [r.player_id for r in results if r.ok])
             await self._auto_recruiting(match, user.id)
             await self.c.audit.log(
                 actor_id=user.id,
@@ -272,7 +328,9 @@ class InvitationService:
         return results
 
     # ------------------------------------------------------------ player → captain
-    async def request_join(self, user: CurrentUser, match_id: ObjectId, data: JoinRequestIn) -> InvitationOut:
+    async def request_join(
+        self, user: CurrentUser, match_id: ObjectId, data: JoinRequestIn, *, quiet: bool = False
+    ) -> InvitationOut:
         match, team = await self.access.load(match_id)
         if MatchStatus(match["match_status"]) not in lifecycle.DISCOVERABLE:
             raise BusinessRuleViolation("This match is not accepting players", code="MATCH_NOT_RECRUITING")
@@ -322,6 +380,8 @@ class InvitationService:
                 "You already have an active request or invitation for this match", code="DUPLICATE_INVITATION"
             ) from exc
         managers = list({match["captain_id"], *((team or {}).get("admin_ids") or [])})
+        if quiet:  # squad link: confirmed straight away, the captain hears "joined" instead of "wants to join"
+            return await self.to_out(await self._get(res.inserted_id), user)
         await self.c.notifications.notify(
             managers,
             NotificationType.JOIN_REQUEST,
@@ -341,6 +401,11 @@ class InvitationService:
         inv = await self._get(invitation_id)
         if inv["player_id"] != user.id or inv["direction"] != D.INVITE:
             raise NotFound("Invitation not found")
+        if inv.get("search_id"):  # sent by "One Short?": accepting takes the place at once, with its own guards
+            from app.modules.one_short.service import OneShortService
+
+            await OneShortService(self.c).accept(user, invitation_id)
+            return await self.to_out(await self._get(invitation_id), user)
         if inv["invitation_status"] == S.PENDING and ensure_utc(inv["expires_at"]) <= utcnow():
             await self._transition(inv, S.EXPIRED, user.id)
             raise BusinessRuleViolation("This invitation has expired", code="INVITATION_EXPIRED")
@@ -573,7 +638,7 @@ class InvitationService:
             whatsapp_status=inv.get("whatsapp_status") if is_manager else None,
             commitment=inv.get("commitment") or "confirmed",
             commitment_note=inv.get("commitment_note") if (is_manager or is_player) else None,
-            can_chat=status in (S.ACCEPTED, S.CONFIRMED) and (is_player or inv["captain_id"] == viewer.id),
+            can_chat=status in (S.PENDING, S.ACCEPTED, S.CONFIRMED) and (is_player or inv["captain_id"] == viewer.id),
         )
 
     async def _send_whatsapp(

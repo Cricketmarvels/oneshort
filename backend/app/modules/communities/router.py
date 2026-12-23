@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Query
 
 from app.api.dependencies import ContainerDep, MatchmakerDep, UserDep
 from app.common.enums import CommunityKind
-from app.common.response import ERROR_RESPONSES, Envelope, ok
+from app.common.response import ERROR_RESPONSES, Envelope, ok, signed
 from app.common.types import GeoPointIn, parse_object_id
 from app.modules.communities.schemas import (
     BlockedUserOut,
@@ -76,7 +76,7 @@ async def combined_feed(
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
 ) -> FeedOut:
     at = GeoPointIn(lat=lat, lng=lng) if lat is not None and lng is not None else None
-    return await svc.combined_feed(user, scope, at, radius_km, before, limit)
+    return signed(await svc.combined_feed(user, scope, at, radius_km, before, limit))
 
 
 @router.post("/posts/{post_id}/hide", status_code=204, summary="Hide a post from my feeds")
@@ -165,7 +165,7 @@ async def approve_team(community_id: str, team_id: str, user: MatchmakerDep, svc
 async def feed(
     community_id: str, user: UserDep, svc: Svc, before: Annotated[str | None, Query(max_length=24)] = None
 ) -> FeedOut:
-    return await svc.feed(user, _id(community_id), before)
+    return signed(await svc.feed(user, _id(community_id), before))
 
 
 @router.post(

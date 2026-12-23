@@ -27,7 +27,7 @@ import { useOnboarding } from "@/lib/onboarding";
 import { useProfilePhoto } from "@/lib/profile-photo";
 import { useRegistration } from "@/lib/registration";
 import { useSport } from "@/lib/sports";
-import { dobError, rolesError } from "@/lib/validation";
+import { dobError, passwordError, rolesError } from "@/lib/validation";
 import { SP, T } from "@/theme";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -63,7 +63,6 @@ export default function Register() {
 
   if (!user || reg.userId !== user.id) return <View style={{ flex: 1, backgroundColor: T.bg }} />;
   const { step, email, playAs, name } = reg.draft;
-  const first = 1;
   const total = 3;
   const shown = step;
   const cricket = (sport ?? user.preferred_sport) === "cricket";
@@ -83,7 +82,7 @@ export default function Register() {
 
   const submit = async () => {
     if (name.trim().length < 2) { reg.update({ step: 1 }); return setErr({ field: "name", text: "Enter your full name" }); }
-    if (tester && password.length < 8) return setErr({ field: "password", text: "Use at least 8 characters" });
+    { const pe = tester ? passwordError(password) : null; if (pe) return setErr({ field: "password", text: pe }); }
     if (cricket && playAs !== "captain") { const re = rolesError(roles); if (re) return setErr({ field: "roles", text: re }); }
     setBusy(true);
     try {
@@ -108,13 +107,13 @@ export default function Register() {
     } finally { setBusy(false); }
   };
 
-  const back = () => { setErr(null); if (step > first) reg.update({ step: (step - 1) as 1 | 2 }); else void signOut(); };
+  const back = () => { setErr(null); if (step > 1) reg.update({ step: (step - 1) as 1 | 2 | 3 }); else void signOut(); };
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: T.bg }}>
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: SP.page, paddingBottom: insets.bottom + SP.xl, gap: SP.xl, flexGrow: 1 }} keyboardShouldPersistTaps="handled">
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10, height: 40 }}>
-          <Button variant="ghost" size="sm" title={step > first ? "‹ Back" : viaGoogle ? "‹ Sign out" : "‹ Use another number"} onPress={back} style={{ paddingHorizontal: 0 }} />
+          <Button variant="ghost" size="sm" title={step > 1 ? "‹ Back" : viaGoogle ? "‹ Sign out" : "‹ Use another number"} onPress={back} style={{ paddingHorizontal: 0 }} />
           <View style={{ flex: 1 }} />
           <KickerChip label={`STEP ${shown} OF ${total}`} />
         </View>
@@ -166,3 +165,4 @@ export default function Register() {
 function RoleIcon({ name }: { name: "cricket" | "shield" }) {
   return <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: T.primarySoft, alignItems: "center", justifyContent: "center" }}><PlayRIcon name={name} size={26} /></View>;
 }
+

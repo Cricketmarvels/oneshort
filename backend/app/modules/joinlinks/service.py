@@ -9,22 +9,31 @@ Links are secret, expire when the match ends, have a use limit and can be revoke
 
 import secrets
 from typing import Any
-from zoneinfo import ZoneInfo
+from urllib.parse import quote
 
 from bson import ObjectId
 from pymongo.errors import DuplicateKeyError
 
 from app.api.dependencies import CurrentUser
-from app.common.enums import AccountStatus, MatchStatus, Role
+from app.common.enums import AccountStatus, MatchStatus, NotificationType, Role
 from app.common.types import ensure_utc, utcnow
 from app.core.container import Container
 from app.core.exceptions import BusinessRuleViolation, Conflict, NotFound
 from app.core.security import hash_secret
+from app.infrastructure.integrations.storage import normalize_media_key
 from app.modules.auth.schemas import TokenOut
 from app.modules.auth.service import AuthService
 from app.modules.invitations.schemas import JoinRequestIn
 from app.modules.invitations.service import InvitationService
-from app.modules.joinlinks.schemas import InviteLinkOut, InviteRegisterIn, JoinIn, JoinPreviewOut, JoinResultOut
+from app.modules.joinlinks.card import SquadRow
+from app.modules.joinlinks.schemas import (
+    InviteLinkOut,
+    InviteRegisterIn,
+    JoinIn,
+    JoinMapOut,
+    JoinPreviewOut,
+    JoinResultOut,
+)
 from app.modules.matches import lifecycle
 from app.modules.matches.service import MatchAccess
 from app.modules.teams.policy import ensure_match_manager
@@ -71,43 +80,19 @@ class JoinLinkService:
         path = f"/join/{link['code']}"
         base = self._base()
         url = f"{base}{path}" if base else None
-        venue = (match.get("venue") or {}).get("name") or (match.get("venue") or {}).get("area") or ""
-        when = (
-            ensure_utc(match["start_at"])
-            .astimezone(ZoneInfo(match.get("timezone") or "Asia/Kolkata"))
-            .strftime("%a %d %b, %I:%M %p")
-        )
-        team_name = (team or {}).get("team_name", "our team")
-        # The group sees the whole confirmed squad (captain first, then in the order people were confirmed),
-        # not only the people who came through this link.
-        rows = [
-            r
-            async for r in self.c.mongo["match_rosters"]
-            .find({"match_id": match["_id"], "is_active": True}, {"player_id": 1, "is_captain": 1})
-            .sort([("is_captain", -1), ("_id", 1)])
-        ]
-        squad_ids = [r["player_id"] for r in rows]
-        squad_names = {
-            u["_id"]: u["full_name"]
-            async for u in self.c.mongo["users"].find({"_id": {"$in": squad_ids}}, {"full_name": 1})
-        }
-        squad = [
-            f"{squad_names[r['player_id']]}{' (C)' if r.get('is_captain') else ''}"
-            for r in rows
-            if r["player_id"] in squad_names
-        ]
-        roster = "".join(f"\n{i}) {n}" for i, n in enumerate(squad, 1))
-        message = (
-            f"🏏 {team_name} — {match.get('title', 'Match')}\n"
-            f"📅 {when}{f' · 📍 {venue}' if venue else ''}\n"
-            f"{'In so far:' + roster + chr(10) + chr(10) + '──────────' + chr(10) + chr(10) if squad else ''}"
-            "Tap to join the squad. First come, first served 👇"
-        )  # the client appends the link (it knows the current public address)
+        # The picture above the link already shows the match, the time and the squad, so the text carries only what
+        # the picture leaves out (the exact ground, for the captain's own group) and the call to join.
+        v = match.get("venue") or {}
+        place = ", ".join(dict.fromkeys(x for x in (v.get("name"), v.get("area"), v.get("city")) if x))
+        message = "Tap to join the squad. First come, first served 👇"
+        # the client puts the location line and map link above this and the join link below it
         return InviteLinkOut(
             code=link["code"],
             path=path,
             url=url,
             message=message,
+            location=place or None,
+            map_path=f"/map/{link['code']}" if place or match.get("location") else None,
             expires_at=link["expires_at"],
             uses=link.get("uses", 0),
             max_uses=link.get("max_uses", MAX_USES),
@@ -165,6 +150,63 @@ class JoinLinkService:
         if match["squad_capacity"] - match.get("confirmed_count", 0) <= 0:
             return "full"
         return "open"
+
+    async def map_link(self, code: str) -> JoinMapOut:
+        """Where the ground is, for the tappable location link in the shared message. Only while the link is live:
+        switching the link off also stops it giving the ground away."""
+        link = await self._link(code)
+        match = await self.c.mongo["matches"].find_one({"_id": link["match_id"]})
+        if not match or self._state(link, match) not in ("open", "full"):
+            raise NotFound("This invite link isn't valid", code="INVITE_NOT_FOUND")
+        v = match.get("venue") or {}
+        name = ", ".join(dict.fromkeys(x for x in (v.get("name"), v.get("area"), v.get("city")) if x))
+        coords = (match.get("location") or {}).get("coordinates")
+        if coords and len(coords) == 2:
+            query = f"{coords[1]},{coords[0]}"  # stored as [lng, lat]
+        elif name:
+            query = name
+        else:
+            raise NotFound("This match has no ground set", code="NO_LOCATION")
+        return JoinMapOut(url=f"https://www.google.com/maps/search/?api=1&query={quote(query)}", name=name or "Ground")
+
+    async def card_squad(self, code: str) -> list[SquadRow]:
+        """The confirmed squad for the link's picture: captain first, then in the order people were confirmed."""
+        link = await self._link(code)
+        rows = [
+            r
+            async for r in self.c.mongo["match_rosters"]
+            .find(
+                {"match_id": link["match_id"], "is_active": True}, {"player_id": 1, "is_captain": 1, "assigned_role": 1}
+            )
+            .sort([("is_captain", -1), ("_id", 1)])
+            .limit(40)
+        ]
+        ids = [r["player_id"] for r in rows]
+        users = {
+            u["_id"]: u
+            async for u in self.c.mongo["users"].find({"_id": {"$in": ids}}, {"full_name": 1, "profile_image": 1})
+        }
+        roles = {
+            pp["user_id"]: pp.get("primary_role")
+            async for pp in self.c.mongo["player_profiles"].find(
+                {"user_id": {"$in": ids}}, {"user_id": 1, "primary_role": 1}
+            )
+        }
+        local = self.c.settings.storage_provider in ("local", "mongo")
+        out = [
+            SquadRow(
+                name=users[r["player_id"]].get("full_name") or "Player",
+                captain=bool(r.get("is_captain")),
+                role=r.get("assigned_role") or roles.get(r["player_id"]),
+                # only files OneShort stored itself; the drawing code checks the file sits inside the upload folder
+                photo_key=(
+                    normalize_media_key(users[r["player_id"]].get("profile_image"), self.c.settings) if local else None
+                ),
+            )
+            for r in rows
+            if r["player_id"] in users
+        ]
+        return out
 
     async def preview(self, code: str, user: CurrentUser | None = None) -> JoinPreviewOut:
         link = await self._link(code)
@@ -237,11 +279,11 @@ class JoinLinkService:
         if not member or member.get("status") != "active":
             if not member or member.get("status") not in ("invited",):
                 try:
-                    await teams.add_member(captain, team["_id"], AddMemberIn(user_id=str(user.id)))
+                    await teams.add_member(captain, team["_id"], AddMemberIn(user_id=str(user.id)), quiet=True)
                 except (Conflict, BusinessRuleViolation):
                     pass  # e.g. a pending join request already exists — accepting below still works
             try:
-                await teams.respond_membership(user, team["_id"], accept=True)
+                await teams.respond_membership(user, team["_id"], accept=True, quiet=True)
             except (Conflict, BusinessRuleViolation, NotFound):
                 pass  # membership is nice-to-have; the squad place below is what matters
 
@@ -255,13 +297,24 @@ class JoinLinkService:
             inv_id = ObjectId(
                 (
                     await invites.request_join(
-                        user, match["_id"], JoinRequestIn(proposed_role=data.proposed_role, message=note)
+                        user, match["_id"], JoinRequestIn(proposed_role=data.proposed_role, message=note), quiet=True
                     )
                 ).id
             )
         await invites.confirm(captain, inv_id)
 
         await self.col.update_one({"_id": link["_id"]}, {"$inc": {"uses": 1}, "$addToSet": {"joined_ids": user.id}})
+        squad = await self.c.mongo["match_rosters"].count_documents({"match_id": match["_id"], "is_active": True})
+        cap = match.get("squad_capacity") or 11
+        left = max(0, cap - squad)
+        await self.c.notifications.notify(
+            list({match["captain_id"], *(team.get("admin_ids") or [])}),
+            NotificationType.SQUAD_JOINED,
+            f"{user.full_name} joined your squad",
+            f"{match.get('title', 'Match')}: {squad}/{cap} in"
+            + (" · squad full" if not left else f" · {left} {'spot' if left == 1 else 'spots'} left"),
+            {"match_id": match["_id"], "player_id": user.id},
+        )
         out.status = "joined"
         return out
 

@@ -31,6 +31,8 @@ def settings() -> Settings:
         otp_daily_budget=1_000_000,  # the whole suite shares one 24h window; budget logic is tested explicitly
         otp_ip_max_sends_per_hour=1_000_000,  # the ASGI test client shares one IP
         scheduler_enabled=False,
+        one_short_enabled=True,  # "One Short?" is off by default; its tests switch it on (and off again)
+        one_short_dispatch_enabled=True,
         rate_limit_auth_per_minute=100_000,
         rate_limit_default_per_minute=100_000,
         otp_resend_cooldown_seconds=0,

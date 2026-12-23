@@ -1,6 +1,7 @@
 """FastAPI application factory."""
 
 import asyncio
+import hmac
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
@@ -52,10 +53,12 @@ def create_app(settings: Settings | None = None, container: Container | None = N
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         c: Container = app.state.container
-        await ensure_indexes(c.mongo)
-        await AgreementService(c).seed_default()
-        await SearchIndexer(c.mongo).ensure_populated()
-        await backfill_registration_fields(c.mongo)  # existing accounts never repeat sign-up
+        await ensure_indexes(c.mongo)  # one read unless a deploy changed an index definition
+        await asyncio.gather(  # independent checks: in parallel so a cold start answers sooner
+            AgreementService(c).seed_default(),
+            SearchIndexer(c.mongo).ensure_populated(),
+            backfill_registration_fields(c.mongo),  # existing accounts never repeat sign-up
+        )
         task: asyncio.Task[None] | None = None
         if settings.scheduler_enabled:
             from app.modules.matches.scheduler import run_scheduler
@@ -157,6 +160,23 @@ def create_app(settings: Settings | None = None, container: Container | None = N
             pass
         finally:
             hub.disconnect(uid, websocket)
+
+    @app.get(f"{settings.api_prefix}/internal/cron/tick", include_in_schema=False)
+    async def cron_tick(request: Request) -> JSONResponse:
+        """One pass of the scheduler jobs, for hosts with no background loop. Needs the CRON_SECRET bearer token."""
+        secret = settings.cron_secret
+        sent = request.headers.get("authorization", "")
+        if not secret or not hmac.compare_digest(sent.encode(), f"Bearer {secret}".encode()):
+            return _error(request, 404, "NOT_FOUND", "Not Found")
+        from app.modules.matches.scheduler import run_once
+
+        await run_once(app.state.container)
+        return JSONResponse({"status": "ok"})
+
+    if settings.web_index_dir:
+        from app.web_pages import add_web_pages
+
+        add_web_pages(app, settings)
 
     if settings.storage_provider == "local":
         Path(settings.local_upload_dir).mkdir(parents=True, exist_ok=True)

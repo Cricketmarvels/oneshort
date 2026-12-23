@@ -66,12 +66,20 @@ async def test_phone_only_signup_then_registration_without_email_verification(
     assert again.status_code == 409 and again.json()["error"]["code"] == "REGISTRATION_COMPLETE"
 
 
-async def test_captain_registration_grants_captain_profile(client: httpx.AsyncClient) -> None:
+async def test_registration_grants_captain_when_chosen(client: httpx.AsyncClient) -> None:
+    """Registering with play_as=captain grants the captain role."""
     mobile, t = await phone_signup(client)
     r = await client.post(f"{API}/users/me/registration", headers=auth(t), json=details(mobile, play_as="captain"))
     assert r.status_code == 200, r.text
     me = r.json()["data"]
     assert "captain" in me["roles"] and me["has_captain_profile"] is True
+    # and the field is optional (defaults to player)
+    mobile2, t2 = await phone_signup(client)
+    d = details(mobile2)
+    d.pop("play_as")
+    r = await client.post(f"{API}/users/me/registration", headers=auth(t2), json=d)
+    assert r.status_code == 200
+    assert "captain" not in r.json()["data"]["roles"]
 
 
 async def test_interrupted_registration_resumes_on_next_login(client: httpx.AsyncClient) -> None:
@@ -257,7 +265,7 @@ async def test_signup_form_details_travel_with_the_code(client: httpx.AsyncClien
         "full_name": "Kiran Rao",
         "mobile_number": mobile,
         "email": f"{mobile[1:]}@example.in",
-        "password": "KiranPass2026",
+        "password": "KiranPass2026!",
     }
     r = await client.post(f"{API}/auth/register", json=form)
     assert r.status_code == 201, r.text
@@ -275,14 +283,15 @@ async def test_signup_form_details_travel_with_the_code(client: httpx.AsyncClien
     # the password works for email login straight away
     r = await client.post(f"{API}/auth/login", json={"email": form["email"], "password": form["password"]})
     assert r.status_code == 200
-    # the role step finishes registration with the same name and email
+    # the role step finishes registration with the same name and email, and grants the captain role
     r = await client.post(
         f"{API}/users/me/registration",
         headers=auth(t),
         json={"full_name": "Kiran Rao", "email": form["email"], "play_as": "captain"},
     )
     assert r.status_code == 200, r.text
-    assert r.json()["data"]["registration_completed_at"] is not None
+    me = r.json()["data"]
+    assert me["registration_completed_at"] is not None and "captain" in me["roles"]
 
 
 async def test_signup_without_the_code_creates_nothing(client: httpx.AsyncClient, container: Container) -> None:
@@ -291,7 +300,7 @@ async def test_signup_without_the_code_creates_nothing(client: httpx.AsyncClient
         "full_name": "No Code",
         "mobile_number": mobile,
         "email": f"{mobile[1:]}@example.in",
-        "password": "NoCodePass2026",
+        "password": "NoCodePass2026!",
     }
     assert (await client.post(f"{API}/auth/register", json=form)).status_code == 201
     assert await container.mongo["users"].count_documents({"mobile_number": mobile}) == 0

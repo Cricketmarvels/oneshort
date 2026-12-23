@@ -6,6 +6,8 @@ from app.api.dependencies import ContainerDep, MatchmakerDep, UserDep
 from app.common.enums import RatingType
 from app.common.response import ERROR_RESPONSES, Envelope, ok
 from app.common.types import parse_object_id
+from app.modules.ratings.card_schemas import RatingCardOut, SkillVoteIn
+from app.modules.ratings.player_card import PlayerCardService
 from app.modules.ratings.service import (
     RateableOut,
     RatingIn,
@@ -50,3 +52,19 @@ async def reputation(
     user_id: str, _: UserDep, svc: Svc, type: RatingType = RatingType.PLAYER
 ) -> Envelope[ReputationOut]:  # noqa: A002
     return ok(await svc.reputation(parse_object_id(user_id, field="user", not_found=True), type))
+
+
+@router.put(
+    "/ratings/players/{player_id}/vote",
+    response_model=Envelope[RatingCardOut],
+    summary="Rate a player's cricket out of 10 (their captain or teammate; voting again replaces it)",
+)
+async def put_vote(player_id: str, data: SkillVoteIn, user: UserDep, c: ContainerDep) -> Envelope[RatingCardOut]:
+    return ok(await PlayerCardService(c).vote(user, parse_object_id(player_id, field="player", not_found=True), data))
+
+
+@router.delete(
+    "/ratings/players/{player_id}/vote", response_model=Envelope[RatingCardOut], summary="Take back my rating"
+)
+async def delete_vote(player_id: str, user: UserDep, c: ContainerDep) -> Envelope[RatingCardOut]:
+    return ok(await PlayerCardService(c).remove_vote(user, parse_object_id(player_id, field="player", not_found=True)))

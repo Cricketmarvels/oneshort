@@ -76,7 +76,24 @@ class CaptainService:
             },
             upsert=True,
         )
-        await self.c.mongo["users"].update_one({"_id": user_id}, {"$addToSet": {"roles": Role.CAPTAIN.value}})
+        await self.c.mongo["users"].update_one(
+            {"_id": user_id, "roles": {"$ne": Role.CAPTAIN.value}},
+            {"$addToSet": {"roles": Role.CAPTAIN.value}, "$set": {"updated_at": now}},
+        )
+
+    async def enable(self, user: CurrentUser) -> CaptainOut:
+        """Self-service captain role (owner decision 2026-12-17: captain tools are open to every player)."""
+        already = Role.CAPTAIN.value in user.roles
+        await self.ensure_profile(user.id)
+        if not already:
+            await self.c.audit.log(
+                actor_id=user.id,
+                action="user.captain_enabled",
+                entity_type="user",
+                entity_id=user.id,
+                new_value={"roles_added": [Role.CAPTAIN.value], "via": "self_service"},
+            )
+        return await self.get(user.id)
 
     async def upsert_me(self, user: CurrentUser, data: CaptainProfileIn) -> CaptainOut:
         await self.ensure_profile(user.id)

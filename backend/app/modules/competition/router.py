@@ -1,11 +1,12 @@
+from datetime import date
 from typing import Annotated, Literal
 
 from bson import ObjectId
 from fastapi import APIRouter, Depends, Query
 
 from app.api.dependencies import AdminDep, CaptainDep, ContainerDep, MatchmakerDep, UserDep
-from app.common.enums import FixtureFormat
-from app.common.response import ERROR_RESPONSES, Envelope, PagedEnvelope, PageParams, ok, page_params, paged
+from app.common.enums import FixtureFormat, PlayingRole
+from app.common.response import ERROR_RESPONSES, Envelope, PagedEnvelope, PageParams, ok, page_params, paged, signed
 from app.common.types import GeoPointIn, parse_object_id
 from app.modules.competition.challenges import ChallengeService
 from app.modules.competition.fixtures import FixtureService
@@ -85,8 +86,21 @@ async def player_leaderboard(
     lng: Lng = None,
     city: Name = None,
     state: Name = None,
+    role: PlayingRole | None = None,
 ) -> PlayerLeaderboardOut:
-    return await svc.players(user, scope, category, format.value if format else None, _at(lat, lng), city, state, page)
+    return signed(
+        await svc.players(
+            user,
+            scope,
+            category,
+            format.value if format else None,
+            _at(lat, lng),
+            city,
+            state,
+            page,
+            role.value if role else None,
+        )
+    )
 
 
 @router.get(
@@ -130,7 +144,7 @@ async def team_leaderboard(
     city: Name = None,
     state: Name = None,
 ) -> TeamLeaderboardOut:
-    return await svc.teams(user, scope, _at(lat, lng), city, state, page)
+    return signed(await svc.teams(user, scope, _at(lat, lng), city, state, page))
 
 
 @router.get(
@@ -188,8 +202,15 @@ async def nearby_players(
     available: bool = False,
     q: Name = None,
     sort: Literal["distance", "rating"] = "distance",
+    available_on: Annotated[
+        date | None, Query(description="Only players who shared availability on this day (India time)")
+    ] = None,
 ) -> Envelope[list[NearbyPlayerOut]]:
-    return ok(await svc.nearby_players(user, _at(lat, lng), radius_km, role, min_rating, available, q, sort))
+    return ok(
+        await svc.nearby_players(
+            user, _at(lat, lng), radius_km, role, min_rating, available, q, sort, available_on=available_on
+        )
+    )
 
 
 @router.get(

@@ -19,7 +19,6 @@ export default function Agreement() {
   const q = useQuery({ queryKey: ["agreement"], queryFn: () => api<S<"AgreementOut">>("/agreements/current") });
   const [ok, setOk] = useState(false);
   const [priv, setPriv] = useState(false);
-  const [adult, setAdult] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   if (q.isPending) return <Loading />;
@@ -27,7 +26,7 @@ export default function Agreement() {
   const accept = async () => {
     setBusy(true); setErr(null);
     try {
-      await api("/agreements/acceptance", { method: "POST", body: { version: q.data.version, accepted: true, age_confirmed: adult, privacy_acknowledged: priv } });
+      await api("/agreements/acceptance", { method: "POST", body: { version: q.data.version, accepted: true, privacy_acknowledged: priv } });
       await reload();
       router.replace("/");
     } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
@@ -52,9 +51,8 @@ export default function Agreement() {
         <Consent testID="consent-terms" label="I agree to the Platform User Agreement" text="I have read and agree to the OneShort Terms of Use." value={ok} onChange={setOk} />
         <Consent testID="consent-privacy" label="I consent under the Privacy Notice" text="I have read the Privacy Notice and consent to OneShort using my data as it describes." value={priv} onChange={setPriv}
           link={{ label: "Read the Privacy Notice", onPress: () => router.push("/legal/privacy") }} />
-        <Consent testID="consent-age" label="I am 18 or older" text="I am 18 or older." value={adult} onChange={setAdult} />
         {err ? <Txt v="small" color={T.dangerText} accessibilityRole="alert">{err}</Txt> : null}
-        <Button testID="consent-accept" title="Accept and continue" size="lg" disabled={!ok || !priv || !adult} loading={busy} onPress={() => void accept()} />
+        <Button testID="consent-accept" title="Accept and continue" size="lg" disabled={!ok || !priv} loading={busy} onPress={() => void accept()} />
       </View>
     </View>
   );

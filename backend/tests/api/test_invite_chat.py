@@ -68,18 +68,29 @@ async def test_invite_whatsapp_is_on_by_default_and_reports_status(
     managed = (await client.get(f"{API}/invitations/managed", headers=cap3.h)).json()["data"]
     assert managed[0]["whatsapp_status"] == "sent"
     got = (await client.get(f"{API}/invitations/me?box=received", headers=p3.h)).json()["data"]
-    assert got[0]["whatsapp_status"] is None and got[0]["can_chat"] is False
+    assert got[0]["whatsapp_status"] is None and got[0]["can_chat"] is True
     assert got[0]["match"]["venue_name"]
 
 
 async def test_chat_opens_on_accept_and_whatsapp_link_needs_opt_in(client: httpx.AsyncClient) -> None:
     cap, p, match_id = await _setup(client, "CH")
     inv = (await _invite(client, cap, match_id, p.id))["invitation_id"]
-    assert (await client.post(f"{API}/invitations/{inv}/chat", headers=p.h, json={"body": "hi"})).status_code == 422
+    # the captain can say hello with the request, but not pester: three in a row, then wait for a reply
+    for n in range(3):
+        r = await client.post(f"{API}/invitations/{inv}/chat", headers=cap.h, json={"body": f"hello {n}"})
+        assert r.status_code == 201
+    r = await client.post(f"{API}/invitations/{inv}/chat", headers=cap.h, json={"body": "one more"})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "CHAT_WAIT"
+    w = (await client.get(f"{API}/invitations/{inv}/chat", headers=p.h)).json()["data"]
+    assert w["can_send"] and w["waiting"] and w["whatsapp_url"] is None and len(w["messages"]) == 3
+    await client.put(f"{API}/users/me", headers=cap.h, json={"notification_prefs": {"whatsapp": True}})
+    w = (await client.get(f"{API}/invitations/{inv}/chat", headers=p.h)).json()["data"]
+    assert w["whatsapp_url"] is None  # numbers are never shared before the request is accepted
+    await client.put(f"{API}/users/me", headers=cap.h, json={"notification_prefs": {"whatsapp": False}})
 
     assert (await client.post(f"{API}/invitations/{inv}/accept", headers=p.h)).status_code == 200
     t = (await client.get(f"{API}/invitations/{inv}/chat", headers=p.h)).json()["data"]
-    assert t["can_send"] and t["other"]["full_name"] == "Captain CH" and t["whatsapp_url"] is None
+    assert t["can_send"] and not t["waiting"] and t["other"]["full_name"] == "Captain CH" and t["whatsapp_url"] is None
 
     r = await client.post(
         f"{API}/invitations/{inv}/chat", headers=p.h, json={"body": "Thanks! What time should I reach?"}
@@ -87,7 +98,8 @@ async def test_chat_opens_on_accept_and_whatsapp_link_needs_opt_in(client: httpx
     assert r.status_code == 201 and r.json()["data"]["mine"] is True
     await client.put(f"{API}/users/me", headers=p.h, json={"notification_prefs": {"whatsapp": True}})
     ct = (await client.get(f"{API}/invitations/{inv}/chat", headers=cap.h)).json()["data"]
-    assert [m["mine"] for m in ct["messages"]] == [False] and ct["messages"][0]["sender_name"] == "Player CH"
+    assert [m["mine"] for m in ct["messages"]] == [True, True, True, False]
+    assert ct["messages"][-1]["sender_name"] == "Player CH"
     assert ct["whatsapp_url"] and ct["whatsapp_url"].startswith("https://wa.me/")
     notes = (await client.get(f"{API}/notifications", headers=cap.h)).json()["data"]
     assert any(n["type"] == "chat_message" for n in notes)

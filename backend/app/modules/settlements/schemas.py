@@ -240,6 +240,10 @@ class PaymentRecordOut(BaseModel):
     carried_to_match_title: str | None = Field(
         default=None, description="For a carried_forward record: the match fee it was moved to"
     )
+    paid_claim_at: datetime | None = Field(
+        default=None, description="When the player said they paid (awaiting the captain)"
+    )
+    paid_claim_method: PaymentMethod | None = None
     updated_by: str | None
     updated_at: datetime
     history: list[StatusChange]
@@ -339,3 +343,10 @@ class RemindAllOut(BaseModel):
     reminded: int = Field(description="Players on OneShort who got a personal reminder (in-app, push, WhatsApp)")
     guests: list[str] = Field(description="Unpaid guests with no account: send them the group message yourself")
     next_allowed_at: datetime
+
+
+class PaidClaimIn(StrictModel):
+    """A player telling the captain they've paid. The captain still confirms it."""
+
+    method: PaymentMethod | None = None
+    note: str | None = Field(default=None, max_length=200)

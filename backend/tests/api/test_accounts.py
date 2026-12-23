@@ -215,7 +215,7 @@ async def test_google_links_automatically_only_when_both_sides_verified_the_emai
 async def test_google_account_cannot_log_in_with_a_password(client: httpx.AsyncClient, container: Container) -> None:
     container.google = FakeGoogle()
     await client.post(f"{API}/auth/google", json={"id_token": "g:sub-4004:nopass@example.in"})
-    r = await client.post(f"{API}/auth/login", json={"email": "nopass@example.in", "password": "Whatever12345"})
+    r = await client.post(f"{API}/auth/login", json={"email": "nopass@example.in", "password": "Whatever12345!"})
     assert r.status_code == 401 and r.json()["error"]["code"] == "INVALID_CREDENTIALS"
 
 
@@ -273,6 +273,7 @@ async def test_players_only_get_player_features_and_captains_both(client: httpx.
     assert (await client.get(f"{API}/players/me", headers=ph)).status_code == 200
     assert (await client.get(f"{API}/teams?scope=all", headers=ph)).status_code == 200
 
+    # Asking for captain at sign-up grants the captain role.
     captain = (await client.post(f"{API}/auth/register/email", json=form(play_as="captain"))).json()["data"]
     assert "captain" in captain["user"]["roles"] and captain["user"]["has_captain_profile"] is True
     ch = {"Authorization": f"Bearer {captain['access_token']}"}

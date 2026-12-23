@@ -12,6 +12,7 @@ from app.modules.users.schemas import (
     CompleteRegistrationIn,
     DeleteAccountIn,
     DeviceIn,
+    HomeAreaIn,
     ProfilePatchIn,
     UpdateMeIn,
     UserOut,
@@ -36,6 +37,18 @@ async def get_me(user: UserDep, svc: Svc) -> Envelope[UserOut]:
 @router.put("/me", response_model=Envelope[UserOut], summary="Update current user")
 async def update_me(data: UpdateMeIn, user: UserDep, svc: Svc) -> Envelope[UserOut]:
     return ok(await svc.update_me(user, data))
+
+
+@router.put("/me/home-area", response_model=Envelope[UserOut], summary="Set where I play (from place search)")
+async def put_home_area(data: HomeAreaIn, user: UserDep, svc: Svc, c: ContainerDep) -> Envelope[UserOut]:
+    from app.modules.search.indexer import SearchIndexer
+    from app.modules.users.profile import save_home_area
+
+    await save_home_area(c, user.id, data)
+    await SearchIndexer(c.mongo).index_user(user.id)
+    doc = await c.mongo["users"].find_one({"_id": user.id})
+    assert doc is not None
+    return ok(await svc.to_out(doc))
 
 
 @router.post(

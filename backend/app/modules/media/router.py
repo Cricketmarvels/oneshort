@@ -9,11 +9,12 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 
 from app.common.media_sign import media_signer
 from app.common.response import ERROR_RESPONSES
 from app.core.exceptions import NotFound
+from app.infrastructure.integrations.storage import load_media
 
 router = APIRouter(prefix="/media", tags=["Media"], responses=ERROR_RESPONSES)
 _TYPES = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
@@ -33,20 +34,24 @@ async def media_file(
     request: Request,
     e: Annotated[int, Query(description="Expiry (unix seconds)")],
     s: Annotated[str, Query(min_length=16, max_length=64, description="Signature")],
-) -> FileResponse:
+) -> Response:
     settings = request.app.state.settings
-    if settings.storage_provider != "local" or not media_signer.verify(folder, name, e, s):
+    if settings.storage_provider not in ("local", "mongo") or not media_signer.verify(folder, name, e, s):
         raise NotFound("Media not found")
+    headers = {
+        "Cache-Control": "private, max-age=86400",
+        "X-Content-Type-Options": "nosniff",
+        "Content-Disposition": "inline",
+        "Cross-Origin-Resource-Policy": "cross-origin",
+    }
+    media_type = _TYPES.get(name.rsplit(".", 1)[-1], "application/octet-stream")
+    if settings.storage_provider == "mongo":
+        key = f"/uploads/{folder}/{name}"
+        data = (await load_media(request.app.state.container.mongo, [key])).get(key)
+        if data is None:
+            raise NotFound("Media not found")
+        return Response(data, media_type=media_type, headers=headers)
     path = await asyncio.to_thread(_locate, settings.local_upload_dir, folder, name)
     if path is None:
         raise NotFound("Media not found")
-    return FileResponse(
-        path,
-        media_type=_TYPES.get(name.rsplit(".", 1)[-1], "application/octet-stream"),
-        headers={
-            "Cache-Control": "private, max-age=86400",
-            "X-Content-Type-Options": "nosniff",
-            "Content-Disposition": "inline",
-            "Cross-Origin-Resource-Policy": "cross-origin",
-        },
-    )
+    return FileResponse(path, media_type=media_type, headers=headers)

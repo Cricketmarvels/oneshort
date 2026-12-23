@@ -81,15 +81,37 @@ async def receive(request: Request, c: ContainerDep) -> dict[str, bool]:
     if not hmac.compare_digest(sig, good):
         raise Forbidden("Bad signature")
     try:
-        events = _events(json.loads(raw or b"{}"))
+        payload = json.loads(raw or b"{}")
+        events = _events(payload)
     except (ValueError, AttributeError):
-        events = []
+        payload, events = {}, []
+    await _confirm_numbers(c, payload)
     now = utcnow()
     if events:
         await c.mongo["whatsapp_events"].insert_many([{**e, "received_at": now} for e in events])
     for e in events:
         log.info("whatsapp.event", kind=e["kind"], status=e["status"], error_code=e.get("error_code"))
     return {"ok": True}
+
+
+async def _confirm_numbers(c: ContainerDep, payload: dict[str, Any]) -> None:
+    """A player proving their number: a text message that carries the short code from the app. The text is
+    read for the code only and never stored or logged."""
+    from app.modules.auth.phone_confirm import confirm_from_message
+
+    try:
+        for entry in payload.get("entry", []):
+            for change in entry.get("changes", []):
+                for m in (change.get("value") or {}).get("messages", []):
+                    if m.get("type") != "text":
+                        continue
+                    sender = str(m.get("from", ""))
+                    reply = await confirm_from_message(c, sender, (m.get("text") or {}).get("body", ""))
+                    if reply:
+                        status = await c.whatsapp.send(f"+{sender}", reply, [], "reply")  # plain text, in their window
+                        log.info("whatsapp.number_confirm", reply=status, number_last4=sender[-4:])
+    except Exception as exc:  # noqa: BLE001 - Meta must still get its 200, or it retries the whole batch
+        log.error("whatsapp.number_confirm_failed", error=type(exc).__name__)
 
 
 # ---------------------------------------------------------------- simulator inbox (test mode only)
