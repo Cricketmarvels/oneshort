@@ -176,6 +176,10 @@ class LeaderboardService:
             ids = list(dict.fromkeys([*ids, *near]))
         return ids, near, label
 
+    async def _off_board(self) -> set[ObjectId]:
+        """Accounts kept off every player ranking (the shared guest sign-in): ``hidden_from_rankings`` on the user."""
+        return {u["_id"] async for u in self.c.mongo["users"].find({"hidden_from_rankings": True}, {"_id": 1})}
+
     # ---------------------------------------------------------------- players
     async def players(
         self,
@@ -202,7 +206,12 @@ class LeaderboardService:
             q["user_id"] = {"$in": ids}
         if fmt:
             q[f"formats.{fmt}.matches"] = {"$gte": FORMAT_MIN_MATCHES}
-        docs = [d async for d in self.c.mongo["player_ratings"].find(q).limit(CANDIDATE_CAP)]
+        off_board = await self._off_board()
+        docs = [
+            d
+            async for d in self.c.mongo["player_ratings"].find(q).limit(CANDIDATE_CAP)
+            if d["user_id"] not in off_board
+        ]
         gains: dict[ObjectId, float] = {}
         if category == "rising":
             since = utcnow() - timedelta(days=RISING_WINDOW_DAYS)
@@ -308,7 +317,8 @@ class LeaderboardService:
             .find({"user_id": scope, "$or": [{"career": {"$exists": True, "$ne": None}}, {"user_id": {"$in": voted}}]})
             .limit(CANDIDATE_CAP)
         }
-        cand = [u for u in profs if u not in verified]
+        off_board = await self._off_board()
+        cand = [u for u in profs if u not in verified and u not in off_board]
         if not cand:
             return [], None, 0
         users = {
@@ -429,7 +439,11 @@ class LeaderboardService:
         ids = [
             u["_id"]
             async for u in self.c.mongo["users"].find(
-                {"city": {"$regex": f"^{_re_escape(city.strip())}$", "$options": "i"}}, {"_id": 1}
+                {
+                    "city": {"$regex": f"^{_re_escape(city.strip())}$", "$options": "i"},
+                    "hidden_from_rankings": {"$ne": True},
+                },
+                {"_id": 1},
             )
         ]
         better = await self.c.mongo["player_ratings"].count_documents(

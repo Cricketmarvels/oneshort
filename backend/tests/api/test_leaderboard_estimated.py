@@ -5,7 +5,9 @@ import uuid
 from typing import Any
 
 import httpx
+from bson import ObjectId
 
+from app.core.container import Container
 from tests.api.test_career_rating import BAT
 from tests.api.test_competition import player
 from tests.conftest import register
@@ -80,3 +82,22 @@ async def test_career_rated_players_listed_apart_from_verified(client: httpx.Asy
         await client.get(f"{API}/players/leaderboard", headers=strong.h, params={"scope": "city", "city": city})
     ).json()
     assert [x["user"]["full_name"] for x in lb2["estimated"]] == ["Strong Career"]
+
+
+async def test_an_account_marked_hidden_is_left_off_the_rankings(
+    client: httpx.AsyncClient, container: Container
+) -> None:
+    city = f"Lbtown{uuid.uuid4().hex[:6]}"
+    at = (28.5700, 77.3200)
+    real = await player(client, "Real Player", "batsman", at, city=city)
+    guest = await player(client, "Shared Guest", "bowler", at, city=city)
+    for u, body in ((real, BAT), (guest, BOWL)):
+        assert (await client.put(f"{API}/players/me/career", headers=u.h, json=body)).status_code == 200
+    await container.mongo["users"].update_one({"_id": ObjectId(guest.id)}, {"$set": {"hidden_from_rankings": True}})
+
+    for viewer in (real, guest):
+        lb = (
+            await client.get(f"{API}/players/leaderboard", headers=viewer.h, params={"scope": "city", "city": city})
+        ).json()
+        assert [e["user"]["full_name"] for e in lb["estimated"]] == ["Real Player"] and lb["estimated_total"] == 1
+    assert lb["estimated_me"] is None  # the hidden account has no place of its own either
