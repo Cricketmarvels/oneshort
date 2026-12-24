@@ -2,27 +2,22 @@
  * Players (/players): the rankings. Your own rating and rank sit on top, then the ranked list for the chosen
  * category and area (GET /players/leaderboard): verified ranks from confirmed matches, and a separate self-rated
  * list (career answers + votes) that is never mixed into them. The search icon finds a player by name.
- *
- * Find a player (/find-players): asks which day you need a player, then lists only players who have shared
- * availability for that day within 5 / 10 / 15 / 20 km (GET /players/nearby?available_on=). Captains get "Invite".
+ * Finding a player for a day is the Find players screen (screens/players/discover).
  */
 import type { S } from "@cm/shared";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { useNavigate, useNavigationType, useSearchParams } from "react-router";
+import { useNavigate, useNavigationType } from "react-router";
 
 import { Wordmark } from "@/components/brand";
 import { ChevronDownIcon, PinIcon, SearchIcon } from "@/components/dashboard/icons";
-import { DayStrip, dayName } from "@/components/day-strip";
+import { dayName } from "@/components/day-strip";
 import { CloseIcon, InfoIcon, SlidersIcon } from "@/components/leaderboard/art";
 import { CategoryTabs, EmptyCard, PersonalCard, PersonalPrompt, Podium, RankingList, RankingSkeleton, type Row } from "@/components/leaderboard/parts";
-import { useSearchFrom } from "@/components/misc-bits";
-import { useOneShort } from "@/components/one-short";
 import { Item, Page, Stagger } from "@/components/motion";
 import { InviteSheet, ROLE_ICON, RatingPill, Sheet, useGeo } from "@/components/player-bits";
 import { PlaceSearch } from "@/components/place-search";
-import { Header } from "@/components/shell";
-import { Avatar, Button, Card, Chip, Empty, Icon, Kicker, Muted, Segmented, Skeleton, cx } from "@/components/ui";
+import { Avatar, Button, Card, Chip, Empty, Icon, Kicker, Muted, Skeleton, cx } from "@/components/ui";
 import { api, errorText, mediaUrl } from "@/lib/api";
 import { isCaptain, useAuth } from "@/lib/auth";
 import { fmtChange, fmtRating, plural, roleLabel, when } from "@/lib/format";
@@ -50,62 +45,6 @@ const CATEGORIES: Array<{ value: Category; label: string }> = [
   { value: "overall", label: "Overall" }, { value: "batting", label: "Batting" }, { value: "bowling", label: "Bowling" }, { value: "all_rounder", label: "All-round" }, { value: "rising", label: "Rising" },
 ];
 type InvitePick = { id: string; name: string; image?: string | null; role?: string | null };
-
-export function FindNearbyScreen() {
-  return <FindForDay />;
-}
-
-/** Find a player: pick the day first; only players who shared availability for that day are listed. */
-function FindForDay() {
-  const captain = isCaptain(useAuth((s) => s.user));
-  const geo = useGeo();
-  const from = useSearchFrom(); // the place picked under the logo on home
-  const point = geo.pos ?? from.location ?? null;
-  const [params, setParams] = useSearchParams();
-  const day = params.get("day");
-  const [askDay, setAskDay] = useState(!day);
-  const [role, setRole] = useState<(typeof ROLES)[number]["v"]>("");
-  const [radius, setRadius] = useState<Radius>("10");
-  const [sort, setSort] = useState<"distance" | "rating">("distance");
-  const [invite, setInvite] = useState<InvitePick | null>(null);
-  const nav = useNavigate();
-  const oneShort = useOneShort().on && captain;
-  const pick = (d: string) => { setParams((cur) => { const n = new URLSearchParams(cur); n.set("day", d); return n; }, { replace: true }); setAskDay(false); };
-  return (
-    <Page>
-      <Header back title="Find a player" kicker="Near you" sub={geo.pos ? `Within ${radius} km of you` : from.mine ? `Within ${radius} km of your area · tap Near me to use where you are` : `Within ${radius} km of ${from.label}`}
-        trailing={geo.pos ? null : <Button size="sm" variant="ghost" icon="my_location" loading={geo.state === "asking"} onClick={geo.ask}>Near me</Button>} />
-      {oneShort ? (
-        <button type="button" onClick={() => nav("/match/players?way=one-short")} className="mt-4 flex min-h-14 w-full items-center gap-3 rounded-2xl border border-[#ab7647] bg-[#fbf1e3] px-4 py-2 text-left">
-          <Icon name="bolt" size={22} className="text-[#784519]" />
-          <span className="min-w-0 flex-1"><span className="block text-micro uppercase tracking-wider text-[#784519]">One Short?</span><span className="block text-body font-semibold">Type what you need and we find and invite</span></span>
-          <Icon name="chevron_right" size={20} className="text-[#784519]" />
-        </button>
-      ) : null}
-      <button type="button" onClick={() => setAskDay(true)} className="mt-4 flex min-h-12 w-full items-center gap-3 rounded-2xl bg-surface px-4 text-left hairline">
-        <Icon name="calendar_month" size={22} className="text-accent-deep" />
-        <span className="min-w-0 flex-1"><span className="block text-micro uppercase tracking-wider text-muted">Day you need a player</span><span className="block text-body font-semibold">{day ? dayName(day) : "Choose a day"}</span></span>
-        <span className="text-small font-semibold text-accent-deep">Change</span>
-      </button>
-      <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
-        {ROLES.map((r) => <Chip key={r.v} icon={r.icon} on={role === r.v} onClick={() => setRole(r.v)}>{r.l}</Chip>)}
-      </div>
-      <div className="mt-3 flex flex-col gap-3">
-        <Segmented label="Radius" value={radius} onChange={setRadius} options={[{ value: "5", label: "5 km" }, { value: "10", label: "10 km" }, { value: "15", label: "15 km" }, { value: "20", label: "20 km" }]} />
-        <Segmented label="Sort" value={sort} onChange={setSort} options={[{ value: "distance", label: "Nearest", icon: "near_me" }, { value: "rating", label: "Top rated", icon: "military_tech" }]} />
-      </div>
-      {day ? <SearchResults q="" role={role} radius={radius} sort={sort} available={false} day={day} pos={point} captain={captain} onInvite={setInvite} onWider={radius === "20" ? undefined : () => setRadius("20")} />
-        : <Empty icon="calendar_month" title="Which day do you need a player?" body="Pick a day and we'll show players who have said they're free then." action={<Button onClick={() => setAskDay(true)}>Choose a day</Button>} />}
-      <Sheet open={askDay} onClose={() => setAskDay(false)} title="Which day do you need a player?">
-        <div className="flex flex-col gap-3 pb-2">
-          <DayStrip value={day ?? ""} onChange={pick} days={14} />
-          <Muted className="text-small">Only players who shared availability for that day are shown.</Muted>
-        </div>
-      </Sheet>
-      {captain ? <InviteSheet player={invite} onClose={() => setInvite(null)} /> : null}
-    </Page>
-  );
-}
 
 /** One line of a ranked list. Rising lists the gain over 30 days; every other board lists the rating out of 10. */
 const isGain = (e: Entry) => /^gain/i.test(e.rating_label);

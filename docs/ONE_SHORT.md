@@ -6,8 +6,13 @@ invitations and updates the squad. The manual search is unchanged and sits besid
 
 Status on 22 December 2026: **live on production** with sending on (the owner's choice), after the UAT
 regression passed for the build. On UAT the screen is on and sending is off. Tested with test accounts only; it
-has not yet been tried on real phones. Voice input, Hinglish and a learned ranking are later phases and are not
-in the code.
+has not yet been tried on real phones. Voice input and a learned ranking are later phases and are not in the code.
+
+**Find players redesign (branch `feature/premium-find-players-redesign`, not deployed):** the tab is now called
+**Auto invite**, the button flow is **Review request → Start inviting**, one search can ask for several kinds of
+player, and the sentence reader understands several roles, some Hinglish words, parts of the day and "within N
+km". See `FIND_PLAYERS_REDESIGN.md`, `RECRUITMENT_FLOW.md` and `NATURAL_LANGUAGE_SEARCH.md`. The rest of this
+page describes the engine, which is otherwise unchanged.
 
 | Where | Code | `ONE_SHORT_ENABLED` | `ONE_SHORT_DISPATCH_ENABLED` |
 |---|---|---|---|

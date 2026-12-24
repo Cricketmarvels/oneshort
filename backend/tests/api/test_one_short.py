@@ -220,7 +220,9 @@ async def test_preview_flags_differences_and_keeps_corrections(client: httpx.Asy
     ).json()["data"]
     fields = {c["field"]: c for c in d["conflicts"]}
     assert set(fields) == {"count", "time", "fee", "place"}
-    assert d["count"] == 2  # capped at the places left (3 seats, captain plays)
+    # 3 seats, captain plays: asking for 5 is refused in plain words, never trimmed without being told
+    assert d["count"] == 5 and fields["count"]["blocking"] is True
+    assert fields["count"]["message"] == "Your squad has only 2 spots left. Please request 2 players or fewer."
     assert all(
         fields[f]["confirm"] for f in ("time", "fee", "place")
     )  # each must be ticked; the match is never altered

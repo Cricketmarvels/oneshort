@@ -40,12 +40,16 @@ export const useAuth = create<AuthState>((set, get) => ({
     const rt = tokens.getRefresh();
     tokens.clear();
     forgetCache();
+    forgetDrafts();
     set({ user: null });
     if (rt) void fetch(`${import.meta.env.VITE_API_URL ?? "/api/v1"}/auth/logout`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ refresh_token: rt }) }).catch(() => undefined);
   },
 }));
 
-setSessionExpiredHandler(() => { tokens.clear(); forgetCache(); useAuth.setState({ user: null }); });
+/** An unsent Find players request and the list position belong to the person who was signed in. */
+function forgetDrafts() { try { for (const k of ["one-short-draft", "oneshort.findplayers.y"]) sessionStorage.removeItem(k); } catch { /* private mode */ } }
+
+setSessionExpiredHandler(() => { tokens.clear(); forgetCache(); forgetDrafts(); useAuth.setState({ user: null }); });
 
 export const isCaptain = (u: UserMe | null) => !!u?.roles.includes("captain");
 export const isAdmin = (u: UserMe | null) => !!u?.roles.includes("admin");

@@ -437,6 +437,9 @@ class NearbyPlayerOut(BaseModel):
         default=None, description="With available_on: when their shared availability starts that day"
     )
     free_end_at: datetime | None = Field(default=None, description="With available_on: when it ends")
+    free_status: Literal["available", "tentative"] | None = Field(
+        default=None, description="With available_on: whether they said they are free, or only maybe"
+    )
     teams: list[str]
     has_cricheroes: bool = Field(
         default=False, description="Player linked a CricHeroes profile (open their OneShort profile to view it)"

@@ -39396,6 +39396,22 @@
             "title": "Free End At",
             "description": "With available_on: when it ends"
           },
+          "free_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "available",
+                  "tentative"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Free Status",
+            "description": "With available_on: whether they said they are free, or only maybe"
+          },
           "teams": {
             "items": {
               "type": "string"
@@ -40051,6 +40067,43 @@
             },
             "type": "array",
             "title": "Unclear"
+          },
+          "needs": {
+            "items": {
+              "$ref": "#/components/schemas/OneShortNeedOut"
+            },
+            "type": "array",
+            "title": "Needs",
+            "description": "Every kind of player the sentence names"
+          },
+          "day_part": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "morning",
+                  "afternoon",
+                  "evening",
+                  "night"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day Part"
+          },
+          "radius_km": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Radius Km",
+            "description": "'within 15 km' in the sentence; None when not stated"
           }
         },
         "type": "object",
@@ -40404,6 +40457,111 @@
         ],
         "title": "OneShortMatchOut"
       },
+      "OneShortNeedIn": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "batsman",
+              "bowler",
+              "wicketkeeper",
+              "all_rounder"
+            ],
+            "title": "Role"
+          },
+          "role_detail": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "fast",
+                  "spin"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role Detail"
+          },
+          "count": {
+            "type": "integer",
+            "maximum": 11.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "default": 1
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "role"
+        ],
+        "title": "OneShortNeedIn",
+        "description": "One kind of player and how many of them."
+      },
+      "OneShortNeedOut": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "batsman",
+              "bowler",
+              "wicketkeeper",
+              "all_rounder"
+            ],
+            "title": "Role"
+          },
+          "role_detail": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "fast",
+                  "spin"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role Detail"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "filled": {
+            "type": "integer",
+            "title": "Filled",
+            "default": 0
+          },
+          "eligible": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eligible",
+            "description": "Players free for this need right now (preview only)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "role",
+          "role_detail",
+          "label",
+          "count"
+        ],
+        "title": "OneShortNeedOut"
+      },
       "OneShortPreviewIn": {
         "properties": {
           "text": {
@@ -40475,6 +40633,22 @@
               }
             ],
             "title": "Count"
+          },
+          "needs": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/OneShortNeedIn"
+                },
+                "type": "array",
+                "maxItems": 6
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needs",
+            "description": "The captain's own list of players; wins over the sentence and role"
           },
           "radius_km": {
             "anyOf": [
@@ -40619,6 +40793,38 @@
             "type": "integer",
             "title": "Invitations Sent",
             "default": 0
+          },
+          "needs": {
+            "items": {
+              "$ref": "#/components/schemas/OneShortNeedOut"
+            },
+            "type": "array",
+            "title": "Needs",
+            "description": "Who will be looked for"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary",
+            "description": "'1 fast bowler and 1 keeper'"
+          },
+          "text_with_needs": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text With Needs",
+            "description": "When `needs` was sent: the sentence with its players changed to them. None = keep the sentence"
           }
         },
         "type": "object",
@@ -40781,6 +40987,24 @@
           "squad_complete": {
             "type": "boolean",
             "title": "Squad Complete"
+          },
+          "needs": {
+            "items": {
+              "$ref": "#/components/schemas/OneShortNeedOut"
+            },
+            "type": "array",
+            "title": "Needs"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
           }
         },
         "type": "object",
@@ -40818,12 +41042,19 @@
             "title": "Match Id"
           },
           "role": {
-            "type": "string",
-            "enum": [
-              "batsman",
-              "bowler",
-              "wicketkeeper",
-              "all_rounder"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "batsman",
+                  "bowler",
+                  "all_rounder",
+                  "wicketkeeper"
+                ]
+              },
+              {
+                "type": "null"
+              }
             ],
             "title": "Role"
           },
@@ -40849,6 +41080,23 @@
             "title": "Count",
             "default": 1
           },
+          "needs": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/OneShortNeedIn"
+                },
+                "type": "array",
+                "maxItems": 6,
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needs",
+            "description": "Several kinds of player in one search"
+          },
           "radius_km": {
             "type": "integer",
             "title": "Radius Km",
@@ -40872,14 +41120,13 @@
             "maxLength": 80,
             "minLength": 8,
             "title": "Idempotency Key",
-            "description": "One per tap of Find & Invite"
+            "description": "One per tap of Start inviting"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "match_id",
-          "role",
           "idempotency_key"
         ],
         "title": "OneShortStartIn"

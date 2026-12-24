@@ -8,6 +8,7 @@ Ranking integrity
 * Coordinates never leave the server: radius scopes return distance rounded to 0.5 km.
 """
 
+import math
 import re
 from datetime import date, datetime, timedelta
 from typing import Any
@@ -95,6 +96,14 @@ def _disc_out(d: dict[str, Any] | None) -> DisciplineOut:
     return DisciplineOut(
         rating=round(d["r"], 1), rd=round(d["rd"], 1), confidence=confidence_from_rd(d["rd"]), matches=d["n"]
     )
+
+
+def _metres(a: list[float], b: list[float]) -> float:
+    """Great-circle distance between two [lng, lat] points."""
+    (lng1, lat1), (lng2, lat2) = a, b
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    h = math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(math.radians(lng2 - lng1) / 2) ** 2
+    return 6_371_000.0 * 2 * math.asin(math.sqrt(h))
 
 
 class LeaderboardService:
@@ -749,12 +758,38 @@ class LeaderboardService:
         ]
         profs = [p async for p in await self.c.mongo["player_profiles"].aggregate(pipe)]
         uids = [p["user_id"] for p in profs]
+        now = utcnow()
+        if available_on is not None:
+            # A player who lives further away but said "I'm free near here that day" is found too: the place they
+            # gave with that availability counts, as it did in the match-time search this list replaced.
+            day0 = datetime(available_on.year, available_on.month, available_on.day, tzinfo=IST)
+            near_slot: dict[ObjectId, float] = {}
+            async for a in (
+                self.c.mongo["availability"]
+                .find(
+                    {
+                        "player_id": {"$nin": [user.id, *hidden, *uids]},
+                        "status": {"$in": ["available", "tentative"]},
+                        "start_at": {"$lt": day0 + timedelta(days=1)},
+                        "end_at": {"$gt": max(day0, now)},
+                        "location": {"$geoWithin": {"$centerSphere": [origin, radius_km / 6371.0]}},
+                    },
+                    {"player_id": 1, "location": 1},
+                )
+                .limit(500)
+            ):
+                metres = _metres(origin, a["location"]["coordinates"])
+                near_slot[a["player_id"]] = min(metres, near_slot.get(a["player_id"], metres))
+            if near_slot:
+                async for extra in self.c.mongo["player_profiles"].find({**query, "user_id": {"$in": list(near_slot)}}):
+                    extra["d"] = near_slot[extra["user_id"]]
+                    profs.append(extra)
+                uids = [p["user_id"] for p in profs]
         uq: dict[str, Any] = {"_id": {"$in": uids}, "account_status": "active"}
         if q:
             uq["full_name"] = {"$regex": re.escape(q.strip()), "$options": "i"}
         users = {u["_id"]: u async for u in self.c.mongo["users"].find(uq)}
         ratings = {r["user_id"]: r async for r in self.c.mongo["player_ratings"].find({"user_id": {"$in": uids}})}
-        now = utcnow()
         free: set[ObjectId] = {
             a["player_id"]
             async for a in self.c.mongo["availability"].find(
@@ -768,7 +803,7 @@ class LeaderboardService:
             )
         }
         # A chosen day: only players who shared availability overlapping that day (India time), earliest slot shown.
-        on_day: dict[ObjectId, tuple[datetime, datetime]] = {}
+        on_day: dict[ObjectId, tuple[datetime, datetime, str]] = {}
         if available_on is not None:
             day_start = datetime(available_on.year, available_on.month, available_on.day, tzinfo=IST)
             async for a in (
@@ -780,11 +815,11 @@ class LeaderboardService:
                         "start_at": {"$lt": day_start + timedelta(days=1)},
                         "end_at": {"$gt": max(day_start, now)},
                     },
-                    {"player_id": 1, "start_at": 1, "end_at": 1},
+                    {"player_id": 1, "start_at": 1, "end_at": 1, "status": 1},
                 )
                 .sort("start_at", 1)
             ):
-                on_day.setdefault(a["player_id"], (a["start_at"], a["end_at"]))
+                on_day.setdefault(a["player_id"], (a["start_at"], a["end_at"], a["status"]))
         member_rows = [
             m
             async for m in self.c.mongo["team_members"].find(
@@ -830,6 +865,7 @@ class LeaderboardService:
                     available_this_week=is_free,
                     free_start_at=slot[0] if slot else None,
                     free_end_at=slot[1] if slot else None,
+                    free_status=slot[2] if slot else None,
                     teams=teams_of.get(p["user_id"], [])[:3],
                     has_cricheroes=bool(safe_profile_url(p.get("cricheroes_url"), "player")[0]),
                 )

@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from app.common.types import ObjectIdStr, StrictModel
 from app.modules.users.schemas import PublicUserOut
@@ -10,24 +10,53 @@ Role = Literal["batsman", "bowler", "wicketkeeper", "all_rounder"]
 Detail = Literal["fast", "spin"]
 
 
+class OneShortNeedIn(StrictModel):
+    """One kind of player and how many of them."""
+
+    role: Role
+    role_detail: Detail | None = None
+    count: int = Field(default=1, ge=1, le=11)
+
+
+class OneShortNeedOut(BaseModel):
+    role: Role
+    role_detail: Detail | None
+    label: str
+    count: int
+    filled: int = 0
+    eligible: int | None = Field(default=None, description="Players free for this need right now (preview only)")
+
+
 class OneShortPreviewIn(StrictModel):
     text: str | None = Field(default=None, max_length=300, description="The captain's sentence. Optional.")
     match_id: ObjectIdStr | None = None
     role: Role | None = Field(default=None, description="The captain's correction; wins over the sentence")
     role_detail: Detail | None = None
     count: int | None = Field(default=None, ge=1, le=11)
+    needs: list[OneShortNeedIn] | None = Field(
+        default=None, max_length=6, description="The captain's own list of players; wins over the sentence and role"
+    )
     radius_km: int | None = None
     expires_minutes: int | None = Field(default=None, ge=5, le=24 * 60)
 
 
 class OneShortStartIn(StrictModel):
     match_id: ObjectIdStr
-    role: Role
+    role: Role | None = None
     role_detail: Detail | None = None
     count: int = Field(default=1, ge=1, le=11)
+    needs: list[OneShortNeedIn] | None = Field(
+        default=None, min_length=1, max_length=6, description="Several kinds of player in one search"
+    )
     radius_km: int = 10
     expires_minutes: int | None = Field(default=None, ge=5, le=24 * 60)
-    idempotency_key: str = Field(min_length=8, max_length=80, description="One per tap of Find & Invite")
+    idempotency_key: str = Field(min_length=8, max_length=80, description="One per tap of Start inviting")
+
+    @model_validator(mode="after")
+    def _someone_is_wanted(self) -> "OneShortStartIn":
+        if not self.needs and not self.role:
+            raise ValueError("Say which kind of player you need")
+        return self
 
 
 class OneShortExpandIn(StrictModel):
@@ -52,6 +81,9 @@ class OneShortDraftOut(BaseModel):
     place: str | None
     city: str | None
     unclear: list[str]
+    needs: list[OneShortNeedOut] = Field(default_factory=list, description="Every kind of player the sentence names")
+    day_part: Literal["morning", "afternoon", "evening", "night"] | None = None
+    radius_km: int | None = Field(default=None, description="'within 15 km' in the sentence; None when not stated")
 
 
 class OneShortMatchOut(BaseModel):
@@ -103,6 +135,12 @@ class OneShortPreviewOut(BaseModel):
     suggested_match_id: str | None
     dispatch_on: bool
     invitations_sent: int = 0
+    needs: list[OneShortNeedOut] = Field(default_factory=list, description="Who will be looked for")
+    summary: str | None = Field(default=None, description="'1 fast bowler and 1 keeper'")
+    text_with_needs: str | None = Field(
+        default=None,
+        description="When `needs` was sent: the sentence with its players changed to them. None = keep the sentence",
+    )
 
 
 class OneShortSearchOut(BaseModel):
@@ -129,6 +167,8 @@ class OneShortSearchOut(BaseModel):
     dispatch_error: str | None
     confirmed_players: list[PublicUserOut]
     squad_complete: bool
+    needs: list[OneShortNeedOut] = Field(default_factory=list)
+    summary: str | None = None
 
 
 class OneShortInviteOut(BaseModel):

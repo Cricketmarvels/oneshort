@@ -31,7 +31,6 @@ const S = {
   Team: lazy(() => import("./screens/teams/detail")),
   NewTeam: lazy(() => import("./screens/teams/new")),
   Players: lazy(() => import("./screens/players/find")),
-  FindNearby: lazy(() => import("./screens/players/find").then((x) => ({ default: x.FindNearbyScreen }))),
   Profile2: lazy(() => import("./screens/profile")),
   PlayerRating: lazy(() => import("./screens/players/detail")),
   Notifications: lazy(() => import("./screens/notifications")),
@@ -56,7 +55,8 @@ const S = {
   Challenge: lazy(() => import("./screens/challenges/detail")),
   Fixture: lazy(() => import("./screens/fixtures/detail")),
   FixtureResult: lazy(() => import("./screens/fixtures/result")),
-  MatchPlayers: lazy(() => import("./screens/matches/players")),
+  FindPlayers: lazy(() => import("./screens/players/discover")),
+  MatchRequests: lazy(() => import("./screens/matches/requests")),
   FindPlayerForMatch: lazy(() => import("./screens/matches/find-player")),
   Racket: lazy(() => import("./screens/racket/profile")),
   RacketPlayer: lazy(() => import("./screens/racket/player")),
@@ -154,8 +154,9 @@ export default function App() {
             <Route path="/matches" element={<S.Matches />} />
             <Route path="/match/new" element={<S.NewMatch />} />
             <Route path="/one-short/invite/:id" element={<S.OneShortInvite />} />
-            <Route path="/match/players" element={<S.MatchPlayers />} />
-            <Route path="/match/:id/players" element={<S.MatchPlayers />} />
+            <Route path="/match/players" element={<S.FindPlayers />} />
+            <Route path="/match/:id/players" element={<S.FindPlayers />} />
+            <Route path="/match/:id/requests" element={<S.MatchRequests />} />
             <Route path="/match/:id/find" element={<S.FindPlayerForMatch />} />
             <Route path="/match/:id" element={<S.Match />} />
             <Route path="/challenge/new" element={<S.NewChallenge />} />
@@ -178,7 +179,7 @@ export default function App() {
             <Route path="/team/new" element={<S.NewTeam />} />
             <Route path="/team/:id" element={<S.Team />} />
             <Route path="/players" element={<S.Players />} />
-            <Route path="/find-players" element={<S.FindNearby />} />
+            <Route path="/find-players" element={<S.FindPlayers />} />
             <Route path="/player/:id/rating" element={<S.PlayerRating />} />
             <Route path="/player/:id" element={<S.Profile2 view="player" />} />
             <Route path="/captain/:id" element={<S.Profile2 view="captain" />} />

@@ -7472,6 +7472,11 @@ export interface components {
              * @description With available_on: when it ends
              */
             free_end_at?: string | null;
+            /**
+             * Free Status
+             * @description With available_on: whether they said they are free, or only maybe
+             */
+            free_status?: ("available" | "tentative") | null;
             /** Teams */
             teams: string[];
             /**
@@ -7705,6 +7710,18 @@ export interface components {
             city: string | null;
             /** Unclear */
             unclear: string[];
+            /**
+             * Needs
+             * @description Every kind of player the sentence names
+             */
+            needs?: components["schemas"]["OneShortNeedOut"][];
+            /** Day Part */
+            day_part?: ("morning" | "afternoon" | "evening" | "night") | null;
+            /**
+             * Radius Km
+             * @description 'within 15 km' in the sentence; None when not stated
+             */
+            radius_km?: number | null;
         };
         /** OneShortExpandIn */
         OneShortExpandIn: {
@@ -7804,6 +7821,48 @@ export interface components {
             /** Status */
             status: string;
         };
+        /**
+         * OneShortNeedIn
+         * @description One kind of player and how many of them.
+         */
+        OneShortNeedIn: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "batsman" | "bowler" | "wicketkeeper" | "all_rounder";
+            /** Role Detail */
+            role_detail?: ("fast" | "spin") | null;
+            /**
+             * Count
+             * @default 1
+             */
+            count: number;
+        };
+        /** OneShortNeedOut */
+        OneShortNeedOut: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "batsman" | "bowler" | "wicketkeeper" | "all_rounder";
+            /** Role Detail */
+            role_detail: ("fast" | "spin") | null;
+            /** Label */
+            label: string;
+            /** Count */
+            count: number;
+            /**
+             * Filled
+             * @default 0
+             */
+            filled: number;
+            /**
+             * Eligible
+             * @description Players free for this need right now (preview only)
+             */
+            eligible?: number | null;
+        };
         /** OneShortPreviewIn */
         OneShortPreviewIn: {
             /**
@@ -7822,6 +7881,11 @@ export interface components {
             role_detail?: ("fast" | "spin") | null;
             /** Count */
             count?: number | null;
+            /**
+             * Needs
+             * @description The captain's own list of players; wins over the sentence and role
+             */
+            needs?: components["schemas"]["OneShortNeedIn"][] | null;
             /** Radius Km */
             radius_km?: number | null;
             /** Expires Minutes */
@@ -7860,6 +7924,21 @@ export interface components {
              * @default 0
              */
             invitations_sent: number;
+            /**
+             * Needs
+             * @description Who will be looked for
+             */
+            needs?: components["schemas"]["OneShortNeedOut"][];
+            /**
+             * Summary
+             * @description '1 fast bowler and 1 keeper'
+             */
+            summary?: string | null;
+            /**
+             * Text With Needs
+             * @description When `needs` was sent: the sentence with its players changed to them. None = keep the sentence
+             */
+            text_with_needs?: string | null;
         };
         /** OneShortSearchOut */
         OneShortSearchOut: {
@@ -7920,16 +7999,17 @@ export interface components {
             confirmed_players: components["schemas"]["PublicUserOut"][];
             /** Squad Complete */
             squad_complete: boolean;
+            /** Needs */
+            needs?: components["schemas"]["OneShortNeedOut"][];
+            /** Summary */
+            summary?: string | null;
         };
         /** OneShortStartIn */
         OneShortStartIn: {
             /** Match Id */
             match_id: string;
-            /**
-             * Role
-             * @enum {string}
-             */
-            role: "batsman" | "bowler" | "wicketkeeper" | "all_rounder";
+            /** Role */
+            role?: ("batsman" | "bowler" | "all_rounder" | "wicketkeeper") | null;
             /** Role Detail */
             role_detail?: ("fast" | "spin") | null;
             /**
@@ -7937,6 +8017,11 @@ export interface components {
              * @default 1
              */
             count: number;
+            /**
+             * Needs
+             * @description Several kinds of player in one search
+             */
+            needs?: components["schemas"]["OneShortNeedIn"][] | null;
             /**
              * Radius Km
              * @default 10
@@ -7946,7 +8031,7 @@ export interface components {
             expires_minutes?: number | null;
             /**
              * Idempotency Key
-             * @description One per tap of Find & Invite
+             * @description One per tap of Start inviting
              */
             idempotency_key: string;
         };

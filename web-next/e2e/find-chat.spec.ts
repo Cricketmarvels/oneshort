@@ -55,14 +55,16 @@ test("captain finds a player, sends a request and chats; the player replies and 
   await page.waitForTimeout(600);
   await page.screenshot({ path: "e2e/out/find-1-home.png" });
 
-  await page.goto(`/match/${matchId}/players`);
-  await page.getByRole("button", { name: /^Find / }).click();
-  const row = page.getByRole("checkbox", { name: /Imran Khan/ });
+  await page.goto(`/match/${matchId}/players?way=browse`);
+  const row = page.getByRole("list", { name: "Available players" }).getByRole("listitem").filter({ hasText: "Imran Khan" });
   await expect(row).toBeVisible({ timeout: 15_000 });
-  await row.click();
+  await row.getByRole("button", { name: "Invite Imran Khan" }).click();
+  const ask = page.getByRole("dialog", { name: "Invite Imran to play?" });
+  await expect(ask).toContainText(/Chat test/);
   await page.waitForTimeout(400);
   await page.screenshot({ path: "e2e/out/find-2-picked.png" });
-  await page.getByRole("button", { name: "Send request and chat" }).click();
+  await ask.getByRole("button", { name: "Send invite" }).click();
+  await page.getByRole("dialog", { name: "Invite sent" }).getByRole("link", { name: "Message Imran" }).click();
   await expect(page).toHaveURL(/\/chat\/[a-f0-9]{24}$/, { timeout: 10_000 });
   await expect(page.getByText("hasn't been answered yet")).toBeVisible();
   await page.getByLabel("Message").fill("Hi Imran, can you bowl for us?");
@@ -92,7 +94,10 @@ test("captain finds a player, sends a request and chats; the player replies and 
 
   // the captain sees the reply and the accepted request with a chat button
   await expect(page.getByText("Yes, I'm in.")).toBeVisible({ timeout: 10_000 });
-  await page.goto(`/match/${matchId}/players`);
+  await page.goto(`/match/${matchId}/players?way=browse`);
+  await expect(page.getByRole("list", { name: "Available players" }).getByRole("listitem").filter({ hasText: "Imran Khan" })).toContainText("Accepted");   // not offered a second invite
+  await page.getByRole("link", { name: /^Squad and requests/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/match/${matchId}/requests$`));
   await expect(page.getByText("Accepted 1")).toBeVisible({ timeout: 10_000 });
   await expect(page.getByRole("button", { name: "Chat", exact: true })).toBeVisible();
   await page.getByText("Your request board").scrollIntoViewIfNeeded();

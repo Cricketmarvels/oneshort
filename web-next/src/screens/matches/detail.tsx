@@ -214,8 +214,8 @@ export default function MatchDetailScreen() {
           {manager ? (
             <section aria-label="Manage match" className="d-card divide-y divide-[var(--d-line)] px-4">
               <div className="flex items-center justify-between gap-3 py-3.5"><h2 className="d-h2">Manage match</h2><Pill tone={m.match_status === "cancelled" ? "neutral" : "ok"}>{STATUS_LABEL[m.match_status]}</Pill></div>
-              {waiting > 0 ? <ManageLink to={`/match/${m.id}/players`} icon={<MailIcon size={24} />} label={`Review ${waiting} ${waiting === 1 ? "request" : "requests"}`} strong /> : null}
-              {!over ? <ManageLink to={`/match/${m.id}/players`} icon={<UserSearchIcon size={24} />} label="Squad, requests and match time" /> : null}
+              {waiting > 0 ? <ManageLink to={`/match/${m.id}/requests`} icon={<MailIcon size={24} />} label={`Review ${waiting} ${waiting === 1 ? "request" : "requests"}`} strong /> : null}
+              {!over ? <ManageLink to={`/match/${m.id}/requests`} icon={<UserSearchIcon size={24} />} label="Squad, requests and match time" /> : null}
               {open ? <ManageButton icon={<LinkIcon size={24} />} label="Invite link" onClick={() => setSheet("share")} /> : null}
               {open ? (
                 <div className="flex items-center gap-3 py-3.5">
@@ -256,9 +256,9 @@ export default function MatchDetailScreen() {
 
           {manager && !over ? (
             searching ? <Link to={`/match/${m.id}/players`} className="d-btn d-press"><UserSearchIcon size={22} />View search progress</Link>
-              : waiting > 0 ? <Link to={`/match/${m.id}/players`} className="d-btn d-press"><MailIcon size={22} />Review {waiting === 1 ? "request" : "requests"}</Link>
+              : waiting > 0 ? <Link to={`/match/${m.id}/requests`} className="d-btn d-press"><MailIcon size={22} />Review {waiting === 1 ? "request" : "requests"}</Link>
               : canFill ? <Link to={`/match/${m.id}/players`} className="d-btn d-press"><UserSearchIcon size={22} />{c.vacancies === 1 ? "Find the last player" : "Find players"}</Link>
-              : <Link to={`/match/${m.id}/players`} className="d-btn-2 d-press">Manage squad</Link>
+              : <Link to={`/match/${m.id}/requests`} className="d-btn-2 d-press">Manage squad</Link>
           ) : null}
           {m.viewer_relation === "roster" && canFill ? (
             <>

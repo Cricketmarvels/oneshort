@@ -68,7 +68,7 @@ function useCaptainAction(p: Profile, c: CaptainPart) {
 
   if (p.is_self) {
     if (m && m.confirmed < m.capacity) return { error, primary: <PrimaryButton icon={<SearchIcon size={21} />} onClick={() => nav(`/match/${m.id}/find`)}>Find a player</PrimaryButton>, note: null };
-    if (m) return { error, primary: <PrimaryButton icon={<UsersIcon size={21} />} onClick={() => nav(`/match/${m.id}/players`)}>Manage squad</PrimaryButton>, note: null };
+    if (m) return { error, primary: <PrimaryButton icon={<UsersIcon size={21} />} onClick={() => nav(`/match/${m.id}/requests`)}>Manage squad</PrimaryButton>, note: null };
     if (c.teams.length) return { error, primary: <PrimaryButton icon={<PlusIcon size={21} />} onClick={() => nav("/match/new")}>Create a match</PrimaryButton>, note: null };
     return { error, primary: <PrimaryButton icon={<PlusIcon size={21} />} onClick={() => nav("/team/new")}>Create your team</PrimaryButton>, note: null };
   }
@@ -77,7 +77,7 @@ function useCaptainAction(p: Profile, c: CaptainPart) {
     if (m.viewer_state === "can_request") return { error, primary: <PrimaryButton loading={joinMatch.isPending} onClick={() => joinMatch.mutate(m.id)}>Request to join match</PrimaryButton>, note: null };
     if (m.viewer_state === "invited") return { error, primary: <PrimaryButton onClick={() => nav(`/match/${m.id}`)}>View your invitation</PrimaryButton>, note: `${who} has invited you to this match.` };
     if (m.viewer_state === "in_squad") return { error, primary: <PrimaryButton onClick={() => nav(`/match/${m.id}`)}>View match</PrimaryButton>, note: "You are in the squad." };
-    if (m.viewer_state === "manager") return { error, primary: <PrimaryButton onClick={() => nav(`/match/${m.id}/players`)}>Manage squad</PrimaryButton>, note: null };
+    if (m.viewer_state === "manager") return { error, primary: <PrimaryButton onClick={() => nav(`/match/${m.id}/requests`)}>Manage squad</PrimaryButton>, note: null };
   }
   const team = c.teams.find((t) => !t.my_membership) ?? null;
   const pending = c.teams.find((t) => t.my_membership === "requested");

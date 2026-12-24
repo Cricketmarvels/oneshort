@@ -52,6 +52,8 @@ from app.modules.one_short.schemas import (
     OneShortDraftOut,
     OneShortInviteOut,
     OneShortMatchOut,
+    OneShortNeedIn,
+    OneShortNeedOut,
     OneShortPreviewIn,
     OneShortPreviewOut,
     OneShortSearchOut,
@@ -112,6 +114,48 @@ def _changed(match: dict[str, Any], search: dict[str, Any]) -> bool:
     )
 
 
+Wanted = tuple[str, str | None, int]  # role, detail ("fast" / "spin"), how many
+
+
+def _merge(needs: list[OneShortNeedIn]) -> list[Wanted]:
+    """The captain's list with the same kind of player written twice added together."""
+    out: dict[tuple[str, str | None], int] = {}
+    for n in needs:
+        out[(n.role, n.role_detail)] = out.get((n.role, n.role_detail), 0) + n.count
+    return [(role, detail, count) for (role, detail), count in out.items()]
+
+
+def _needs_of(s: dict[str, Any]) -> list[dict[str, Any]]:
+    """What a search is looking for. Searches started before several roles were allowed have one need."""
+    if s.get("needs"):
+        return list(s["needs"])
+    c = s["criteria"]
+    requested, filled = int(s["requested"]), int(s["filled"])
+    return [
+        {
+            "key": 0,
+            "role": c["role"],
+            "role_detail": c.get("role_detail"),
+            "count": requested,
+            "filled": filled,
+            "open": max(0, requested - filled),
+        }
+    ]
+
+
+def _fair(rows: list[dict[str, Any]], room: int) -> list[dict[str, Any]]:
+    """Up to ``room`` players, best first, taking turns between the needs so each one is asked for."""
+    queues: dict[int, list[dict[str, Any]]] = {}
+    for r in rows:
+        queues.setdefault(r["need"], []).append(r)
+    out: list[dict[str, Any]] = []
+    while len(out) < room and any(queues.values()):
+        for k in sorted(queues):
+            if queues[k] and len(out) < room:
+                out.append(queues[k].pop(0))
+    return out
+
+
 class OneShortService:
     def __init__(self, c: Container) -> None:
         self.c = c
@@ -163,12 +207,14 @@ class OneShortService:
         self,
         match: dict[str, Any],
         owner_id: ObjectId,
-        role: str,
-        detail: str | None,
+        needs: list[tuple[str, str | None]],
         radius_km: int,
         search_id: ObjectId | None = None,
     ) -> list[dict[str, Any]]:
         """Eligible players for this match, best first. Everything is decided on the server.
+
+        ``needs`` is every kind of player wanted (role, "fast" / "spin" or None). A player who fits more than one
+        is listed once, under the need they suit best; ``need`` on a row is the position in that list.
 
         Filters: declared availability covering the whole match, inside both the search radius and the player's
         own travel limit, discoverable, active account with the current agreement, the wanted role as primary or
@@ -336,7 +382,6 @@ class OneShortService:
             )
         }
         required_version = await latest_material_version(self.c)
-        label = parser.label_for(role, detail) or "Player"
 
         out: list[dict[str, Any]] = []
         for r in rows:
@@ -352,28 +397,37 @@ class OneShortService:
             slots = [(ensure_utc(s["s"]), ensure_utc(s["e"])) for s in r["slots"]]
             if merged_coverage(slots, start, end) < 0.999:
                 continue  # free for only part of the match: never assumed to be free for all of it
-            if p.get("primary_role") == role:
-                fit = "primary"
-            elif role in (p.get("secondary_roles") or []):
-                fit = "secondary"
-            else:
-                continue
             stats = p.get("stats") or {}
             v = verified.get(pid)
-            signals = scoring.signals(
-                role_fit=fit,
-                detail=detail,
-                bowling_style=p.get("bowling_style"),
-                reliability=p.get("reliability_score", DEFAULT_RELIABILITY),
-                matches_played=int(stats.get("matches_played", 0)),
-                distance_m=float(r["distance_m"]),
-                radius_m=float(radius_m),
-                verified_rating=(v or {}).get("overall", {}).get("rating") if v and v.get("matches") else None,
-                recent_attended=recent.get(pid),
-                has_history=int(stats.get("matches_played", 0)) > 0,
-                feedback_avg=p.get("average_rating"),
-                feedback_count=int(p.get("rating_count", 0)),
-            )
+            best: tuple[float, int, str, dict[str, float]] | None = None
+            for idx, (role, detail) in enumerate(needs):
+                if p.get("primary_role") == role:
+                    this_fit = "primary"
+                elif role in (p.get("secondary_roles") or []):
+                    this_fit = "secondary"
+                else:
+                    continue
+                sig = scoring.signals(
+                    role_fit=this_fit,
+                    detail=detail,
+                    bowling_style=p.get("bowling_style"),
+                    reliability=p.get("reliability_score", DEFAULT_RELIABILITY),
+                    matches_played=int(stats.get("matches_played", 0)),
+                    distance_m=float(r["distance_m"]),
+                    radius_m=float(radius_m),
+                    verified_rating=(v or {}).get("overall", {}).get("rating") if v and v.get("matches") else None,
+                    recent_attended=recent.get(pid),
+                    has_history=int(stats.get("matches_played", 0)) > 0,
+                    feedback_avg=p.get("average_rating"),
+                    feedback_count=int(p.get("rating_count", 0)),
+                )
+                if best is None or scoring.total(sig) > best[0]:
+                    best = (scoring.total(sig), idx, this_fit, sig)
+            if best is None:
+                continue  # plays none of the wanted roles
+            _score, need, fit, signals = best
+            role, detail = needs[need]
+            label = parser.label_for(role, detail) or "Player"
             # "free that day": every slot covering the match is a whole-day slot, so the hour was never stated
             day_only = all((e - s) >= timedelta(hours=DAY_ONLY_HOURS) for s, e in slots if s < end and e > start)
             km = approx_km(float(r["distance_m"]))
@@ -386,6 +440,9 @@ class OneShortService:
                 {
                     "player_id": pid,
                     "user": {**u, "_id": pid},
+                    "need": need,
+                    "role": role,
+                    "detail": detail,
                     "fit": fit,
                     "distance_m": float(r["distance_m"]),
                     "approx_km": km,
@@ -438,10 +495,23 @@ class OneShortService:
             place=d.place,
             city=d.city,
             unclear=d.unclear,
+            needs=[self._need_out(n.role, n.detail, n.count) for n in d.needs],
+            day_part=d.day_part,
+            radius_km=d.radius_km,
         )
-        role = data.role or d.role
-        detail = data.role_detail if data.role else d.role_detail
-        count = data.count or d.count or 1
+        # who is wanted: the captain's own list, else the captain's single correction, else the sentence
+        wanted: list[Wanted]
+        if data.needs is not None:
+            wanted = _merge(data.needs)
+        elif data.role:
+            wanted = [(data.role, data.role_detail, data.count or d.count or 1)]
+        else:
+            wanted = [(n.role, n.detail, n.count) for n in d.needs]
+            if data.count and len(wanted) == 1:
+                wanted = [(wanted[0][0], wanted[0][1], data.count)]
+        role = wanted[0][0] if wanted else None
+        detail = wanted[0][1] if wanted else None
+        count = sum(w[2] for w in wanted) if wanted else (data.count or d.count or 1)
         radius = data.radius_km or 10
         if radius not in self.c.settings.discovery_allowed_radii_km:
             raise ValidationFailed("Unsupported radius")
@@ -473,17 +543,18 @@ class OneShortService:
             facts = self._facts(match, team)
             left = facts.capacity - facts.confirmed
             if left <= 0:
-                conflicts.append(
-                    OneShortConflictOut(field="count", message="This squad is already full.", blocking=True)
-                )
+                conflicts.append(OneShortConflictOut(field="count", message="This squad is full.", blocking=True))
             elif count > left:
                 conflicts.append(
                     OneShortConflictOut(
                         field="count",
-                        message=f"Only {left} place{'s' if left != 1 else ''} left, so that is what will be asked for.",
+                        message=(
+                            f"Your squad has only {left} spot{'s' if left != 1 else ''} left. "
+                            f"Please request {left} player{'s' if left != 1 else ''} or fewer."
+                        ),
+                        blocking=True,
                     )
                 )
-                count = left
             if MatchStatus(match["match_status"]) not in STARTABLE:
                 conflicts.append(
                     OneShortConflictOut(
@@ -512,6 +583,21 @@ class OneShortService:
                         message=(
                             f"You wrote a different day. The match is at {facts.when}. Players will "
                             f"be shown the match time."
+                        ),
+                        confirm=True,
+                    )
+                )
+            elif (
+                d.day_part
+                and not d.start_at
+                and not _in_day_part(d.day_part, facts.start_at.astimezone(ZoneInfo(tz)).hour)
+            ):
+                conflicts.append(
+                    OneShortConflictOut(
+                        field="time",
+                        message=(
+                            f"You wrote {d.day_part}, but the match is at {facts.when}. Players will be "
+                            f"shown the match time."
                         ),
                         confirm=True,
                     )
@@ -548,10 +634,17 @@ class OneShortService:
                     )
         if not role:
             missing.append("role")
-        if match and role and not any(c.blocking for c in conflicts):
-            rows = await self._candidates(match, user.id, role, detail, radius)
+        per_need: dict[int, int] = {}
+        if match and wanted and not any(c.blocking for c in conflicts):
+            rows = await self._candidates(match, user.id, [(w[0], w[1]) for w in wanted], radius)
             eligible = len(rows)
-            candidates = [self._candidate_out(r) for r in rows[:8]]
+            for r in rows:
+                per_need[r["need"]] = per_need.get(r["need"], 0) + 1
+            candidates = [self._candidate_out(r) for r in _fair(rows, 8)]
+        needs_out = [
+            self._need_out(w[0], w[1], w[2], eligible=per_need.get(i, 0) if match else None)
+            for i, w in enumerate(wanted)
+        ]
         return OneShortPreviewOut(
             draft=draft,
             match=facts,
@@ -570,6 +663,22 @@ class OneShortService:
             suggested_match_id=suggested,
             dispatch_on=self.c.settings.one_short_dispatch_enabled,
             invitations_sent=0,
+            needs=needs_out,
+            summary=parser.phrase(wanted) or None,
+            text_with_needs=parser.rewrite(data.text or "", wanted, now, tz) if data.needs is not None else None,
+        )
+
+    @staticmethod
+    def _need_out(
+        role: str, detail: str | None, count: int, *, filled: int = 0, eligible: int | None = None
+    ) -> OneShortNeedOut:
+        return OneShortNeedOut(
+            role=role,
+            role_detail=detail,
+            label=parser.label_for(role, detail) or "Player",
+            count=count,
+            filled=filled,
+            eligible=eligible,
         )
 
     async def _my_teams(self, user_id: ObjectId) -> list[ObjectId]:
@@ -613,7 +722,22 @@ class OneShortService:
             raise ValidationFailed("Unsupported radius")
         left = int(match["squad_capacity"]) - int(match.get("confirmed_count", 0))
         if left <= 0:
-            raise BusinessRuleViolation("The squad is already full", code="SQUAD_FULL")
+            raise BusinessRuleViolation("This squad is full", code="SQUAD_FULL")
+        if data.needs:
+            wanted = _merge(data.needs)
+            if sum(w[2] for w in wanted) > left:  # several roles cannot be trimmed without guessing which one
+                raise BusinessRuleViolation(
+                    f"Your squad has only {left} spot{'s' if left != 1 else ''} left. "
+                    f"Please request {left} player{'s' if left != 1 else ''} or fewer.",
+                    code="TOO_MANY_REQUESTED",
+                )
+        else:
+            assert data.role is not None  # the schema requires a role or a list
+            wanted = [(data.role, data.role_detail, min(data.count, left))]
+        needs = [
+            {"key": i, "role": w[0], "role_detail": w[1], "count": w[2], "filled": 0, "open": w[2]}
+            for i, w in enumerate(wanted)
+        ]
         minutes = self._minutes(match, data.expires_minutes)
         plan = [
             {"at": now + timedelta(seconds=after), "size": size} for after, size in self.c.settings.one_short_batches
@@ -623,9 +747,10 @@ class OneShortService:
             "team_id": match["team_id"],
             "owner_id": user.id,
             "idempotency_key": data.idempotency_key,
-            "criteria": {"role": data.role, "role_detail": data.role_detail, "radius_km": data.radius_km},
+            "criteria": {"role": wanted[0][0], "role_detail": wanted[0][1], "radius_km": data.radius_km},
+            "needs": needs,
             "radius_km": data.radius_km,
-            "requested": min(data.count, left),
+            "requested": sum(w[2] for w in wanted),
             "filled": 0,
             "state": "active",
             "is_active": True,
@@ -661,7 +786,8 @@ class OneShortService:
                 "search_id": doc["_id"],
                 "requested": doc["requested"],
                 "radius_km": data.radius_km,
-                "role": data.role,
+                "role": wanted[0][0],
+                "needs": parser.phrase(wanted),
             },
             request_id=user.request_id,
         )
@@ -709,16 +835,18 @@ class OneShortService:
                 {"search_id": s["_id"], "batch": idx}
             )  # a retried batch tops up, never repeats
             room = int(plan[idx]["size"]) - already
+            still = [n for n in _needs_of(s) if n["open"] > 0]  # a need that is filled asks no one else
             rows = await self._candidates(
                 match,
                 s["owner_id"],
-                s["criteria"]["role"],
-                s["criteria"].get("role_detail"),
+                [(n["role"], n.get("role_detail")) for n in still],
                 int(s["radius_km"]),
                 s["_id"],
             )
+            for row in rows:
+                row["need_key"] = still[row["need"]]["key"] if s.get("needs") else None
             team = await self.c.mongo["teams"].find_one({"_id": match["team_id"]}, {"team_name": 1})
-            for row in rows[: max(0, room)]:
+            for row in _fair(rows, max(0, room)):
                 if await self._invite(s, match, team, row, idx, now):
                     made += 1
             nxt = ensure_utc(plan[idx + 1]["at"]) if idx + 1 < len(plan) else None
@@ -781,7 +909,7 @@ class OneShortService:
         batch: int,
         now: datetime,
     ) -> bool:
-        label = parser.label_for(s["criteria"]["role"], s["criteria"].get("role_detail")) or "Player"
+        label = parser.label_for(row["role"], row["detail"]) or "Player"
         doc = {
             "match_id": match["_id"],
             "team_id": match["team_id"],
@@ -791,7 +919,7 @@ class OneShortService:
             "invitation_status": S.PENDING.value,
             "is_active": True,
             "contribution_type": match.get("default_contribution_type", "payee"),
-            "proposed_role": s["criteria"]["role"],
+            "proposed_role": row["role"],
             "message": None,
             "is_substitute": False,
             "replaces_player_id": None,
@@ -805,6 +933,8 @@ class OneShortService:
             "updated_at": now,
             # "One Short?" extras
             "search_id": s["_id"],
+            "need": row.get("need_key"),  # which of the search's needs this player was asked for
+            "role_detail": row["detail"],
             "batch": batch,
             "auto_confirm": True,
             "approx_distance_km": row["approx_km"],
@@ -932,12 +1062,23 @@ class OneShortService:
 
     # ------------------------------------------------------------------ ending a search
     async def _close_pending(
-        self, search_id: ObjectId, reason: str, session: AsyncClientSession | None = None, *, expired: bool = False
+        self,
+        search_id: ObjectId,
+        reason: str,
+        session: AsyncClientSession | None = None,
+        *,
+        expired: bool = False,
+        need: int | None = None,
     ) -> int:
+        """Close the open invitations of a search, or only those sent for one of its needs."""
         now = clock.now()
         to = S.EXPIRED.value if expired else S.CANCELLED.value
         res = await self.inv.update_many(
-            {"search_id": search_id, "invitation_status": S.PENDING.value},
+            {
+                "search_id": search_id,
+                "invitation_status": S.PENDING.value,
+                **({"need": need} if need is not None else {}),
+            },
             {
                 "$set": {"invitation_status": to, "is_active": False, "cancel_reason": reason, "updated_at": now},
                 "$push": {"status_history": {"from": "pending", "to": to, "by": None, "at": now, "reason": reason}},
@@ -1035,8 +1176,13 @@ class OneShortService:
             and bool(wider)
             and (now - ensure_utc(s["started_at"])).total_seconds() >= self.c.settings.one_short_offer_expand_seconds
         )
+        needs = _needs_of(s)
         return OneShortSearchOut(
             id=str(s["_id"]),
+            needs=[
+                self._need_out(n["role"], n.get("role_detail"), int(n["count"]), filled=int(n["filled"])) for n in needs
+            ],
+            summary=parser.phrase([(n["role"], n.get("role_detail"), int(n["count"])) for n in needs]) or None,
             match=self._facts(match, team),
             state=state,
             end_reason=s.get("end_reason"),
@@ -1172,7 +1318,10 @@ class OneShortService:
             }.get(status),
             team_name=(team or {}).get("team_name"),
             role=inv.get("proposed_role"),
-            role_label=parser.label_for(inv.get("proposed_role"), (s.get("criteria") or {}).get("role_detail")),
+            role_label=parser.label_for(
+                inv.get("proposed_role"),
+                inv["role_detail"] if "role_detail" in inv else (s.get("criteria") or {}).get("role_detail"),
+            ),
             match_id=str(inv["match_id"]),
             match_title=match.get("title", "Match"),
             start_at=ensure_utc(match["start_at"]) if match.get("start_at") else None,
@@ -1183,12 +1332,19 @@ class OneShortService:
             city=venue.get("city"),
             approx_distance_km=inv.get("approx_distance_km"),
             fee_paise=per_head_fee(int(match.get("estimated_expenses_paise") or 0), capacity) if capacity else 0,
-            positions_left=max(0, int(s.get("requested", 0)) - int(s.get("filled", 0))) if status == "pending" else 0,
+            positions_left=self._places_left(s, inv) if status == "pending" else 0,
             time_to_confirm=bool(inv.get("time_to_confirm")),
             expires_at=ensure_utc(inv["expires_at"]),
             squad_confirmed=confirmed,
             squad_capacity=capacity,
         )
+
+    @staticmethod
+    def _places_left(s: dict[str, Any], inv: dict[str, Any]) -> int:
+        """Places still open for the kind of player this invitation was sent for."""
+        if inv.get("need") is not None and s.get("needs"):
+            return next((int(n["open"]) for n in s["needs"] if n["key"] == inv["need"]), 0)
+        return max(0, int(s.get("requested", 0)) - int(s.get("filled", 0)))
 
     async def my_invite(self, user: CurrentUser, invitation_id: ObjectId) -> OneShortInviteOut:
         """Open the invitation to read it. Reading never accepts; it only notes that it was seen."""
@@ -1240,17 +1396,24 @@ class OneShortService:
         prof = await self.c.mongo["player_profiles"].find_one({"user_id": user.id}, {"primary_role": 1})
         outcome: dict[str, Any] = {}
 
+        need_key = inv.get("need")  # None on invitations sent before a search could hold several needs
+        opening: dict[str, Any] = {
+            "_id": inv["search_id"],
+            "state": "active",
+            "expires_at": {"$gt": now},
+            "$expr": {"$lt": ["$filled", "$requested"]},
+        }
+        taken: dict[str, int] = {"filled": 1, "version": 1}
+        if need_key is not None:  # the opening for this kind of player, not just any opening
+            opening["needs"] = {"$elemMatch": {"key": need_key, "open": {"$gt": 0}}}
+            taken |= {"needs.$.open": -1, "needs.$.filled": 1}
+
         async def txn(sess: AsyncClientSession) -> None:
             outcome.clear()
             search = await self.searches.find_one_and_update(
+                opening,
                 {
-                    "_id": inv["search_id"],
-                    "state": "active",
-                    "expires_at": {"$gt": now},
-                    "$expr": {"$lt": ["$filled", "$requested"]},
-                },
-                {
-                    "$inc": {"filled": 1, "version": 1},
+                    "$inc": taken,
                     "$set": {"updated_at": now},
                     "$push": {"accepted_player_ids": user.id},
                 },
@@ -1361,6 +1524,11 @@ class OneShortService:
                     session=sess,
                 )
                 await self._close_pending(search["_id"], "filled", sess)
+            elif need_key is not None and not any(
+                n["key"] == need_key and n["open"] > 0 for n in search.get("needs") or []
+            ):
+                # this kind of player is covered; the search goes on for the others
+                await self._close_pending(search["_id"], "filled", sess, need=need_key)
             title = match.get("title", "the match")
             await self._queue(
                 f"{search['_id']}:accepted:{user.id}",
@@ -1465,6 +1633,16 @@ class OneShortService:
                 limit=1,
             )
         )
+
+
+def _in_day_part(part: str, hour: int) -> bool:
+    """Does a match starting at ``hour`` (local, 0 to 23) fall in "morning" / "afternoon" / "evening" / "night"?"""
+    return {
+        "morning": 4 <= hour < 12,
+        "afternoon": 12 <= hour < 17,
+        "evening": 16 <= hour < 21,
+        "night": hour >= 19 or hour < 4,
+    }[part]
 
 
 async def tick(c: Container) -> dict[str, int]:

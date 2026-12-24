@@ -84,14 +84,14 @@ test("a squad player finds and asks a player for their match; the captain is tol
   expect(notes.some((n) => n.type === "teammate_invited" && n.title === `Meera Mate invited ${farhan}`)).toBe(true);
 });
 
-test("Find a player asks for the day and lists only players who shared availability for it, within 5–20 km", async ({ page, request }) => {
+test("Find players lists only players who shared availability for the chosen day, within 5–20 km", async ({ page, request }) => {
   const stamp = Date.now().toString(36);
   const p = await newUser(request, "Kiran Looker");
   const free = await newUser(request, `Free Friend ${stamp}`);
   const busy = await newUser(request, `Busy Friend ${stamp}`);
   const istDay = (offset: number) => { const d = new Date(Date.now() + 5.5 * 3600_000); d.setUTCDate(d.getUTCDate() + offset); return d.toISOString().slice(0, 10); };
-  // one is free on day 3 (7–10 AM), the other only on day 5
-  for (const [u, off] of [[free, 3], [busy, 5]] as const) {
+  // one is free tomorrow (7–10 AM), the other only on day 5
+  for (const [u, off] of [[free, 1], [busy, 5]] as const) {
     const slot = await request.post(`${API}/availability`, { headers: u.h, data: { start_at: `${istDay(off)}T07:00:00+05:30`, end_at: `${istDay(off)}T10:00:00+05:30`, location: { lat: 28.57, lng: 77.36 }, max_travel_km: 20 } });
     expect(slot.ok(), await slot.text()).toBe(true);
   }
@@ -100,30 +100,41 @@ test("Find a player asks for the day and lists only players who shared availabil
   await card.scrollIntoViewIfNeeded();
   await card.click();
   await page.waitForURL("**/find-players");
-  await expect(page.getByRole("heading", { name: "Find a player" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Find players" })).toBeVisible();
   await expect(page.getByRole("tablist", { name: "Category" })).toHaveCount(0); // the leaderboard's tabs are not shown
+  await expect(page.getByRole("tablist", { name: "Find players" })).toHaveCount(0); // a player has no Auto invite
+  await expect(page.getByRole("textbox", { name: "What do you need?" })).toHaveCount(0);
 
-  // first: which day?
-  const sheet = page.getByRole("dialog", { name: "Which day do you need a player?" });
-  await expect(sheet).toBeVisible();
-  await sheet.getByRole("radio").nth(3).click();
+  // the day: tomorrow
+  const sheet = page.getByRole("dialog", { name: "Select date" });
+  await page.getByRole("button", { name: /^Date:/ }).click();
+  await sheet.getByRole("radio", { name: /^Tomorrow/ }).click();
   await expect(sheet).toBeHidden();
-  const radius = page.getByRole("tablist", { name: "Radius" });
-  for (const km of ["5 km", "10 km", "15 km", "20 km"]) await expect(radius.getByRole("tab", { name: km, exact: true })).toBeVisible();
-  await expect(radius.getByRole("tab", { name: "10 km", exact: true })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByText(`Free Friend ${stamp}`)).toBeVisible();
-  await expect(page.getByText(/Free 7:00 am to 10:00 am/i).first()).toBeVisible();
-  await expect(page.getByText(`Busy Friend ${stamp}`)).toHaveCount(0);   // free on another day: not listed
+  const list = page.getByRole("list", { name: "Available players" });
+  await expect(list.getByText(`Free Friend ${stamp}`)).toBeVisible();
+  await expect(list.getByText(/Free 7:00 am to 10:00 am/i).first()).toBeVisible();
+  await expect(list.getByText(`Busy Friend ${stamp}`)).toHaveCount(0);   // free on another day: not listed
+  await expect(list.getByRole("button", { name: /^Invite / })).toHaveCount(0);   // only captains invite
+  // the four distances
+  await page.getByRole("button", { name: /^Place:/ }).click();
+  const place = page.getByRole("dialog", { name: "Where to look" });
+  const radius = place.getByRole("radiogroup", { name: "Distance" });
+  for (const km of ["5 km", "10 km", "15 km", "20 km"]) await expect(radius.getByRole("radio", { name: km, exact: true })).toBeVisible();
+  await expect(radius.getByRole("radio", { name: "10 km", exact: true })).toHaveAttribute("aria-checked", "true");
+  await place.getByRole("button", { name: "Show players" }).click();
   await page.screenshot({ path: "e2e/out/helper-3-find-nearby.png" });
 
   // another day: the other player, not the first
-  await page.getByRole("button", { name: /Day you need a player/ }).click();
-  await sheet.getByRole("radio").nth(5).click();
-  await expect(page.getByText(`Busy Friend ${stamp}`)).toBeVisible();
-  await expect(page.getByText(`Free Friend ${stamp}`)).toHaveCount(0);
+  await page.goto(`/find-players?day=${istDay(5)}`);
+  await expect(list.getByText(`Busy Friend ${stamp}`)).toBeVisible();
+  await expect(list.getByText(`Free Friend ${stamp}`)).toHaveCount(0);
 
-  // a day nobody shared: says so, with a way forward
-  await page.getByRole("button", { name: /Day you need a player/ }).click();
-  await sheet.getByRole("radio").nth(13).click();
-  await expect(page.getByText(`Busy Friend ${stamp}`)).toHaveCount(0);
+  // a day and a kind of player nobody shared: says so, with a way forward
+  await page.goto(`/find-players?day=${istDay(5)}&role=wicketkeeper&km=5`);
+  await expect(page.getByRole("heading", { name: "No keepers available nearby" })).toBeVisible();
+  await page.getByRole("button", { name: "Search within 20 km" }).click();
+  await expect(page).toHaveURL(/km=20/);
+  await expect(page.getByRole("button", { name: /Search within \d+ km/ })).toHaveCount(0);   // no wider search is offered past the widest
+  await page.getByRole("button", { name: "Show all roles" }).click();
+  await expect(list.getByText(`Busy Friend ${stamp}`)).toBeVisible();
 });

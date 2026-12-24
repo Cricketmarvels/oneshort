@@ -211,7 +211,7 @@ test("captain: manage match keeps every tool, squad full, last player, and fees 
   await expect(page.getByRole("region", { name: "When and where" })).toContainText("Shaheed Vijay Singh Pathik Sports Complex Cricket Ground No. 2");
   await fits(page);
   const manage = page.getByRole("region", { name: "Manage match" });
-  await expect(manage.getByRole("link", { name: "Squad, requests and match time" })).toHaveAttribute("href", `/match/${s.id}/players`);
+  await expect(manage.getByRole("link", { name: "Squad, requests and match time" })).toHaveAttribute("href", `/match/${s.id}/requests`);
   await expect(manage.getByRole("button", { name: "Invite link" })).toBeVisible();
   await expect(manage.getByRole("switch", { name: "Allow players outside your team" })).toHaveAttribute("aria-checked", "false");
   await expect(manage).toContainText("Match code");

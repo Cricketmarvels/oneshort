@@ -1,7 +1,8 @@
 /**
- * "One Short?" in Find players, in real browsers: the captain writes one sentence, checks it, taps Find & Invite;
- * a player opens the notification and accepts; the captain's screen updates by itself; other invitations close.
- * Also: declining, nobody in range, the manual search beside it, and the screen with the feature switched off.
+ * Auto invite ("One Short?") in Find players, in real browsers: the captain writes one sentence, taps Review request,
+ * checks it, taps Start inviting; a player opens the notification and accepts; the captain's screen updates by
+ * itself; other invitations close. Also: declining, nobody in range, Browse players beside it, and the screen with
+ * the feature switched off.
  * Isolated e2e stack only (feature switched on there): E2E_STACK=1 BASE_URL=http://127.0.0.1:4174.
  */
 import { expect, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
@@ -79,6 +80,8 @@ const noSideScroll = async (page: Page) => expect(await page.evaluate(() => docu
 const invitesFor = async (request: APIRequestContext, cap: U, matchId: string) =>
   ((await (await request.get(`${API}/matches/${matchId}/invitations`, { headers: cap.h })).json()).data as unknown[]).length;
 
+const need = (page: Page) => page.getByRole("textbox", { name: "What do you need?" });
+
 test("captain writes one sentence, a player accepts, and the squad completes without a refresh", async ({ page, request, browser }) => {
   const { cap, at, start, teamName, matchId } = await captainWithMatch(request, "Asha Captain", 2);   // captain + one place
   const pace = await newUser(request, "Bilal Pacer", "bowler", at);
@@ -87,32 +90,37 @@ test("captain writes one sentence, a player accepts, and the squad completes wit
 
   await logIn(page, cap.email);
   await page.goto(`/match/${matchId}/players`);
-  const ways = page.getByRole("tablist", { name: "find-way" });
-  await expect(ways.getByRole("tab", { name: "Find manually" })).toHaveAttribute("aria-selected", "true");   // manual stays the default
-  await ways.getByRole("tab", { name: "One Short?" }).click();
-  await page.getByLabel("What do you need?").fill(SAMPLE);
+  const ways = page.getByRole("tablist", { name: "Find players" });
+  await expect(ways.getByRole("tab", { name: "Auto invite" })).toHaveAttribute("aria-selected", "true");   // a match's Find players opens on Auto invite
+  await expect(ways.getByRole("tab", { name: "Browse players" })).toBeVisible();
+  await need(page).fill(SAMPLE);
+  const card = page.getByRole("region", { name: "Selected match" });
+  await expect(card).toContainText("Sunday T20");
+  await expect(card).toContainText("1 of 2 joined");
+  await expect(card).toContainText("1 spot left");
+  await noSideScroll(page);
+  await page.evaluate(() => window.scrollTo(0, 0)); await page.screenshot({ path: "e2e/out/doc-one-short-1-request.png" });
+  expect(await invitesFor(request, cap, matchId)).toBe(0);   // typing sends nothing
 
-  const check = page.getByRole("region", { name: "Check the details" });
-  await expect(check).toContainText("1 fast bowler");
-  const day = new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" }).format(start);
-  await expect(check).toContainText(day);          // tomorrow's real date, in full
-  await expect(check).toContainText(/7:00\s?am/i);
-  await expect(check).toContainText("Sector 150 Sports Ground, Sector 150, Noida");
-  await expect(check).toContainText("₹650 per player");
+  await page.getByRole("button", { name: "Review request" }).click();
+  await expect(page.getByRole("heading", { name: "Review request" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Players needed" })).toContainText("1 Fast bowler");
+  const search = page.getByRole("region", { name: "Search", exact: true });
+  await expect(search).toContainText("Within 10 km of the ground");
+  await expect(search).toContainText("₹650 per player");
   const who = page.getByRole("region", { name: "Who will be asked" });
   await expect(who).toContainText("Bilal Pacer");
   await expect(who).toContainText("Fast bowler · 0.5 km away");
   await expect(page.getByRole("checkbox")).toHaveCount(0);   // the sentence agrees with the match: nothing to tick
   await noSideScroll(page);
   await page.screenshot({ path: "e2e/out/one-short-review-phone.png", fullPage: true });
-  // viewport-sized pictures for the project document (a full-page capture draws the fixed bars mid-page)
-  await page.evaluate(() => window.scrollTo(0, 0)); await page.screenshot({ path: "e2e/out/doc-one-short-1-request.png" });
-  await page.getByText("Who will be asked").scrollIntoViewIfNeeded(); await page.evaluate(() => window.scrollBy(0, -330)); await page.screenshot({ path: "e2e/out/doc-one-short-2-who.png" });
+  await page.screenshot({ path: "e2e/out/doc-one-short-2-who.png" });
   expect(await invitesFor(request, cap, matchId)).toBe(0);   // reviewing sends nothing
 
-  await page.getByRole("button", { name: "Find & Invite" }).click();
-  const status = page.getByRole("region", { name: "One Short search" });
-  await expect(status.getByRole("heading", { name: "Finding 1 fast bowler" })).toBeVisible();
+  await page.getByRole("button", { name: "Start inviting" }).click();
+  const status = page.getByRole("region", { name: "Auto invite search" });
+  await expect(status.getByRole("heading", { name: "Finding players" })).toBeVisible();
+  await expect(status).toContainText("Looking for 1 fast bowler");
   await expect(status).toContainText("0 of 1 filled · squad 1/2");
   expect(await invitesFor(request, cap, matchId)).toBe(2);
   await page.screenshot({ path: "e2e/out/one-short-looking-phone.png", fullPage: true });
@@ -143,7 +151,7 @@ test("captain writes one sentence, a player accepts, and the squad completes wit
   await page.screenshot({ path: "e2e/out/one-short-done-phone.png", fullPage: true });
   await page.evaluate(() => window.scrollTo(0, 0)); await page.screenshot({ path: "e2e/out/doc-one-short-5-filled.png" });
   await status.getByRole("button", { name: "View squad" }).click();
-  await expect(page).toHaveURL(new RegExp(`/match/${matchId}$`));
+  await expect(page).toHaveURL(new RegExp(`/match/${matchId}\\?tab=squad$`));
   await expect(page.getByText("Bilal Pacer").first()).toBeVisible();   // squad cache was refreshed, no reload
 
   // the other invited player opens the link signed out: log in first, then see that it is closed
@@ -163,22 +171,31 @@ test("nobody nearby, a decline, and stopping the search", async ({ page, request
   const { cap, at, start, teamName, matchId } = await captainWithMatch(request, "Dev Captain", 11);
   await logIn(page, cap.email);
   await page.goto(`/match/${matchId}/players?way=one-short`);
-  await page.getByLabel("What do you need?").fill("need a keeper");
-  await expect(page.getByRole("region", { name: "Check the details" })).toContainText("1 wicketkeeper");
+  await need(page).fill("need a keeper");
+  await page.getByRole("button", { name: "Review request" }).click();
+  await expect(page.getByRole("region", { name: "Players needed" })).toContainText("1 Wicketkeeper");
   await expect(page.getByText("No one is free within 10 km", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Find & Invite" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Start inviting" })).toBeDisabled();
+  await page.getByRole("button", { name: "Edit request" }).click();
+  await expect(need(page)).toHaveValue("need a keeper");   // going back keeps what was written
 
-  // an unclear request stays editable: the captain chooses the kind of player
-  await page.getByLabel("What do you need?").fill("someone tomorrow at 9 pm, ₹100 each");
-  await page.getByRole("group", { name: "What kind of player?" }).getByRole("button", { name: "Any bowler" }).click();
-  await expect(page.getByRole("region", { name: "Check the details" })).toContainText("1 bowler");
+  // an unclear request is not guessed: the captain is asked for the kind of player, in one message
+  await need(page).fill("someone tomorrow at 9 pm, ₹100 each");
+  await page.getByRole("button", { name: "Review request" }).click();
+  await expect(page.getByRole("alert")).toHaveText("We couldn't understand the playing role. Tap a role below, or write it another way.");
+  await expect(page.getByRole("heading", { name: "Review request" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Add a bowler" }).click();
+  await expect(need(page)).toHaveValue("someone tomorrow at 9 pm, ₹100 each");   // a message whose meaning could change is left as written
   // the sentence disagrees with the match on time and fee: each must be ticked, and the match is what players see
   const bowler = await newUser(request, "Eshan Bowler", "bowler", at);
   await freeFor(request, bowler, start, at);
-  await page.getByRole("button", { name: /More settings/ }).click();
-  await page.getByRole("button", { name: "15 km", exact: true }).click();   // settings changes re-check the list
+  await page.getByRole("button", { name: "Search within: 10 km. Change" }).click();
+  await page.getByRole("dialog", { name: "Search within" }).getByRole("radio", { name: "15 km" }).click();
+  await expect(page.getByRole("button", { name: "Search within: 15 km. Change" })).toBeVisible();
+  await page.getByRole("button", { name: "Review request" }).click();
+  await expect(page.getByRole("region", { name: "Players needed" })).toContainText("1 Bowler");
   await expect(page.getByRole("region", { name: "Who will be asked" })).toContainText("Eshan Bowler");
-  const go = page.getByRole("button", { name: "Find & Invite" });
+  const go = page.getByRole("button", { name: "Start inviting" });
   await expect(go).toBeDisabled();
   await expect(page.getByText("Players will be shown the match time.")).toBeVisible();
   await page.getByRole("checkbox", { name: "Use the match time" }).check();
@@ -186,8 +203,9 @@ test("nobody nearby, a decline, and stopping the search", async ({ page, request
   await page.getByRole("checkbox", { name: "Use the match fee" }).check();
   await expect(go).toBeEnabled();
   await go.click();
-  const status = page.getByRole("region", { name: "One Short search" });
-  await expect(status.getByRole("heading", { name: "Finding 1 bowler" })).toBeVisible();
+  const status = page.getByRole("region", { name: "Auto invite search" });
+  await expect(status.getByRole("heading", { name: "Finding players" })).toBeVisible();
+  await expect(status).toContainText("Looking for 1 bowler");
   await expect(status).toContainText("within 15 km");
 
   const player = await session(browser, bowler.email);
@@ -204,10 +222,10 @@ test("nobody nearby, a decline, and stopping the search", async ({ page, request
   await expect(status.getByText("You stopped this search.")).toBeVisible();
   expect((await (await request.get(`${API}/matches/${matchId}`, { headers: cap.h })).json()).data.composition.confirmed_total).toBe(1);
   await status.getByRole("button", { name: "Search again" }).click();
-  await expect(page.getByLabel("What do you need?")).toBeVisible();
+  await expect(need(page)).toBeVisible();
 });
 
-test("manual search still works beside it, on a phone and on a desktop", async ({ page, request }) => {
+test("Browse players works beside it, on a phone and on a desktop", async ({ page, request }) => {
   const { cap, at, start, matchId } = await captainWithMatch(request, "Farah Captain", 11);
   const bowler = await newUser(request, "Gopal Bowler", "bowler", at);
   await freeFor(request, bowler, start, at);
@@ -215,12 +233,12 @@ test("manual search still works beside it, on a phone and on a desktop", async (
   for (const size of [{ width: 360, height: 720 }, { width: 1280, height: 800 }]) {
     await page.setViewportSize(size);
     await page.goto(`/match/${matchId}/players`);
-    await expect(page.getByRole("tablist", { name: "find-way" })).toBeVisible();
-    await page.getByRole("button", { name: /^Find (1 player|available players)$/ }).click();
-    await expect(page.getByText("Gopal Bowler").first()).toBeVisible({ timeout: 20_000 });
+    await page.getByRole("tablist", { name: "Find players" }).getByRole("tab", { name: "Browse players" }).click();
+    await expect(page.getByRole("list", { name: "Available players" }).getByText("Gopal Bowler")).toBeVisible({ timeout: 20_000 });
     await noSideScroll(page);
     await page.goto(`/match/${matchId}/players?way=one-short`);
-    await page.getByLabel("What do you need?").fill("need a bowler");
+    await need(page).fill("need a bowler");
+    await page.getByRole("button", { name: "Review request" }).click();
     await expect(page.getByRole("region", { name: "Who will be asked" })).toContainText("Gopal Bowler");
     await noSideScroll(page);
     await page.screenshot({ path: `e2e/out/one-short-review-${size.width}.png`, fullPage: true });
@@ -228,7 +246,7 @@ test("manual search still works beside it, on a phone and on a desktop", async (
   expect(await invitesFor(request, cap, matchId)).toBe(0);
 });
 
-test("with the feature switched off the screen is the manual search, unchanged", async ({ page, request }) => {
+test("with the feature switched off the screen is Browse players only", async ({ page, request }) => {
   const { cap, at, start, matchId } = await captainWithMatch(request, "Hari Captain", 11);
   const bowler = await newUser(request, "Imran Bowler", "bowler", at);
   await freeFor(request, bowler, start, at);
@@ -239,9 +257,10 @@ test("with the feature switched off the screen is the manual search, unchanged",
   });
   await logIn(page, cap.email);
   await page.goto(`/match/${matchId}/players?way=one-short`);
-  await expect(page.getByRole("button", { name: /^Find (1 player|available players)$/ })).toBeVisible();
-  await expect(page.getByRole("tablist", { name: "find-way" })).toHaveCount(0);
-  await expect(page.getByLabel("What do you need?")).toHaveCount(0);
-  await page.getByRole("button", { name: /^Find (1 player|available players)$/ }).click();
-  await expect(page.getByText("Imran Bowler").first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("radiogroup", { name: "Playing role" })).toBeVisible();
+  await expect(page.getByRole("tablist", { name: "Find players" })).toHaveCount(0);
+  await expect(need(page)).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "Available players" }).getByText("Imran Bowler")).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "How it works" }).click();
+  await expect(page.getByRole("dialog", { name: "How it works" })).not.toContainText("Auto invite");   // nothing that is switched off is advertised
 });

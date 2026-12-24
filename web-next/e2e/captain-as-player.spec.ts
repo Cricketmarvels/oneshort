@@ -43,18 +43,18 @@ test("captain's own match shows on the player side", async ({ page, request }) =
   await page.screenshot({ path: "e2e/out/cards-captain.png" });
   await findC.click();
   await expect(page).toHaveURL(/\/match\/[a-f0-9]{24}\/players(\?way=one-short)?$/);
-  await page.getByText("Find manually").click();   // the card opens "One Short?" on the test stack; the rest checks the manual search
-  // "How many" is a panel that opens and closes; it starts closed with a one-line summary
-  const howMany = page.getByRole("button", { name: /^How many/ });
-  await expect(howMany).toHaveAttribute("aria-expanded", "false");
-  await expect(howMany).toContainText("tap to change");
-  await expect(page.getByRole("button", { name: /^More / })).toHaveCount(0);
-  await howMany.click();
-  await expect(howMany).toHaveAttribute("aria-expanded", "true");
-  await expect(page.getByRole("button", { name: /^More / }).first()).toBeVisible();
+  // the card opens Auto invite on the test stack; "How many" is now the role buttons under the message box
+  const roles = page.getByRole("group", { name: "Add players by role" });
+  await expect(roles.getByRole("button", { name: "Add a bowler" })).toBeVisible();
+  await roles.getByRole("button", { name: "Add a bowler" }).click();
+  await roles.getByRole("button", { name: "One more bowler" }).click();
+  await expect(roles.getByRole("group", { name: "2 bowlers" })).toBeVisible();
   await page.screenshot({ path: "e2e/out/how-many-open.png" });
-  await howMany.click();
-  await expect(page.getByRole("button", { name: /^More / })).toHaveCount(0);
+  await roles.getByRole("button", { name: "One bowler fewer" }).click();
+  await roles.getByRole("button", { name: "One bowler fewer" }).click();
+  await expect(roles.getByRole("button", { name: "Add a bowler" })).toBeVisible();
+  await page.getByRole("tab", { name: "Browse players" }).click();
+  await expect(page.getByRole("radiogroup", { name: "Playing role" })).toBeVisible();
   await page.goBack();
   await page.getByRole("tab", { name: "Player", exact: true }).click();
   await page.getByRole("dialog", { name: "Find your rating out of 10" }).getByRole("button", { name: "Later" }).click();

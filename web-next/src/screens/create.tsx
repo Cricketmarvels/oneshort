@@ -21,7 +21,7 @@ export default function CreateScreen() {
   const play: Entry[] = captain
     ? [
         { icon: "calendar_add_on", title: "Create a match", sub: "Date, venue, format, squad size and a fee estimate", to: team ? `/match/new?team=${team}` : "/match/new" },
-        { icon: "person_search", title: "Find players for a match", sub: "Pick roles and a time; only available players show up", to: "/match/players" },
+        { icon: "person_search", title: "Find players for a match", sub: "Say who you need, or browse who is free", to: "/match/players" },
         ...(team ? [{ icon: "swords", title: "Challenge a team", sub: "Propose a date, venue and format", to: `/challenge/new?from=${team}` }] : []),
         { icon: "shield", title: team ? "Create another team" : "Create a team", sub: "You become the captain", to: "/team/new" },
       ]
