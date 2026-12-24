@@ -194,7 +194,7 @@ function Leaderboard({ category, setCategory, geo, city, captain, meId, onInvite
   return (
     <div>
       {board.isPending ? <Skeleton className="h-[104px] rounded-card" /> : you ? (
-        <button type="button" onClick={() => nav(`/player/${you.row.id}`)} aria-label={`Your rating: ${you.row.figure} ${you.row.unit}, number ${you.row.rank} of ${you.total}`} className="relative block w-full overflow-hidden rounded-card bg-ink p-4 text-left text-bg shadow-card transition-transform active:scale-[0.985]">
+        <button type="button" onClick={() => nav(`/player/${you.row.id}/rating`)} aria-label={`Your rating: ${you.row.figure} ${you.row.unit}, number ${you.row.rank} of ${you.total}`} className="relative block w-full overflow-hidden rounded-card bg-ink p-4 text-left text-bg shadow-card transition-transform active:scale-[0.985]">
           <div aria-hidden className="pointer-events-none absolute -right-8 -top-10 size-36 rounded-full bg-dot/25 blur-2xl" />
           <div className="relative flex items-center gap-3">
             <Avatar src={mediaUrl(you.row.image)} name={you.row.name} size={52} className="ring-2 ring-bg/30" />

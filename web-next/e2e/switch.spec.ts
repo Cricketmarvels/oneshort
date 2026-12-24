@@ -50,7 +50,7 @@ test("captain switches between captain hub and player side, and the choice stick
   await page.screenshot({ path: "e2e/out/switch-1-captain.png" });
 
   await page.getByRole("tab", { name: "Player" }).click();
-  await expect(page.getByText("You owe", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Your fees" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Leaderboard", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Teams", exact: true })).toHaveCount(0);
   await page.waitForTimeout(1000);
@@ -66,7 +66,7 @@ test("a player turns on captain tools from the switch", async ({ page }) => {
   await signIn(page, "arjun.rao@example.in");
   await page.waitForTimeout(1000);
   await page.screenshot({ path: "e2e/out/switch-0-player-landing.png" });
-  await expect(page.getByText("You owe", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Your fees" })).toBeVisible();
   await page.getByRole("tab", { name: "Captain hub" }).click();
   await expect(page.getByText("Lead your own side.")).toBeVisible();
   await page.waitForTimeout(1000);

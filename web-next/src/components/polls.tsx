@@ -6,8 +6,9 @@
 import type { S } from "@cm/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 
+import { PollIcon } from "@/components/dashboard/icons";
 import { Sheet } from "@/components/player-bits";
 import { Button, Card, Icon, Kicker, Muted, Skeleton, cx } from "@/components/ui";
 import { ApiError, api, errorText } from "@/lib/api";
@@ -139,43 +140,30 @@ export function PollSheet({ pollId, onClose }: { pollId: string | null; onClose:
   );
 }
 
-/** Captain hub: the team poll card. Lists open polls with the leading option; otherwise invites a first poll. */
+/** Captain hub: one compact card. No poll yet: "Create poll". Open polls: one row each with the leading answer. */
 export function CaptainPollCard({ onOpen }: { onOpen: (id: string) => void }) {
-  const nav = useNavigate();
   const polls = usePolls();
   const mine = (polls.data ?? []).filter((p) => p.can_manage);
   return (
-    <section className="mt-8" aria-label="Team poll">
-      <div className="mb-3 flex items-end justify-between"><h2 className="text-title">Team poll</h2>{mine.length ? <Button variant="ghost" size="sm" icon="add" onClick={() => nav("/poll/new")}>New poll</Button> : null}</div>
-      {polls.isPending ? <Skeleton className="h-28 rounded-card" /> : mine.length ? (
-        <div className="flex flex-col gap-3">
-          {mine.map((p) => {
-            const top = leading(p);
-            return (
-              <Card key={p.id} onClick={() => onOpen(p.id)} role="button" aria-label={`Poll: ${p.question}, ${p.team_name}`} className="p-4">
-                <div className="flex items-start gap-3">
-                  <span className="grid size-11 shrink-0 place-items-center rounded-full bg-accent-soft text-accent-deep"><Icon name="ballot" size={22} /></span>
-                  <div className="min-w-0 flex-1">
-                    <Kicker>{p.team_name}</Kicker>
-                    <div className="truncate text-lead font-semibold">{p.question}</div>
-                    <Muted className="text-small">{top ? `Leading: ${top.label} · ${plural(top.votes, "player")}` : "No answers yet"}</Muted>
-                  </div>
-                  <span className="text-right"><span className="block text-title tabular leading-none">{p.voted_count}/{p.member_count}</span><span className="block text-micro text-ink-2">answered</span></span>
-                </div>
-                <span aria-hidden className="mt-3 block h-1.5 overflow-hidden rounded-full bg-line"><span className="block h-full rounded-full bg-accent" style={{ width: `${(100 * p.voted_count) / Math.max(1, p.member_count)}%` }} /></span>
-              </Card>
-            );
-          })}
-        </div>
-      ) : (
-        <Card className="p-4">
-          <div className="flex items-center gap-4">
-            <span className="grid size-12 shrink-0 place-items-center rounded-full bg-accent-soft text-accent-deep"><Icon name="ballot" size={24} /></span>
-            <span className="min-w-0 flex-1"><span className="block text-lead font-semibold">Ask your team when to play</span><span className="block text-small text-ink-2">Offer two or more days and times. Players vote from a notification.</span></span>
-          </div>
-          <Button full variant="secondary" icon="add" className="mt-3" onClick={() => nav("/poll/new")}>Create a poll</Button>
-        </Card>
-      )}
+    <section aria-label="Team poll" className="d-card mt-4 px-4 py-1.5">
+      <div className="flex min-h-12 items-center gap-3">
+        <PollIcon size={22} className="shrink-0" />
+        <h2 className="font-ui min-w-0 flex-1 truncate text-[1.0625rem] font-semibold">Team poll</h2>
+        <Link to="/poll/new" className="d-link d-press shrink-0 whitespace-nowrap">{mine.length ? "New poll" : "Create poll"}<span aria-hidden className="text-[1.25rem] leading-none">+</span></Link>
+      </div>
+      {polls.isPending ? <Skeleton className="mb-2.5 h-10 rounded-xl" /> : mine.map((p) => {
+        const top = leading(p);
+        const closed = p.status === "closed";
+        return (
+          <button key={p.id} type="button" onClick={() => onOpen(p.id)} aria-label={`Poll: ${p.question}, ${p.team_name}`} className="d-press flex min-h-14 w-full items-center gap-3 border-t border-[var(--d-line)] py-2 text-left">
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[1rem] font-semibold">{p.question}</span>
+              <span className="d-sub block truncate !text-[0.875rem]">{top ? `${closed ? "Result" : "Leading"}: ${top.label} · ${plural(top.votes, "player")}` : "No answers yet"}</span>
+            </span>
+            <span className="shrink-0 text-[0.875rem] tabular-nums text-[var(--d-ink-2)]">{p.voted_count}/{p.member_count} answered</span>
+          </button>
+        );
+      })}
     </section>
   );
 }

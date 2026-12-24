@@ -1809,6 +1809,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/profiles/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A person's profile as player and captain (no contact details or location) */
+        get: operations["get_profile_api_v1_profiles__user_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/whatsapp/simulator/me": {
         parameters: {
             query?: never;
@@ -4488,6 +4505,27 @@ export interface components {
              */
             repeat_weeks: number;
         };
+        /** AvailabilityNext */
+        AvailabilityNext: {
+            /**
+             * Start At
+             * Format: date-time
+             */
+            start_at: string;
+            /**
+             * End At
+             * Format: date-time
+             */
+            end_at: string;
+            /** Timezone */
+            timezone: string;
+            /** Location Label */
+            location_label: string | null;
+            /** Max Travel Km */
+            max_travel_km: number | null;
+            /** Contribution */
+            contribution: string | null;
+        };
         /**
          * AvailabilityOut
          * @description Owner's own view. Includes the location because it is their own data.
@@ -4521,6 +4559,19 @@ export interface components {
             note: string | null;
             /** Visibility */
             visibility: string;
+        };
+        /** AvailabilitySlot */
+        AvailabilitySlot: {
+            /**
+             * Start At
+             * Format: date-time
+             */
+            start_at: string;
+            /**
+             * End At
+             * Format: date-time
+             */
+            end_at: string;
         };
         /**
          * AvailabilityStatus
@@ -4650,7 +4701,7 @@ export interface components {
              * @default profile
              * @enum {string}
              */
-            purpose: "profile" | "team" | "team_logo" | "team_cover" | "match" | "evidence";
+            purpose: "profile" | "profile_cover" | "team" | "team_logo" | "team_cover" | "match" | "evidence";
         };
         /** BowlingCareerIn */
         BowlingCareerIn: {
@@ -4750,10 +4801,91 @@ export interface components {
              */
             member_since: string;
         };
+        /** CaptainPart */
+        CaptainPart: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "recruiting" | "squad_complete" | "not_recruiting";
+            /** Teams */
+            teams: components["schemas"]["CaptainTeam"][];
+            next_match: components["schemas"]["MatchBrief"] | null;
+            /** Upcoming */
+            upcoming: components["schemas"]["MatchBrief"][];
+            /** Recent */
+            recent: components["schemas"]["CaptainRecent"][];
+            record: components["schemas"]["CaptainRecord"];
+        };
         /** CaptainProfileIn */
         CaptainProfileIn: {
             /** Bio */
             bio?: string | null;
+        };
+        /** CaptainRecent */
+        CaptainRecent: {
+            /** Match Id */
+            match_id: string;
+            /** Title */
+            title: string;
+            /** Team Name */
+            team_name: string;
+            /**
+             * Start At
+             * Format: date-time
+             */
+            start_at: string;
+            /** Result */
+            result: ("won" | "lost" | "tie" | "no_result") | null;
+            /** Opponent */
+            opponent: string | null;
+            /** Margin */
+            margin: string | null;
+        };
+        /** CaptainRecord */
+        CaptainRecord: {
+            /** Organised */
+            organised: number;
+            /** Completed */
+            completed: number;
+            /** Won */
+            won: number;
+            /** Lost */
+            lost: number;
+            /**
+             * Win Rate
+             * @description Won out of won + lost; None until 3 matches have such a result
+             */
+            win_rate: number | null;
+        };
+        /** CaptainTeam */
+        CaptainTeam: {
+            /** Id */
+            id: string;
+            /** Team Name */
+            team_name: string;
+            /** Logo */
+            logo: string | null;
+            /** Cover Image */
+            cover_image: string | null;
+            /** Area */
+            area: string | null;
+            /** City */
+            city: string | null;
+            /** Member Count */
+            member_count: number;
+            /** Formats */
+            formats: string[];
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "captain" | "co_captain";
+            /**
+             * My Membership
+             * @description The viewer's: captain | admin | member | invited | requested | None
+             */
+            my_membership: string | null;
         };
         /**
          * CareerIn
@@ -5122,6 +5254,13 @@ export interface components {
              * @description Test mode only: lets a tester log back in by email
              */
             password?: string | null;
+        };
+        /** Completion */
+        Completion: {
+            /** Percent */
+            percent: number;
+            /** Missing */
+            missing: components["schemas"]["MissingItem"][];
         };
         /** CompositionOut */
         CompositionOut: {
@@ -5763,6 +5902,7 @@ export interface components {
         Envelope_PostOut_: unknown;
         Envelope_PresenceStats_: unknown;
         Envelope_PrivacyRequestOut_: unknown;
+        Envelope_ProfileOut_: unknown;
         Envelope_RacketProfileOut_: unknown;
         Envelope_RatingCardOut_: unknown;
         Envelope_RatingOut_: unknown;
@@ -6694,6 +6834,48 @@ export interface components {
             /** Remarks */
             remarks?: string | null;
         };
+        /** MatchBrief */
+        MatchBrief: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Team Id */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+            /**
+             * Start At
+             * Format: date-time
+             */
+            start_at: string;
+            /** Timezone */
+            timezone: string;
+            /** Format */
+            format: string;
+            /**
+             * Ground
+             * @description Ground name; None for viewers who are not part of the match
+             */
+            ground: string | null;
+            /** Locality */
+            locality: string | null;
+            /** Fee Per Player Paise */
+            fee_per_player_paise: number | null;
+            /** Capacity */
+            capacity: number;
+            /** Confirmed */
+            confirmed: number;
+            /** Needs */
+            needs: components["schemas"]["RoleNeed"][];
+            /** Open To Outside */
+            open_to_outside: boolean;
+            /**
+             * Viewer State
+             * @enum {string}
+             */
+            viewer_state: "manager" | "in_squad" | "invited" | "requested" | "can_request" | "full" | "closed";
+        };
         /** MatchBriefOut */
         MatchBriefOut: {
             /** Id */
@@ -7015,6 +7197,21 @@ export interface components {
             whatsapp_7d: components["schemas"]["NamedCount"][];
             /** Push Devices */
             push_devices: number;
+        };
+        /** MissingItem */
+        MissingItem: {
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "photo" | "role" | "availability" | "cricheroes" | "whatsapp" | "cover";
+            /** Label */
+            label: string;
+            /**
+             * To
+             * @description App route where the owner can fix it
+             */
+            to: string;
         };
         /** ModerateRatingIn */
         ModerateRatingIn: {
@@ -8038,6 +8235,22 @@ export interface components {
             /** Responded At */
             responded_at: string | null;
         };
+        /** PlayedMatch */
+        PlayedMatch: {
+            /** Match Id */
+            match_id: string;
+            /** Title */
+            title: string;
+            /** Team Name */
+            team_name: string;
+            /**
+             * Start At
+             * Format: date-time
+             */
+            start_at: string;
+            /** Result */
+            result: ("won" | "lost" | "tie" | "no_result") | null;
+        };
         /** PlayerDashboardOut */
         PlayerDashboardOut: {
             /** Outstanding Paise */
@@ -8151,6 +8364,34 @@ export interface components {
             batting: components["schemas"]["BattingIn"] | null;
             bowling: components["schemas"]["BowlingIn"] | null;
             fielding: components["schemas"]["FieldingIn"];
+        };
+        /** PlayerPart */
+        PlayerPart: {
+            /** Primary Role */
+            primary_role: string | null;
+            /** Secondary Roles */
+            secondary_roles: string[];
+            /** Batting Style */
+            batting_style: string | null;
+            /** Bowling Style */
+            bowling_style: string | null;
+            /** Preferred Formats */
+            preferred_formats: string[];
+            /** Experience Years */
+            experience_years: number | null;
+            /** Bio */
+            bio: string | null;
+            /** Cricheroes Url */
+            cricheroes_url: string | null;
+            availability: components["schemas"]["ProfileAvailability"];
+            rating: components["schemas"]["ProfileRating"];
+            /** @description None until at least 3 matches have attendance marked */
+            reliability: components["schemas"]["ProfileReliability"] | null;
+            /** Teams */
+            teams: components["schemas"]["PlayerTeam"][];
+            /** Recent Matches */
+            recent_matches: components["schemas"]["PlayedMatch"][];
+            viewer: components["schemas"]["PlayerViewer"];
         };
         /** PlayerProfileIn */
         PlayerProfileIn: {
@@ -8571,6 +8812,32 @@ export interface components {
             /** Response Rate */
             response_rate?: number | null;
         };
+        /** PlayerTeam */
+        PlayerTeam: {
+            /** Id */
+            id: string;
+            /** Team Name */
+            team_name: string;
+            /** Logo */
+            logo: string | null;
+            /** Area */
+            area: string | null;
+            /** City */
+            city: string | null;
+            /**
+             * Member Role
+             * @description captain | admin (co-captain) | member
+             */
+            member_role: string;
+        };
+        /** PlayerViewer */
+        PlayerViewer: {
+            /**
+             * Can Invite
+             * @description The viewer runs an upcoming match with a place open and may invite them
+             */
+            can_invite: boolean;
+        };
         /**
          * PlayingRole
          * @enum {string}
@@ -8793,6 +9060,39 @@ export interface components {
             /** Resolved At */
             resolved_at: string | null;
         };
+        /** ProfileAvailability */
+        ProfileAvailability: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "available" | "unavailable";
+            /**
+             * Label
+             * @description 'Available today', 'Available Sunday', 'Available 3 Jan', 'Currently unavailable'
+             */
+            label: string;
+            next: components["schemas"]["AvailabilityNext"] | null;
+            /**
+             * Slots
+             * @description Upcoming available slots, soonest first (up to 7)
+             */
+            slots: components["schemas"]["AvailabilitySlot"][];
+        };
+        /** ProfileOut */
+        ProfileOut: {
+            user: components["schemas"]["ProfileUser"];
+            /** Is Self */
+            is_self: boolean;
+            /** Has Player */
+            has_player: boolean;
+            /** Has Captain */
+            has_captain: boolean;
+            /** @description Only on your own profile */
+            completion: components["schemas"]["Completion"] | null;
+            player: components["schemas"]["PlayerPart"] | null;
+            captain: components["schemas"]["CaptainPart"] | null;
+        };
         /**
          * ProfilePatchIn
          * @description Partial update of the player profile fields that live on the account.
@@ -8804,6 +9104,55 @@ export interface components {
             date_of_birth?: string | null;
             /** Playing Roles */
             playing_roles?: components["schemas"]["PlayingRole"][] | null;
+        };
+        /** ProfileRating */
+        ProfileRating: {
+            /**
+             * Overall
+             * @description Out of 10, the same number as the rating card
+             */
+            overall: number | null;
+            /**
+             * Source
+             * @description verified: has verified matches; assessed: captains or teammates rated them; self: only the player's own career answers; None: no rating yet
+             */
+            source: ("verified" | "assessed" | "self") | null;
+            /** Verified Matches */
+            verified_matches: number;
+            /** Captains */
+            captains: number;
+            /** Teammates */
+            teammates: number;
+        };
+        /** ProfileReliability */
+        ProfileReliability: {
+            /** Attended */
+            attended: number;
+            /** Marked */
+            marked: number;
+            /** Rate */
+            rate: number | null;
+        };
+        /** ProfileUser */
+        ProfileUser: {
+            /** Id */
+            id: string;
+            /** Full Name */
+            full_name: string;
+            /** Profile Image */
+            profile_image: string | null;
+            /** Cover Image */
+            cover_image: string | null;
+            /**
+             * Place
+             * @description Area or city as text. Never a map point
+             */
+            place: string | null;
+            /**
+             * Member Since
+             * Format: date-time
+             */
+            member_since: string;
         };
         /** ProposalEntry */
         ProposalEntry: {
@@ -9375,6 +9724,13 @@ export interface components {
          * @enum {string}
          */
         ResultType: "won" | "tied" | "no_result";
+        /** RoleNeed */
+        RoleNeed: {
+            /** Role */
+            role: string;
+            /** Count */
+            count: number;
+        };
         /** RosterEntry */
         RosterEntry: {
             user: components["schemas"]["PublicUserOut"];
@@ -10561,8 +10917,16 @@ export interface components {
             full_name?: string | null;
             /** Email */
             email?: string | null;
-            /** Profile Image */
+            /**
+             * Profile Image
+             * @description Uploaded photo; null removes it
+             */
             profile_image?: string | null;
+            /**
+             * Cover Image
+             * @description Uploaded cover photo (purpose profile_cover); omit to keep, null removes it
+             */
+            cover_image?: string | null;
             /** City */
             city?: string | null;
             /** Timezone */
@@ -10626,6 +10990,11 @@ export interface components {
             registration_completed_at?: string | null;
             /** Profile Image */
             profile_image: string | null;
+            /**
+             * Cover Image
+             * @description Wide photo behind the profile header
+             */
+            cover_image?: string | null;
             /** Roles */
             roles: string[];
             /** City */
@@ -20839,6 +21208,91 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope_PlayerPublicOut_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_profile_api_v1_profiles__user_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_ProfileOut_"];
                 };
             };
             /** @description Bad request */

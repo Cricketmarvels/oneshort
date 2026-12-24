@@ -29,6 +29,7 @@ from app.modules.presence.router import admin_router as presence_admin_router
 from app.modules.presence.router import router as presence_router
 from app.modules.privacy.router import admin_router as privacy_admin_router
 from app.modules.privacy.router import router as privacy_router
+from app.modules.profiles.router import router as profiles_router
 from app.modules.racket.router import router as racket_router
 from app.modules.ratings.router import router as ratings_router
 from app.modules.reports.router import router as reports_router
@@ -57,6 +58,7 @@ for r in (
     communities_router,
     blocks_router,
     players_router,
+    profiles_router,
     whatsapp_router,
     chat_router,
     racket_router,

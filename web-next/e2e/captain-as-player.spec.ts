@@ -34,7 +34,7 @@ test("captain's own match shows on the player side", async ({ page, request }) =
   await page.getByRole("button", { name: "Log in" }).click();
   // Captain hub: "Find players" replaces "My teams" and points at a match that's short
   await expect(page.getByText("My teams", { exact: true })).toHaveCount(0);
-  const findC = page.getByRole("link", { name: /^Find a player: \d+ short/ });
+  const findC = page.getByRole("region", { name: "Next match" }).getByRole("link", { name: /^Find (players|the last player)$/ });
   await expect(findC).toBeVisible({ timeout: 15_000 });
   // the seeded captain may have an old match with no result: put that pop-up off first, so it cannot open mid-test
   await page.getByRole("dialog", { name: "Add the match result" }).getByRole("button", { name: "Later" }).click({ timeout: 3000 }).catch(() => undefined);
@@ -63,7 +63,7 @@ test("captain's own match shows on the player side", async ({ page, request }) =
   await expect(page.getByRole("link", { name: /^Find a player: \d+ short/ })).toBeVisible({ timeout: 15_000 });
 
   await expect(page.getByRole("heading", { name: "Your matches" })).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText("Open match", { exact: true })).toBeVisible();          // Next game card points at a match
+  await expect(page.getByRole("region", { name: "Next game" }).getByRole("link", { name: /^View match/ })).toBeVisible();          // Next game card points at a match
   await page.waitForTimeout(600);
   await page.screenshot({ path: "e2e/out/player-your-matches.png", fullPage: true });
 

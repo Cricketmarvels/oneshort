@@ -15,7 +15,7 @@ from app.modules.audit.service import AuditService
 
 # collection → (audit entity type, media fields)
 MEDIA_FIELDS: dict[str, tuple[str, tuple[str, ...]]] = {
-    "users": ("user", ("profile_image",)),
+    "users": ("user", ("profile_image", "cover_image")),
     "teams": ("team", ("logo", "cover_image")),
     "matches": ("match", ("cover_image",)),
 }

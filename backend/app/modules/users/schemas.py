@@ -52,6 +52,7 @@ class UserOut(BaseModel):
         default=None, description="Set by the server once sign-up is finished; null means show registration"
     )
     profile_image: str | None
+    cover_image: str | None = Field(default=None, description="Wide photo behind the profile header")
     roles: list[str]
     city: str | None
     timezone: str
@@ -82,7 +83,10 @@ class PublicUserOut(BaseModel):
 class UpdateMeIn(StrictModel):
     full_name: Name | None = None
     email: EmailStr | None = None
-    profile_image: OwnMediaUrl | None = None
+    profile_image: OwnMediaUrl | None = Field(default=None, description="Uploaded photo; null removes it")
+    cover_image: OwnMediaUrl | None = Field(
+        default=None, description="Uploaded cover photo (purpose profile_cover); omit to keep, null removes it"
+    )
     city: ShortText | None = None
     timezone: Timezone | None = None
     notification_prefs: NotificationPrefs | None = None

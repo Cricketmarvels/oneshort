@@ -58,7 +58,7 @@ test("captain creates a poll, a team player answers from the notification, the c
   const card = cp.getByRole("region", { name: "Team poll" });
   await card.scrollIntoViewIfNeeded();
   await cp.screenshot({ path: "e2e/out/poll-1-captain-card.png" });
-  await card.getByRole("button", { name: "Create a poll" }).click();
+  await card.getByRole("link", { name: /Create poll/ }).click();
   await cp.waitForURL("**/poll/new");
   await expect(cp.getByRole("group", { name: "Option 1" })).toBeVisible();
   await expect(cp.getByRole("group", { name: "Option 2" })).toBeVisible();

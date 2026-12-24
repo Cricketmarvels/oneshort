@@ -9,6 +9,7 @@ import { Avatar, Button, Card, Icon, Kicker, Muted } from "@/components/ui";
 import { api, mediaUrl } from "@/lib/api";
 import { isAdmin, isCaptain, useAuth } from "@/lib/auth";
 import { roleLabel } from "@/lib/format";
+import { useView } from "@/lib/view";
 
 type Link = { icon: string; title: string; sub?: string; to: string };
 
@@ -38,6 +39,7 @@ function Group({ title, links }: { title: string; links: Link[] }) {
 export default function Me() {
   const nav = useNavigate();
   const { user, signOut } = useAuth();
+  const view = useView((x) => x.view);
   const rating = useQuery({ enabled: !!user, queryKey: ["rating", user?.id], queryFn: () => api<S<"PlayerRatingOut">>(`/ratings/players/${user!.id}`) });
   if (!user) return null;
   const captain = isCaptain(user);
@@ -45,7 +47,7 @@ export default function Me() {
   return (
     <Page>
       <Header title="You" kicker="Profile" />
-      <Card className="flex items-center gap-4" onClick={() => nav(`/player/${user.id}`)}>
+      <Card className="flex items-center gap-4" onClick={() => nav(`/${captain && view === "captain" ? "captain" : "player"}/${user.id}`)}>
         <Avatar src={mediaUrl(user.profile_image)} name={user.full_name} size={64} />
         <div className="min-w-0 flex-1">
           <div className="truncate text-title">{user.full_name}</div>

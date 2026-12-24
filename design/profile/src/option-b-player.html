@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=390,initial-scale=1"><title>Option B — Player</title>
+<style>
+@font-face{font-family:"Cormorant Garamond";font-weight:500;src:url("file:///Users/nitinkumar/cricketmarvels/platform/web-next/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-normal.woff2") format("woff2")}
+@font-face{font-family:"Cormorant Garamond";font-weight:600;src:url("file:///Users/nitinkumar/cricketmarvels/platform/web-next/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-600-normal.woff2") format("woff2")}
+@font-face{font-family:"Cormorant Garamond";font-weight:700;src:url("file:///Users/nitinkumar/cricketmarvels/platform/web-next/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-700-normal.woff2") format("woff2")}
+:root{--bg:#FAF8F2;--card:#FFFFFF;--bronze:#875326;--bronze-d:#63401F;--ink:#30231C;--ink2:#756B62;--line:#E8DED2;--green:#487437;--green-s:#EDF4E8;--tint:#F3E9DC;
+--serif:"Cormorant Garamond",Georgia,serif;--sans:-apple-system,"SF Pro Text","Helvetica Neue",Arial,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:390px;height:844px;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.35;-webkit-font-smoothing:antialiased;position:relative}
+.i{display:block;flex:none}
+.sb{height:44px;display:flex;justify-content:space-between;align-items:flex-end;padding:0 24px 9px 30px;font-weight:600;font-size:15px;letter-spacing:-.01em}
+.hd{height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 10px}
+.hd .btn{width:44px;height:44px;display:grid;place-items:center;color:var(--ink)}
+.wm{font-family:var(--serif);font-weight:700;font-size:27px;letter-spacing:-.01em;color:var(--ink);line-height:1}
+.wm b{color:var(--bronze);font-weight:700}
+.cta-bar{position:absolute;left:0;right:0;bottom:0;padding:12px 20px 30px;background:var(--bg)}
+.cta{height:54px;width:100%;border:0;border-radius:16px;background:var(--bronze);color:#fff;font:600 17px/1 var(--sans);letter-spacing:-.005em;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 1px 0 rgba(255,255,255,.18) inset,0 6px 16px rgba(99,64,31,.22)}
+.home{position:absolute;bottom:8px;left:50%;width:134px;height:5px;border-radius:3px;background:var(--ink);transform:translateX(-50%)}
+.avatar{border-radius:50%;background:#EADBC8;color:var(--bronze-d);display:grid;place-items:center;font-family:var(--serif);font-weight:600;position:relative;box-shadow:0 0 0 4px var(--bg),0 6px 18px rgba(48,35,28,.16)}
+.avatar::after{content:"";position:absolute;inset:5px;border-radius:50%;border:1px solid rgba(135,83,38,.45)}
+.avatar span{transform:translateY(-2%);letter-spacing:.02em}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--green);flex:none}
+.tile{flex:none;border-radius:10px;background:var(--bronze);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.tile small{font:600 11px/1 var(--sans);letter-spacing:.12em}
+.tile b{font:600 30px/1 var(--serif);margin-top:3px;font-variant-numeric:lining-nums}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px}
+.muted{color:var(--ink2)}
+
+.hero{position:relative;height:396px;color:#fff;overflow:hidden;background:#2a1f18}
+.hero .ph{position:absolute;inset:0;background-size:cover;filter:saturate(.8) sepia(.18) contrast(1.02)}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(26,18,13,.8) 0,rgba(26,18,13,.5) 20%,rgba(26,18,13,.06) 38%,rgba(26,18,13,.1) 50%,rgba(26,18,13,.93) 93%)}
+.hero>*{position:relative;z-index:1}
+.hero .ph{z-index:0}
+.hero .hd .btn{color:#fff;width:40px;height:40px;margin:0 4px;border-radius:50%;background:rgba(26,18,13,.38)}
+.hero .wm{color:#fff}.hero .wm b{color:#E2B98C}
+.who{position:absolute!important;left:20px;right:20px;bottom:48px;display:flex;align-items:flex-end;gap:14px}
+.who .avatar{width:60px;height:60px;font-size:25px;box-shadow:0 0 0 3px #FAF8F2}
+.who .avatar::after{inset:4px}
+.tag{font:700 11px/1 var(--sans);letter-spacing:.2em;color:#E2B98C}
+.who h1{font:800 32px/1.05 var(--sans);letter-spacing:-.028em;margin-top:6px}
+.meta{position:absolute!important;left:20px;right:20px;bottom:44px}
+.facts{position:relative;z-index:2;margin:-30px 16px 0;display:flex;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 26px rgba(48,35,28,.10)}
+.facts>div{flex:1;padding:12px 6px 12px 14px;min-width:0}
+.facts>div+div{border-left:1px solid var(--line)}
+.facts small{display:block;font:600 10.500px/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--ink2)}
+.facts b{display:block;font:700 17.500px/1.1 var(--sans);letter-spacing:-.02em;margin-top:7px;white-space:nowrap}
+.facts b i{font:500 12px/1 var(--sans);font-style:normal;color:var(--ink2);letter-spacing:0}
+.facts span{display:block;font-size:12px;color:var(--ink2);margin-top:3px;white-space:nowrap}
+.facts .ok{color:var(--green);font-weight:600}
+.sub{display:flex;align-items:center;gap:8px;margin:12px 20px 0;font-size:13.500px;color:var(--ink2)}
+.sub .pill{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:13px;background:var(--green-s);color:var(--green);font-weight:600;font-size:12.500px}
+.sub .pill .dot{width:7px;height:7px}
+.sub .sp{flex:1}
+.body{padding:0 16px}
+.chips{display:flex;gap:8px;margin-top:12px}
+.chip{flex:1;height:44px;display:flex;align-items:center;gap:8px;padding:0 12px;border-radius:12px;background:var(--tint);font:600 14px/1 var(--sans);color:var(--bronze-d)}
+h2{font:700 12px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--ink2);margin:16px 4px 8px;display:flex;justify-content:space-between}
+h2 em{font-style:normal;color:var(--bronze);letter-spacing:.04em;text-transform:none;font-size:13px}
+.m{padding:14px}
+.m .top{display:flex;align-items:center;gap:12px}
+.tile{background:var(--ink);width:52px;height:56px;border-radius:12px}
+.tile b{font:800 24px/1 var(--sans);letter-spacing:-.02em;margin-top:4px}
+.tile small{font-size:10.500px;color:#E2B98C}
+.m .tx{flex:1;min-width:0}
+.m .tx b{display:block;font:700 16.500px/1.2 var(--sans);letter-spacing:-.015em}
+.m .tx span{display:flex;align-items:center;gap:5px;font-size:13.500px;color:var(--ink2);margin-top:3px}
+.bar{display:flex;gap:3px;margin-top:14px}
+.bar i{flex:1;height:7px;border-radius:4px;background:#E9DCCB}
+.bar i.on{background:var(--bronze)}
+.cap{display:flex;justify-content:space-between;margin-top:7px;font-size:13px;color:var(--ink2)}
+.cap b{color:var(--bronze);font-weight:700}
+.need{display:flex;align-items:center;gap:10px;margin-top:12px;height:44px;padding:0 12px;border-radius:12px;background:var(--tint);color:var(--bronze-d);font:700 14.500px/1 var(--sans)}
+.need span{flex:1}
+.team{display:flex;align-items:center;gap:12px;margin-top:10px;height:60px;padding:0 12px 0 14px}
+.team .t{flex:1}.team .t b{display:block;font:700 16.500px/1.2 var(--sans);letter-spacing:-.015em}.team .t span{font-size:13px;color:var(--ink2)}
+.link{display:flex;align-items:center;gap:10px;height:50px;padding:0 12px 0 14px;margin-top:8px;font:600 15px/1 var(--sans)}
+.link span{flex:1}
+.cta{border-radius:14px;font-weight:700}
+</style></head><body>
+<div class="hero"><div class="ph" style="background-image:url('file:///Users/nitinkumar/cricketmarvels/platform/web-next/public/images/club-ground.jpg');background-position:6% 50%"></div>
+  <div class="sb"><span>9:41</span><svg width="68" height="14" viewBox="0 0 68 14" fill="currentColor"><rect x="0" y="9" width="3" height="4" rx=".8"/><rect x="5" y="6.500" width="3" height="6.500" rx=".8"/><rect x="10" y="3.500" width="3" height="9.500" rx=".8"/><rect x="15" y="1" width="3" height="12" rx=".8"/><path d="M31 3.200c2.300 0 4.400.9 6 2.400l-1.200 1.300A6.900 6.900 0 0 0 31 5a6.900 6.900 0 0 0-4.800 1.900L25 5.600a8.700 8.700 0 0 1 6-2.400zm0 3.600c1.400 0 2.600.5 3.600 1.400l-1.300 1.300a3.400 3.400 0 0 0-4.600 0l-1.300-1.300c1-.9 2.200-1.400 3.600-1.400zm0 3.400c.6 0 1.100.2 1.500.6L31 12.400l-1.500-1.600c.4-.4.900-.6 1.500-.6z"/><rect x="43.500" y="1.500" width="21" height="11" rx="3.200" fill="none" stroke="currentColor" opacity=".45"/><rect x="45.200" y="3.200" width="17.600" height="7.600" rx="1.800"/><rect x="65.500" y="5" width="1.800" height="4" rx=".9" opacity=".5"/></svg></div><div class="hd"><div class="btn" aria-label="Back"><svg class="i" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.60" stroke-linecap="round" stroke-linejoin="round" ><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg></div><div class="wm">OneShort<b>.</b></div><div class="btn" aria-label="Share"><svg class="i" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.60" stroke-linecap="round" stroke-linejoin="round" ><circle cx="17.5" cy="5.5" r="2.5"/><circle cx="6.5" cy="12" r="2.5"/><circle cx="17.5" cy="18.5" r="2.5"/><path d="M8.7 10.8l6.6-4.1M8.7 13.2l6.6 4.1"/></svg></div></div>
+  <div class="who"><div class="avatar"><span>KS</span></div><div><div class="tag">PLAYER</div><h1>Kabir Singh</h1></div></div>
+</div>
+<div class="facts"><div><small>Role</small><b>Fast bowler</b><span>Right-arm fast</span></div><div><small>Rating</small><b>7.4<i> /10</i></b><span>Self-assessed</span></div><div><small>Available</small><b>Sun 27</b><span class="ok">6 – 11 AM</span></div></div>
+<div class="sub"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.40" stroke-linecap="round" stroke-linejoin="round" ><path d="M12 21s-6.5-5.7-6.5-10.6a6.5 6.5 0 1 1 13 0C18.5 15.3 12 21 12 21z"/><circle cx="12" cy="10.4" r="2.2"/></svg>Noida, UP<span class="sp"></span><span class="pill"><i class="dot"></i>Available Sunday</span></div>
+<div class="body">
+  <div class="chips"><div class="chip"><svg class="i" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.92" stroke-linecap="round" stroke-linejoin="round" ><circle cx="12" cy="12" r="9"/><path d="M5.6 14.6l9-9"/><path d="M9.4 18.4l9-9"/><path d="M7.9 16.1l8.2-8.2" stroke-dasharray="0.2 2.3"/></svg>Right-arm fast</div><div class="chip"><svg class="i" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.92" stroke-linecap="round" stroke-linejoin="round" ><path d="M19.5 4.5l-3.6 3.6"/><path d="M14.5 7.1l2.4 2.4a1 1 0 0 1 0 1.4l-8.2 8.2a1 1 0 0 1-1.4 0l-2.4-2.4a1 1 0 0 1 0-1.4l8.2-8.2a1 1 0 0 1 1.4 0z"/></svg>Right-hand bat</div></div>
+  <h2>Availability</h2>
+  <div class="card m"><div class="top"><div class="tile"><small>SUN</small><b>27</b></div><div class="tx"><b>Sunday morning · 6:00 – 11:00 AM</b><span><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.40" stroke-linecap="round" stroke-linejoin="round" ><path d="M12 21s-6.5-5.7-6.5-10.6a6.5 6.5 0 1 1 13 0C18.5 15.3 12 21 12 21z"/><circle cx="12" cy="10.4" r="2.2"/></svg>Within 10 km of Sector 150</span></div></div></div>
+  <div class="card link"><svg class="i" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.92" stroke-linecap="round" stroke-linejoin="round" ><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>View CricHeroes profile</span><svg class="i" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.13" stroke-linecap="round" stroke-linejoin="round" ><path d="M9 5l7 7-7 7"/></svg></div>
+</div><div class="cta-bar"><button class="cta">Invite to match<svg class="i" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.92" stroke-linecap="round" stroke-linejoin="round" ><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></button></div><div class="home"></div></body></html>

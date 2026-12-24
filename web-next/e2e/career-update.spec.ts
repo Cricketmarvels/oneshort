@@ -82,7 +82,8 @@ test("an already-rated player is asked only the new questions and the rating upd
   expect(after.career.catches).toBe(34);
   expect(after.career.matches).toBe(60);
   await page.getByRole("button", { name: "Back to home" }).click();
-  await expect(page.getByText(/· rated \d\.\d \/ 10/)).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /^Hi, / })).toBeVisible();   // the rating now lives on the profile, not beside the name
+  await expect(page.getByRole("button", { name: "Find your rating out of 10" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Update your rating" })).toHaveCount(0);
   await expect(popup).toHaveCount(0);
   expect(errors).toEqual([]);

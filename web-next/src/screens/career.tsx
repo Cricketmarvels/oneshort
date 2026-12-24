@@ -69,7 +69,7 @@ export default function CareerScreen() {
   const leave = () => nav("/", { replace: true });
 
   if (save.isPending) return <Stage><Checking /></Stage>;
-  if (save.isSuccess) return <Stage><Reveal r={save.data} onDone={leave} onProfile={() => nav(`/player/${user.id}`, { replace: true })} /></Stage>;
+  if (save.isSuccess) return <Stage><Reveal r={save.data} onDone={leave} onProfile={() => nav(`/player/${user.id}/rating`, { replace: true })} /></Stage>;
 
   const optional = !["role", "years", "matches"].includes(step);
   const skipLabel = fresh && last ? "Not sure, update my rating" : "Not sure, skip it";
@@ -423,7 +423,7 @@ function Reveal({ r, onDone, onProfile }: { r: Starting; onDone: () => void; onP
         </motion.section>
       </div>
       <Muted className="mt-4 text-center">5.5 is a typical club player. Your rating moves from here as captains and teammates rate you and your matches are verified. Leaderboards count verified matches only.</Muted>
-      <div className="mt-5 flex flex-col gap-1"><Button size="lg" full onClick={onProfile}>See my profile</Button><Button variant="ghost" full onClick={onDone}>Back to home</Button></div>
+      <div className="mt-5 flex flex-col gap-1"><Button size="lg" full onClick={onProfile}>See my rating and stats</Button><Button variant="ghost" full onClick={onDone}>Back to home</Button></div>
     </div>
   );
 }

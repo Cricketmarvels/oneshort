@@ -21,7 +21,9 @@ async def upload_image(
     user: UserDep,
     c: ContainerDep,
     file: Annotated[UploadFile, File()],
-    purpose: Annotated[Literal["profile", "team", "team_logo", "team_cover", "match", "evidence"], Form()] = "profile",
+    purpose: Annotated[
+        Literal["profile", "profile_cover", "team", "team_logo", "team_cover", "match", "evidence"], Form()
+    ] = "profile",
 ) -> Envelope[UploadOut]:
     content = await file.read(c.settings.max_upload_bytes + 1)
     ext = validate_image(content, file.content_type or "", c.settings.max_upload_bytes)

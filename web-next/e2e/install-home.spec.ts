@@ -25,11 +25,11 @@ test("Get the app is the last card on home", async ({ page, request }) => {
 
   const card = page.getByLabel("Install OneShort");
   await expect(card).toBeVisible();
-  await expect(page.getByText(/You owe/).first()).toBeVisible();
+  await expect(page.getByRole("region", { name: "Your fees" })).toBeVisible();
   // nothing on home comes after it, and it is below the Player/Captain switch and the home cards
   expect(await card.evaluate((el) => el.nextElementSibling === null)).toBe(true);
   const cardTop = (await card.boundingBox())!.y;
-  expect((await page.getByText(/You owe/).first().boundingBox())!.y).toBeLessThan(cardTop);
+  expect((await page.getByRole("region", { name: "Your fees" }).boundingBox())!.y).toBeLessThan(cardTop);
   await card.scrollIntoViewIfNeeded();
   await page.screenshot({ path: "e2e/out/install-bottom.png" });
 });

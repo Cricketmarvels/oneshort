@@ -38,7 +38,7 @@ const saved = (page: Page) => page.evaluate((k) => JSON.parse(localStorage.getIt
 test("home is kept for a quick reopen, refreshed on open, and wiped on log out", async ({ page, request }) => {
   const u = await newUser(request, "Cache Keeper");
   await logIn(page, u.email);
-  await expect(page.getByText(/You owe/).first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("region", { name: "Your fees" })).toBeVisible({ timeout: 15_000 });
   await expect.poll(async () => (await saved(page))?.uid, { timeout: 5_000 }).toBe(u.id);
   expect((await saved(page))!.state.queries.some((q) => q.queryKey[0] === "home")).toBe(true);
 
@@ -46,7 +46,7 @@ test("home is kept for a quick reopen, refreshed on open, and wiped on log out",
   const asked = page.waitForRequest((r) => r.url().endsWith("/api/v1/home"));
   await page.reload();
   await asked;
-  await expect(page.getByText(/You owe/).first()).toBeVisible();
+  await expect(page.getByRole("region", { name: "Your fees" })).toBeVisible();
 
   await page.goto("/me");
   await page.getByRole("button", { name: "Log out" }).click();

@@ -1,11 +1,13 @@
 /** Profile: photo, the details captains see, home area, teams, notification choices, blocked people, account links. */
 import type { S } from "@cm/shared";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 
 import { ConfirmSheet, LinkRow, Notice, RowList, Section, StickyAction, profileBody, readLocation, uploadImage } from "@/components/account-bits";
 import { Reveal } from "@/components/motion";
+import { ProfileAvatar, ProfileCover } from "@/components/profile/cover";
+import { CropSheet, type CropShape } from "@/components/profile/crop";
 import { STYLE_LABEL } from "@/components/player-bits";
 import { Header } from "@/components/shell";
 import { Crest } from "@/components/team-bits";
@@ -54,6 +56,7 @@ const draftOf = (u: S<"UserOut"> | null, p: Self | undefined): Draft => ({
 export default function Profile() {
   const nav = useNavigate();
   const { user, reload, signOut } = useAuth();
+  const qc = useQueryClient();
   const prof = useQuery({ queryKey: ["player", "me"], queryFn: () => api<Self>("/players/me"), retry: (n, e) => errorCode(e) !== "NOT_FOUND" && n < 2 });
   const teams = useQuery({ queryKey: ["teams", "member"], queryFn: () => api<{ data: S<"TeamOut">[] }>("/teams", { query: { scope: "member" } }) });
   const blocks = useQuery({ queryKey: ["blocks"], queryFn: () => api<S<"BlockedUserOut">[]>("/users/me/blocks") });
@@ -64,7 +67,8 @@ export default function Profile() {
 
   const [d, setD] = useState<Draft>(() => draftOf(user, prof.data));
   const loaded = useRef(false);
-  useEffect(() => { if (!loaded.current && (prof.data || prof.isError)) { loaded.current = true; setD(draftOf(user, prof.data)); } }, [prof.data, prof.isError, user]);
+  const [ready, setReady] = useState(false);
+  useEffect(() => { if (!loaded.current && (prof.data || prof.isError)) { loaded.current = true; setReady(true); setD(draftOf(user, prof.data)); } }, [prof.data, prof.isError, user]);
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }));
 
   const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
@@ -93,20 +97,41 @@ export default function Profile() {
       });
     },
     onSuccess: async () => {
-      await Promise.all([prof.refetch(), reload()]); loaded.current = false;
+      await Promise.all([prof.refetch(), reload()]); loaded.current = false; void qc.invalidateQueries({ queryKey: ["profile"] });
       flash("ok", needsNumber ? "Profile saved. One step left: add your WhatsApp number at the top of this page." : "Profile saved.");
     },
     onError: (e) => flash("bad", errorText(e)),
   });
 
-  // Photo
+  // Photographs: pick, frame on this device, then upload
   const fileRef = useRef<HTMLInputElement>(null);
+  const picking = useRef<CropShape>("avatar");
+  const [crop, setCrop] = useState<{ file: File; shape: CropShape } | null>(null);
+  const [cropErr, setCropErr] = useState<string | null>(null);
+  const pick = (shape: CropShape) => { picking.current = shape; setCropErr(null); fileRef.current?.click(); };
   const photo = useMutation({
     mutationFn: async (file: File | null) => { const url = file ? await uploadImage(file) : null; await api("/users/me", { method: "PUT", body: { profile_image: url } }); },
-    onSuccess: () => void reload(),
-    onError: (e) => flash("bad", `Photo: ${errorText(e)}`),
+    onSuccess: () => { setCrop(null); void reload(); void qc.invalidateQueries({ queryKey: ["profile"] }); },
+    onError: (e) => (crop ? setCropErr(errorText(e)) : flash("bad", `Photo: ${errorText(e)}`)),
   });
-
+  const cover = useMutation({
+    mutationFn: async (file: File | null) => { const url = file ? await uploadImage(file, "profile_cover") : null; await api("/users/me", { method: "PUT", body: { cover_image: url } }); },
+    onSuccess: () => { setCrop(null); void reload(); void qc.invalidateQueries({ queryKey: ["profile"] }); },
+    onError: (e) => (crop ? setCropErr(errorText(e)) : flash("bad", `Cover: ${errorText(e)}`)),
+  });
+  // Sections open one at a time; a completion hint opens the section that holds the missing detail
+  const [open, setOpen] = useState<string | null>("personal");
+  const openFor = (key: string) => { if (key === "photo") pick("avatar"); else if (key === "cover") pick("cover"); else { setOpen(key === "role" ? "cricket" : key === "cricheroes" ? "links" : "personal"); document.getElementById(`fold-${key === "role" ? "cricket" : key === "cricheroes" ? "links" : "personal"}`)?.scrollIntoView({ behavior: "smooth", block: "start" }); } };
+  const mine = useQuery({ enabled: !!user, queryKey: ["profile", user?.id], queryFn: () => api<S<"ProfileOut">>(`/profiles/${user!.id}`) });
+  const todo = mine.data?.completion && mine.data.completion.percent < 100 ? mine.data.completion : null;
+  // Unsaved changes: say so, and warn before the tab is closed
+  const dirty = ready && JSON.stringify(d) !== JSON.stringify(draftOf(user, prof.data));
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
   // Home area
   const area = useMutation({
     mutationFn: async () => { const loc = await readLocation(); await api("/players/me", { method: "PUT", body: profileBody(prof.data, { home_location: loc }) }); },
@@ -155,34 +180,56 @@ export default function Profile() {
       <Header back title="Profile" kicker="You" />
 
       <Reveal>
-        <Card className="flex flex-col items-center gap-3 text-center">
+        <section aria-label="Photographs" className="profile overflow-hidden rounded-card bg-surface hairline shadow-card">
           <div className="relative">
-            <Avatar src={mediaUrl(user.profile_image)} name={user.full_name} size={104} />
-            <button type="button" aria-label="Change profile photo" onClick={() => fileRef.current?.click()} disabled={photo.isPending}
-              className="absolute -bottom-1 -right-1 grid size-11 place-items-center rounded-full bg-accent text-on-accent shadow-card ring-4 ring-surface">
-              {photo.isPending ? <span className="size-4 rounded-full border-2 border-current border-r-transparent animate-spin" /> : <Icon name="photo_camera" size={20} />}
-            </button>
-            <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/heic" className="sr-only" tabIndex={-1}
-              onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) photo.mutate(f); }} />
+            <ProfileCover src={user.cover_image} seed={user.id} className="h-[168px]" />
+            <div className="absolute right-3 top-3 flex gap-2">
+              {user.cover_image ? <button type="button" onClick={() => cover.mutate(null)} disabled={cover.isPending} className="min-h-11 rounded-full bg-surface/90 px-3.5 text-small font-semibold text-ink shadow-card backdrop-blur">Remove</button> : null}
+              <button type="button" onClick={() => pick("cover")} disabled={cover.isPending} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-surface/90 px-3.5 text-small font-semibold text-ink shadow-card backdrop-blur"><Icon name="image" size={18} />{user.cover_image ? "Change cover" : "Add cover"}</button>
+            </div>
           </div>
-          <div>
+          <div className="-mt-[52px] flex items-end gap-4 px-5">
+            <span className="relative">
+              <ProfileAvatar src={user.profile_image} name={user.full_name} size={104} />
+              <button type="button" aria-label="Change profile photograph" onClick={() => pick("avatar")} disabled={photo.isPending}
+                className="absolute -bottom-0.5 -right-0.5 grid size-11 place-items-center rounded-full bg-accent text-on-accent shadow-card ring-4 ring-surface">
+                {photo.isPending ? <span className="size-4 rounded-full border-2 border-current border-r-transparent animate-spin" /> : <Icon name="photo_camera" size={20} />}
+              </button>
+            </span>
+            {user.profile_image ? <button type="button" onClick={() => photo.mutate(null)} disabled={photo.isPending} className="mb-1 min-h-11 text-small font-semibold text-accent-deep underline underline-offset-4">Remove photo</button> : null}
+          </div>
+          <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" tabIndex={-1}
+            onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) setCrop({ file: f, shape: picking.current }); }} />
+          <div className="px-5 pb-5 pt-3">
             <h1 className="text-display">{user.full_name}</h1>
             <Muted>{[prof.data?.locality, user.city].filter(Boolean).join(", ") || "Add your area below"}{prof.data ? ` · ${roleLabel(prof.data.primary_role)}` : ""}</Muted>
+            <Button className="mt-3" size="sm" variant="secondary" icon="visibility" onClick={() => nav(`/player/${user.id}`)}>View my profile</Button>
           </div>
-          <div className="flex flex-wrap justify-center gap-2">
-            <Button size="sm" variant="secondary" icon="image" onClick={() => fileRef.current?.click()}>{user.profile_image ? "Change photo" : "Add photo"}</Button>
-            {user.profile_image ? <Button size="sm" variant="ghost" onClick={() => photo.mutate(null)}>Remove</Button> : null}
-          </div>
-          <Button size="sm" variant="primary" icon="trophy" onClick={() => nav(`/player/${user.id}`)}>View my rating & stats</Button>
-        </Card>
+        </section>
       </Reveal>
+      <CropSheet file={crop?.file ?? null} shape={crop?.shape ?? "avatar"} busy={photo.isPending || cover.isPending} error={cropErr}
+        onClose={() => { setCrop(null); setCropErr(null); }} onDone={(f) => (crop?.shape === "cover" ? cover.mutate(f) : photo.mutate(f))} />
+      {todo ? (
+        <Reveal>
+          <section aria-label="Profile completion" className="mt-4 rounded-card bg-accent-soft p-4">
+            <div className="flex items-center justify-between gap-3"><span className="text-body font-semibold">Profile {todo.percent}% complete</span><span className="text-micro text-ink-2">{todo.missing.length} left</span></div>
+            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface"><div className="h-full rounded-full bg-accent transition-[width] duration-500" style={{ width: `${todo.percent}%` }} /></div>
+            <ul className="mt-2">
+              {todo.missing.slice(0, 3).map((m) => (
+                <li key={m.key}><button type="button" onClick={() => (m.to === "/profile" ? openFor(m.key) : nav(m.to))} className="flex min-h-11 w-full items-center gap-2 text-left text-small text-ink"><Icon name="add_circle" size={18} className="text-accent" />{m.label}</button></li>
+              ))}
+            </ul>
+          </section>
+        </Reveal>
+      ) : null}
 
       {msg ? <div className="mt-4"><Notice tone={msg.tone} role={msg.tone === "bad" ? "alert" : "status"}>{msg.text}</Notice></div> : null}
 
       <div className="mt-8 space-y-9">
         <Section kicker="What captains see" title="About you">
           {prof.isPending ? <Skeleton className="h-64" /> : (
-            <Card className="space-y-5">
+            <div className="space-y-3">
+              <Fold id="personal" title="Personal details" sub="Name, area and WhatsApp number" open={open} onToggle={setOpen}>
               {user.phone_verified || canAddNumber ? (
                 <div className="rounded-2xl bg-surface-2 p-4" role="group" aria-label="WhatsApp number">
                   <div className="flex items-start gap-3">
@@ -204,6 +251,8 @@ export default function Profile() {
                 <Field label="City" value={d.city} onChange={(e) => set("city", e.target.value)} autoComplete="address-level2" maxLength={80} />
               </div>
 
+              </Fold>
+              <Fold id="cricket" title="Cricket identity" sub="Role, batting and bowling" open={open} onToggle={setOpen}>
               <fieldset>
                 <legend className="text-small font-semibold text-ink-2">Main role</legend>
                 <div className="mt-2 flex flex-wrap gap-2">
@@ -234,6 +283,9 @@ export default function Profile() {
               </label>
               <Field label="Years playing" type="text" inputMode="numeric" pattern="[0-9]*" value={d.years} onChange={(e) => set("years", e.target.value.replace(/\D/g, "").slice(0, 2))} error={yearsErr} />
 
+              </Fold>
+              <Fold id="prefs" title="Playing preferences" sub="Formats, days and time of day" open={open} onToggle={setOpen}>
+                <LinkRowInline to="/availability" label="Set the days you can play" />
               <fieldset>
                 <legend className="text-small font-semibold text-ink-2">Formats you like</legend>
                 <div className="mt-2 flex flex-wrap gap-2">{FORMATS.map((f) => <Chip key={f} on={d.formats.includes(f)} onClick={() => set("formats", toggle(d.formats, f))}>{f === "OTHER" ? "Other" : f}</Chip>)}</div>
@@ -247,10 +299,14 @@ export default function Profile() {
                 <div className="mt-2 flex flex-wrap gap-2">{TIMES.map((x) => <Chip key={x.v} on={d.timing.includes(x.v)} onClick={() => set("timing", toggle(d.timing, x.v))}>{x.l}</Chip>)}</div>
               </fieldset>
 
+              </Fold>
+              <Fold id="links" title="About you and other profiles" sub="A line about you, past teams, CricHeroes" open={open} onToggle={setOpen}>
               <TextArea label="About me" hint="A line or two captains will read." value={d.bio} onChange={(e) => set("bio", e.target.value)} maxLength={500} rows={3} />
               <Field label="Previous teams" hint="Separate with commas" value={d.previous} onChange={(e) => set("previous", e.target.value)} maxLength={400} />
               <Field label="CricHeroes profile link" type="url" inputMode="url" autoComplete="url" placeholder="https://cricheroes.com/player-profile/…" value={d.cricheroes} onChange={(e) => set("cricheroes", e.target.value)} leading="link" />
 
+              </Fold>
+              <Fold id="privacy" title="Privacy and visibility" sub="Who can find you" open={open} onToggle={setOpen}>
               <div className="flex items-center gap-3 rounded-2xl bg-surface-2 px-4 py-3">
                 <div className="min-w-0 flex-1">
                   <div className="text-body font-semibold">Captains can find me</div>
@@ -258,10 +314,13 @@ export default function Profile() {
                 </div>
                 <Switch label="Captains can find me" checked={d.discoverable} onChange={(v) => set("discoverable", v)} />
               </div>
-            </Card>
+                <p className="text-micro text-ink-2">Your number, email and exact location are never shown on your profile. <button type="button" className="underline" onClick={() => nav("/privacy")}>Privacy and data</button></p>
+              </Fold>
+            </div>
           )}
           <StickyAction>
-            <Button size="lg" full icon="check" loading={save.isPending} disabled={!!nameErr || !!yearsErr || prof.isPending} onClick={() => save.mutate()}>Save profile</Button>
+            {dirty ? <p className="mb-2 text-center text-micro text-ink-2" role="status">You have changes that are not saved yet.</p> : null}
+            <Button size="lg" full icon="check" loading={save.isPending} disabled={!dirty || !!nameErr || !!yearsErr || prof.isPending} onClick={() => save.mutate()}>{dirty ? "Save changes" : "Saved"}</Button>
           </StickyAction>
         </Section>
 
@@ -369,4 +428,25 @@ export default function Profile() {
       <ConfirmSheet open={confirmOut} onClose={() => setConfirmOut(false)} title="Log out?" body="You'll need to sign in again on this device." confirm="Log out" onConfirm={() => { setConfirmOut(false); void signOut(); }} />
     </div>
   );
+}
+
+/** One section of the profile form. Sections open one at a time so the page is never one long form. */
+function Fold({ id, title, sub, open, onToggle, children }: { id: string; title: string; sub: string; open: string | null; onToggle: (id: string | null) => void; children: React.ReactNode }) {
+  const on = open === id;
+  return (
+    <section id={`fold-${id}`} className="scroll-mt-4 overflow-hidden rounded-card bg-surface hairline shadow-card">
+      <h3>
+        <button type="button" aria-expanded={on} aria-controls={`fold-${id}-body`} onClick={() => onToggle(on ? null : id)} className="flex min-h-16 w-full items-center gap-3 px-5 py-3 text-left">
+          <span className="min-w-0 flex-1"><span className="block text-title">{title}</span><span className="block text-small text-ink-2">{sub}</span></span>
+          <Icon name="expand_more" size={24} className={`text-muted transition-transform duration-300 ${on ? "rotate-180" : ""}`} />
+        </button>
+      </h3>
+      <div id={`fold-${id}-body`} hidden={!on} className="space-y-5 border-t border-line px-5 pb-5 pt-4">{children}</div>
+    </section>
+  );
+}
+
+function LinkRowInline({ to, label }: { to: string; label: string }) {
+  const nav = useNavigate();
+  return <button type="button" onClick={() => nav(to)} className="flex min-h-12 w-full items-center gap-3 rounded-2xl bg-surface-2 px-4 text-left text-body font-semibold"><Icon name="event_available" size={20} className="text-accent" /><span className="flex-1">{label}</span><Icon name="chevron_right" size={20} className="text-muted" /></button>;
 }

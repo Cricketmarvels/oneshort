@@ -105,7 +105,7 @@ export default function TeamScreen() {
                 </div>
               </div>
               <div className="mt-4 flex items-center justify-between gap-3 border-t border-white/15 pt-3">
-                <button type="button" onClick={() => nav(`/player/${d.captain.id}`)} className="flex min-h-9 min-w-0 flex-1 items-center gap-2 text-left">
+                <button type="button" onClick={() => nav(`/captain/${d.captain.id}`)} className="flex min-h-9 min-w-0 flex-1 items-center gap-2 text-left">
                   <Icon name="shield_person" size={18} className="shrink-0 opacity-70" />
                   <span className="min-w-0"><span className="block text-[10px] font-semibold uppercase leading-4 tracking-[0.14em] opacity-60">Captain</span><span className="block truncate text-small font-semibold">{d.captain.full_name}</span></span>
                 </button>

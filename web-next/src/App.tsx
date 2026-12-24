@@ -32,7 +32,8 @@ const S = {
   NewTeam: lazy(() => import("./screens/teams/new")),
   Players: lazy(() => import("./screens/players/find")),
   FindNearby: lazy(() => import("./screens/players/find").then((x) => ({ default: x.FindNearbyScreen }))),
-  Player: lazy(() => import("./screens/players/detail")),
+  Profile2: lazy(() => import("./screens/profile")),
+  PlayerRating: lazy(() => import("./screens/players/detail")),
   Notifications: lazy(() => import("./screens/notifications")),
   Me: lazy(() => import("./screens/me")),
   Legal: lazy(() => import("./screens/legal")),
@@ -178,7 +179,9 @@ export default function App() {
             <Route path="/team/:id" element={<S.Team />} />
             <Route path="/players" element={<S.Players />} />
             <Route path="/find-players" element={<S.FindNearby />} />
-            <Route path="/player/:id" element={<S.Player />} />
+            <Route path="/player/:id/rating" element={<S.PlayerRating />} />
+            <Route path="/player/:id" element={<S.Profile2 view="player" />} />
+            <Route path="/captain/:id" element={<S.Profile2 view="captain" />} />
             <Route path="/notifications" element={<S.Notifications />} />
             <Route path="/me" element={<S.Me />} />
             <Route path="/community" element={<S.Communities />} />

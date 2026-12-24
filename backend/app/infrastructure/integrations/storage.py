@@ -32,7 +32,15 @@ def validate_image(content: bytes, content_type: str, max_bytes: int) -> str:
 
 
 # Longest edge per purpose (px). Re-encoding also strips EXIF/GPS metadata and neutralises polyglot files.
-MAX_EDGE = {"profile": 800, "team_logo": 600, "team": 600, "team_cover": 1800, "match": 1800, "evidence": 2000}
+MAX_EDGE = {
+    "profile": 800,
+    "profile_cover": 1800,
+    "team_logo": 600,
+    "team": 600,
+    "team_cover": 1800,
+    "match": 1800,
+    "evidence": 2000,
+}
 Image.MAX_IMAGE_PIXELS = 40_000_000  # refuse decompression bombs
 
 

@@ -49,10 +49,9 @@ test("captain finds a player, sends a request and chats; the player replies and 
   await login(page, "rahul.menon@example.in");
   await expect(page.getByRole("tab", { name: "Captain hub", exact: true })).toBeVisible({ timeout: 15_000 });
   // the two cards no longer do the same thing
-  const nextCard = page.getByRole("link", { name: /Next match/ });
-  await expect(nextCard).toContainText("Open match");
-  await expect(nextCard).not.toContainText("short");
-  await expect(page.getByRole("link", { name: /^Find a player:/ }).first()).toContainText("short");
+  const nextCard = page.getByRole("region", { name: "Next match" });
+  await expect(nextCard.getByRole("link", { name: /^Open match:/ })).toBeVisible();
+  await expect(nextCard.getByRole("link", { name: /^(Find players|Find the last player|View search progress|Manage squad|View match)$/ })).toBeVisible();
   await page.waitForTimeout(600);
   await page.screenshot({ path: "e2e/out/find-1-home.png" });
 

@@ -179,3 +179,53 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+
+/* Profile experience (/player/:id, /captain/:id): the warmer bronze of the profile reference, white cards, and a
+   clean sans for supporting lines under the serif names. Scoped so the rest of the app is untouched. */
+.profile {
+  --accent: #875326; --accent-deep: #63401f; --accent-soft: #f4ece2; --on-accent: #fffdf9;
+  --ink: #30231c; --ink-2: #756b62; --muted: #9a9087; --line: #e8ded2; --line-strong: #d8cab9;
+  --surface: #ffffff; --surface-2: #f6f1ea; --ok: #487437; --ok-soft: #edf4e8; --warn: #a76416; --bad: #b42318;
+  --shadow: 0 1px 2px rgb(48 35 28 / 0.04), 0 12px 28px -20px rgb(48 35 28 / 0.28);
+  color: var(--ink);
+}
+.font-ui { font-family: ui-sans-serif, system-ui, -apple-system, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; letter-spacing: -0.006em; font-feature-settings: "kern", "liga", "lnum"; }
+.profile .p-name { font-family: var(--font-serif); font-weight: 600; font-size: clamp(1.9rem, 8.6vw, 2.25rem); line-height: 1.04; letter-spacing: -0.012em; overflow-wrap: anywhere; }
+.profile .p-h2 { font-family: var(--font-serif); font-weight: 600; font-size: 1.5rem; line-height: 1.15; letter-spacing: -0.006em; }
+.profile .p-h3 { font-family: var(--font-serif); font-weight: 600; font-size: 1.3125rem; line-height: 1.15; }
+.profile .p-body { font-size: 0.9375rem; line-height: 1.4; }
+.profile .p-sub { font-size: 0.875rem; line-height: 1.4; color: var(--ink-2); }
+.profile .p-label { font-size: 0.75rem; line-height: 1.2; letter-spacing: 0.16em; text-transform: uppercase; font-weight: 600; }
+.profile .p-card { background: var(--surface); border-radius: 16px; box-shadow: inset 0 0 0 1px var(--line), var(--shadow); }
+.profile .p-press { transition: transform 0.18s var(--ease-out-soft), background-color 0.18s; }
+.profile .p-press:active { transform: scale(0.985); }
+@keyframes p-fade { from { opacity: 0; } to { opacity: 1; } }
+.p-fade { animation: p-fade 0.5s ease both; }
+
+/* Home dashboards (Captain hub, Player): the approved "Premium Sports Editorial" reference. Bronze is the action
+   colour, forest green marks the active side and squad progress, serif for headings and sans for facts.
+   Scoped to .dash so other screens keep their tokens. */
+.dash {
+  --d-action: #874713; --d-action-hover: #713a10; --d-green: #10472f; --d-ink: #241b17; --d-ink-2: #514b46;
+  --d-line: #e2ded8; --d-bronze-line: #d2ae8c; --d-cream: #fcf3e8; --d-track: #ece6dd;
+  --accent: #874713; --accent-deep: #713a10; --accent-soft: #f6ebdf; --on-accent: #ffffff;
+  --ink: #241b17; --ink-2: #514b46; --muted: #7b736b; --line: #e2ded8; --line-strong: #d3cdc4; --surface: #ffffff;
+  --ok: #10472f; --ok-soft: #e6efe9; --dot: #9a4d10; --dot-soft: #f8eadc; --warn: #b45309;
+  --shadow: 0 1px 2px rgb(36 27 23 / 0.03);
+  color: var(--d-ink);
+}
+.dash .d-serif { font-family: var(--font-serif); }
+.dash .d-h1 { font-family: var(--font-serif); font-weight: 600; font-size: clamp(2rem, 9vw, 2.25rem); line-height: 1.05; letter-spacing: -0.012em; overflow-wrap: anywhere; }
+.dash .d-h2 { font-family: var(--font-serif); font-weight: 600; font-size: 1.5rem; line-height: 1.15; letter-spacing: -0.006em; }
+.dash .d-card { background: #fff; border: 1px solid var(--d-line); border-radius: 16px; }
+.dash .d-fact { font-weight: 700; font-size: 1.375rem; line-height: 1.2; letter-spacing: -0.015em; }
+.dash .d-sub { font-size: 0.9375rem; line-height: 1.4; color: var(--d-ink-2); }
+.dash .d-link { display: inline-flex; min-height: 44px; align-items: center; gap: 6px; font-weight: 600; font-size: 1rem; color: var(--d-action); }
+.dash .d-press { transition: transform 0.18s var(--ease-out-soft), background-color 0.18s, border-color 0.18s; }
+.dash .d-press:active { transform: scale(0.985); }
+.dash .d-btn { display: flex; width: 100%; min-height: 50px; align-items: center; justify-content: center; gap: 8px; border-radius: 12px; background: var(--d-action); color: #fff; font-weight: 700; font-size: 1.0625rem; padding: 0 16px; }
+.dash .d-btn:hover { background: var(--d-action-hover); }
+.dash .d-btn:disabled { opacity: 0.55; }
+.dash .d-btn-2 { display: flex; min-height: 46px; min-width: 0; align-items: center; justify-content: center; gap: 8px; border-radius: 11px; background: #fff; border: 1px solid var(--d-bronze-line); color: var(--d-ink); font-weight: 600; font-size: 0.9688rem; padding: 0 10px; }
+.dash .d-btn-2:hover { background: #fdf8f2; }
+@media (prefers-reduced-motion: reduce) { .dash .d-press { transition: none; } .dash .d-press:active { transform: none; } }

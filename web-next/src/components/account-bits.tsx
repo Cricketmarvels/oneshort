@@ -77,7 +77,7 @@ export function ConfirmSheet({ open, title, body, confirm, onConfirm, onClose, b
 }
 
 /** Upload one image; the server resizes it and strips metadata. */
-export async function uploadImage(file: File, purpose: "profile" = "profile") {
+export async function uploadImage(file: File, purpose: "profile" | "profile_cover" = "profile") {
   const form = new FormData();
   form.append("file", file);
   form.append("purpose", purpose);

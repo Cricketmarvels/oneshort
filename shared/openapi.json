@@ -13035,6 +13035,113 @@
         }
       }
     },
+    "/api/v1/profiles/{user_id}": {
+      "get": {
+        "tags": [
+          "Profiles"
+        ],
+        "summary": "A person's profile as player and captain (no contact details or location)",
+        "operationId": "get_profile_api_v1_profiles__user_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "User Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_ProfileOut_"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden / agreement required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation or business rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/whatsapp/simulator/me": {
       "get": {
         "tags": [
@@ -30950,6 +31057,67 @@
         ],
         "title": "AvailabilityIn"
       },
+      "AvailabilityNext": {
+        "properties": {
+          "start_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start At"
+          },
+          "end_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End At"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
+          },
+          "location_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Label"
+          },
+          "max_travel_km": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Travel Km"
+          },
+          "contribution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contribution"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start_at",
+          "end_at",
+          "timezone",
+          "location_label",
+          "max_travel_km",
+          "contribution"
+        ],
+        "title": "AvailabilityNext"
+      },
       "AvailabilityOut": {
         "properties": {
           "id": {
@@ -31032,6 +31200,26 @@
         ],
         "title": "AvailabilityOut",
         "description": "Owner's own view. Includes the location because it is their own data."
+      },
+      "AvailabilitySlot": {
+        "properties": {
+          "start_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start At"
+          },
+          "end_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start_at",
+          "end_at"
+        ],
+        "title": "AvailabilitySlot"
       },
       "AvailabilityStatus": {
         "type": "string",
@@ -31396,6 +31584,7 @@
             "type": "string",
             "enum": [
               "profile",
+              "profile_cover",
               "team",
               "team_logo",
               "team_cover",
@@ -31711,6 +31900,63 @@
         ],
         "title": "CaptainOut"
       },
+      "CaptainPart": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "recruiting",
+              "squad_complete",
+              "not_recruiting"
+            ],
+            "title": "Status"
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/CaptainTeam"
+            },
+            "type": "array",
+            "title": "Teams"
+          },
+          "next_match": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MatchBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "upcoming": {
+            "items": {
+              "$ref": "#/components/schemas/MatchBrief"
+            },
+            "type": "array",
+            "title": "Upcoming"
+          },
+          "recent": {
+            "items": {
+              "$ref": "#/components/schemas/CaptainRecent"
+            },
+            "type": "array",
+            "title": "Recent"
+          },
+          "record": {
+            "$ref": "#/components/schemas/CaptainRecord"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "teams",
+          "next_match",
+          "upcoming",
+          "recent",
+          "record"
+        ],
+        "title": "CaptainPart"
+      },
       "CaptainProfileIn": {
         "properties": {
           "bio": {
@@ -31729,6 +31975,219 @@
         "additionalProperties": false,
         "type": "object",
         "title": "CaptainProfileIn"
+      },
+      "CaptainRecent": {
+        "properties": {
+          "match_id": {
+            "type": "string",
+            "title": "Match Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "team_name": {
+            "type": "string",
+            "title": "Team Name"
+          },
+          "start_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start At"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "won",
+                  "lost",
+                  "tie",
+                  "no_result"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          },
+          "opponent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opponent"
+          },
+          "margin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margin"
+          }
+        },
+        "type": "object",
+        "required": [
+          "match_id",
+          "title",
+          "team_name",
+          "start_at",
+          "result",
+          "opponent",
+          "margin"
+        ],
+        "title": "CaptainRecent"
+      },
+      "CaptainRecord": {
+        "properties": {
+          "organised": {
+            "type": "integer",
+            "title": "Organised"
+          },
+          "completed": {
+            "type": "integer",
+            "title": "Completed"
+          },
+          "won": {
+            "type": "integer",
+            "title": "Won"
+          },
+          "lost": {
+            "type": "integer",
+            "title": "Lost"
+          },
+          "win_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Win Rate",
+            "description": "Won out of won + lost; None until 3 matches have such a result"
+          }
+        },
+        "type": "object",
+        "required": [
+          "organised",
+          "completed",
+          "won",
+          "lost",
+          "win_rate"
+        ],
+        "title": "CaptainRecord"
+      },
+      "CaptainTeam": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "team_name": {
+            "type": "string",
+            "title": "Team Name"
+          },
+          "logo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo"
+          },
+          "cover_image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Image"
+          },
+          "area": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "member_count": {
+            "type": "integer",
+            "title": "Member Count"
+          },
+          "formats": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Formats"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "captain",
+              "co_captain"
+            ],
+            "title": "Role"
+          },
+          "my_membership": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "My Membership",
+            "description": "The viewer's: captain | admin | member | invited | requested | None"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "team_name",
+          "logo",
+          "cover_image",
+          "area",
+          "city",
+          "member_count",
+          "formats",
+          "role",
+          "my_membership"
+        ],
+        "title": "CaptainTeam"
       },
       "CareerIn": {
         "properties": {
@@ -32813,6 +33272,29 @@
         ],
         "title": "CompleteRegistrationIn",
         "description": "Last step of sign-up, after the mobile number is verified. Verification flags are never accepted\nfrom the client (StrictModel rejects unknown fields)."
+      },
+      "Completion": {
+        "properties": {
+          "percent": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Percent"
+          },
+          "missing": {
+            "items": {
+              "$ref": "#/components/schemas/MissingItem"
+            },
+            "type": "array",
+            "title": "Missing"
+          }
+        },
+        "type": "object",
+        "required": [
+          "percent",
+          "missing"
+        ],
+        "title": "Completion"
       },
       "CompositionOut": {
         "properties": {
@@ -34651,6 +35133,7 @@
       "Envelope_PostOut_": {},
       "Envelope_PresenceStats_": {},
       "Envelope_PrivacyRequestOut_": {},
+      "Envelope_ProfileOut_": {},
       "Envelope_RacketProfileOut_": {},
       "Envelope_RatingCardOut_": {},
       "Envelope_RatingOut_": {},
@@ -37244,6 +37727,124 @@
         "type": "object",
         "title": "MarkPaidIn"
       },
+      "MatchBrief": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "team_id": {
+            "type": "string",
+            "title": "Team Id"
+          },
+          "team_name": {
+            "type": "string",
+            "title": "Team Name"
+          },
+          "start_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start At"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
+          },
+          "format": {
+            "type": "string",
+            "title": "Format"
+          },
+          "ground": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ground",
+            "description": "Ground name; None for viewers who are not part of the match"
+          },
+          "locality": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locality"
+          },
+          "fee_per_player_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fee Per Player Paise"
+          },
+          "capacity": {
+            "type": "integer",
+            "title": "Capacity"
+          },
+          "confirmed": {
+            "type": "integer",
+            "title": "Confirmed"
+          },
+          "needs": {
+            "items": {
+              "$ref": "#/components/schemas/RoleNeed"
+            },
+            "type": "array",
+            "title": "Needs"
+          },
+          "open_to_outside": {
+            "type": "boolean",
+            "title": "Open To Outside"
+          },
+          "viewer_state": {
+            "type": "string",
+            "enum": [
+              "manager",
+              "in_squad",
+              "invited",
+              "requested",
+              "can_request",
+              "full",
+              "closed"
+            ],
+            "title": "Viewer State"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "team_id",
+          "team_name",
+          "start_at",
+          "timezone",
+          "format",
+          "ground",
+          "locality",
+          "fee_per_player_paise",
+          "capacity",
+          "confirmed",
+          "needs",
+          "open_to_outside",
+          "viewer_state"
+        ],
+        "title": "MatchBrief"
+      },
       "MatchBriefOut": {
         "properties": {
           "id": {
@@ -38143,6 +38744,38 @@
           "push_devices"
         ],
         "title": "MessageStats"
+      },
+      "MissingItem": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "photo",
+              "role",
+              "availability",
+              "cricheroes",
+              "whatsapp",
+              "cover"
+            ],
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "to": {
+            "type": "string",
+            "title": "To",
+            "description": "App route where the owner can fix it"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "to"
+        ],
+        "title": "MissingItem"
       },
       "ModerateRatingIn": {
         "properties": {
@@ -41069,6 +41702,53 @@
         ],
         "title": "PlayRequestOut"
       },
+      "PlayedMatch": {
+        "properties": {
+          "match_id": {
+            "type": "string",
+            "title": "Match Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "team_name": {
+            "type": "string",
+            "title": "Team Name"
+          },
+          "start_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start At"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "won",
+                  "lost",
+                  "tie",
+                  "no_result"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          }
+        },
+        "type": "object",
+        "required": [
+          "match_id",
+          "title",
+          "team_name",
+          "start_at",
+          "result"
+        ],
+        "title": "PlayedMatch"
+      },
       "PlayerDashboardOut": {
         "properties": {
           "outstanding_paise": {
@@ -41463,6 +42143,142 @@
           "fielding"
         ],
         "title": "PlayerLineOut"
+      },
+      "PlayerPart": {
+        "properties": {
+          "primary_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary Role"
+          },
+          "secondary_roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Secondary Roles"
+          },
+          "batting_style": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batting Style"
+          },
+          "bowling_style": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bowling Style"
+          },
+          "preferred_formats": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Preferred Formats"
+          },
+          "experience_years": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experience Years"
+          },
+          "bio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bio"
+          },
+          "cricheroes_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cricheroes Url"
+          },
+          "availability": {
+            "$ref": "#/components/schemas/ProfileAvailability"
+          },
+          "rating": {
+            "$ref": "#/components/schemas/ProfileRating"
+          },
+          "reliability": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProfileReliability"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None until at least 3 matches have attendance marked"
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/PlayerTeam"
+            },
+            "type": "array",
+            "title": "Teams"
+          },
+          "recent_matches": {
+            "items": {
+              "$ref": "#/components/schemas/PlayedMatch"
+            },
+            "type": "array",
+            "title": "Recent Matches"
+          },
+          "viewer": {
+            "$ref": "#/components/schemas/PlayerViewer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "primary_role",
+          "secondary_roles",
+          "batting_style",
+          "bowling_style",
+          "preferred_formats",
+          "experience_years",
+          "bio",
+          "cricheroes_url",
+          "availability",
+          "rating",
+          "reliability",
+          "teams",
+          "recent_matches",
+          "viewer"
+        ],
+        "title": "PlayerPart"
       },
       "PlayerProfileIn": {
         "properties": {
@@ -42813,6 +43629,80 @@
         "type": "object",
         "title": "PlayerStats"
       },
+      "PlayerTeam": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "team_name": {
+            "type": "string",
+            "title": "Team Name"
+          },
+          "logo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo"
+          },
+          "area": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "member_role": {
+            "type": "string",
+            "title": "Member Role",
+            "description": "captain | admin (co-captain) | member"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "team_name",
+          "logo",
+          "area",
+          "city",
+          "member_role"
+        ],
+        "title": "PlayerTeam"
+      },
+      "PlayerViewer": {
+        "properties": {
+          "can_invite": {
+            "type": "boolean",
+            "title": "Can Invite",
+            "description": "The viewer runs an upcoming match with a place open and may invite them"
+          }
+        },
+        "type": "object",
+        "required": [
+          "can_invite"
+        ],
+        "title": "PlayerViewer"
+      },
       "PlayingRole": {
         "type": "string",
         "enum": [
@@ -43406,6 +44296,110 @@
         ],
         "title": "PrivacyRequestOut"
       },
+      "ProfileAvailability": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "available",
+              "unavailable"
+            ],
+            "title": "Status"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "'Available today', 'Available Sunday', 'Available 3 Jan', 'Currently unavailable'"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AvailabilityNext"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "slots": {
+            "items": {
+              "$ref": "#/components/schemas/AvailabilitySlot"
+            },
+            "type": "array",
+            "title": "Slots",
+            "description": "Upcoming available slots, soonest first (up to 7)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "label",
+          "next",
+          "slots"
+        ],
+        "title": "ProfileAvailability"
+      },
+      "ProfileOut": {
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/ProfileUser"
+          },
+          "is_self": {
+            "type": "boolean",
+            "title": "Is Self"
+          },
+          "has_player": {
+            "type": "boolean",
+            "title": "Has Player"
+          },
+          "has_captain": {
+            "type": "boolean",
+            "title": "Has Captain"
+          },
+          "completion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Completion"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only on your own profile"
+          },
+          "player": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlayerPart"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "captain": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CaptainPart"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "user",
+          "is_self",
+          "has_player",
+          "has_captain",
+          "completion",
+          "player",
+          "captain"
+        ],
+        "title": "ProfileOut"
+      },
       "ProfilePatchIn": {
         "properties": {
           "player_name": {
@@ -43454,6 +44448,151 @@
         "type": "object",
         "title": "ProfilePatchIn",
         "description": "Partial update of the player profile fields that live on the account."
+      },
+      "ProfileRating": {
+        "properties": {
+          "overall": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overall",
+            "description": "Out of 10, the same number as the rating card"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "verified",
+                  "assessed",
+                  "self"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source",
+            "description": "verified: has verified matches; assessed: captains or teammates rated them; self: only the player's own career answers; None: no rating yet"
+          },
+          "verified_matches": {
+            "type": "integer",
+            "title": "Verified Matches"
+          },
+          "captains": {
+            "type": "integer",
+            "title": "Captains"
+          },
+          "teammates": {
+            "type": "integer",
+            "title": "Teammates"
+          }
+        },
+        "type": "object",
+        "required": [
+          "overall",
+          "source",
+          "verified_matches",
+          "captains",
+          "teammates"
+        ],
+        "title": "ProfileRating"
+      },
+      "ProfileReliability": {
+        "properties": {
+          "attended": {
+            "type": "integer",
+            "title": "Attended"
+          },
+          "marked": {
+            "type": "integer",
+            "title": "Marked"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "attended",
+          "marked",
+          "rate"
+        ],
+        "title": "ProfileReliability"
+      },
+      "ProfileUser": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "profile_image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Image"
+          },
+          "cover_image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Image"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place",
+            "description": "Area or city as text. Never a map point"
+          },
+          "member_since": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Member Since"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "full_name",
+          "profile_image",
+          "cover_image",
+          "place",
+          "member_since"
+        ],
+        "title": "ProfileUser"
       },
       "ProposalEntry": {
         "properties": {
@@ -45123,6 +46262,24 @@
           "no_result"
         ],
         "title": "ResultType"
+      },
+      "RoleNeed": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "role",
+          "count"
+        ],
+        "title": "RoleNeed"
       },
       "RosterEntry": {
         "properties": {
@@ -48579,7 +49736,20 @@
                 "type": "null"
               }
             ],
-            "title": "Profile Image"
+            "title": "Profile Image",
+            "description": "Uploaded photo; null removes it"
+          },
+          "cover_image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Image",
+            "description": "Uploaded cover photo (purpose profile_cover); omit to keep, null removes it"
           },
           "city": {
             "anyOf": [
@@ -48771,6 +49941,18 @@
               }
             ],
             "title": "Profile Image"
+          },
+          "cover_image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Image",
+            "description": "Wide photo behind the profile header"
           },
           "roles": {
             "items": {

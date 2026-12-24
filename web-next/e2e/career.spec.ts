@@ -94,7 +94,7 @@ test("batter: pop-up, over, resume, rating, profile", async ({ page }) => {
   await page.waitForTimeout(1500);
   await shot(page, "8-reveal");
 
-  await page.getByRole("button", { name: "See my profile" }).click();
+  await page.getByRole("button", { name: "See my rating and stats" }).click();
   await expect(page.getByText("From own numbers", { exact: true })).toBeVisible();
   await expect(page.getByText("87 (42)")).toBeVisible();
   await expect(page.getByText("9 / 1", { exact: true })).toBeVisible();   // fifties / hundreds
@@ -102,7 +102,8 @@ test("batter: pop-up, over, resume, rating, profile", async ({ page }) => {
   await expect(page.getByText(/New questions/)).toHaveCount(0);   // just answered: nothing new to ask
   await shot(page, "9-profile");
   await page.goto("/");
-  await expect(page.getByText(/· rated \d\.\d \/ 10/)).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /^Hi, / })).toBeVisible();   // the rating now lives on the profile, not beside the name
+  await expect(page.getByRole("button", { name: "Find your rating out of 10" })).toHaveCount(0);
   await expect(page.getByText("Finish your over")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -158,7 +159,11 @@ test("no verified matches: the starting rating leads until matches are verified"
   });
   const put = await request.put(`${API}/players/me/career`, { headers: h, data: { role: "bowler", matches: 40, years_playing: 4, bowling: { best_wickets: 4, best_runs: 19, economy: 7.1, wickets: 52 } } });
   expect(put.ok(), await put.text()).toBe(true);
+  const home = page.waitForResponse((x) => x.url().endsWith("/api/v1/home"), { timeout: 15_000 });
   await page.goto("/");
-  await expect(page.getByText(/· rated \d\.\d \/ 10/)).toBeVisible({ timeout: 15_000 });
+  await home;
+  await expect(page.getByRole("heading", { level: 1, name: /^Hi, / })).toBeVisible({ timeout: 15_000 });
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByRole("button", { name: "Find your rating out of 10" })).toHaveCount(0);
   await expect(page.getByRole("dialog", { name: "Find your rating out of 10" })).toHaveCount(0);
 });

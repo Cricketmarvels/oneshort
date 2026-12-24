@@ -1,5 +1,5 @@
 /**
- * Player profile (/player/:id). GET /ratings/players/{id} (ratings, trend, form, disciplines, achievements,
+ * Full rating and stats (/player/:id/rating); the profile itself is screens/profile. GET /ratings/players/{id} (ratings, trend, form, disciplines, achievements,
  * teams) plus GET /players/{id} (bio, styles, preferences, reliability). Captains can invite to a match;
  * anyone can block or report. Rating history (GET /ratings/players/{id}/history) sits in a collapsible section.
  */
@@ -58,7 +58,7 @@ export default function PlayerDetailScreen() {
 
   return (
     <Page>
-      <Header title={name} kicker={r.primary_role ? roleLabel(r.primary_role) : "Player"} back
+      <Header title={name} kicker="Rating and stats" back
         trailing={!mine ? <button type="button" aria-label="More" aria-expanded={more} onClick={() => setMore(true)} className="grid size-10 place-items-center rounded-full bg-surface hairline text-ink"><Icon name="more_horiz" size={22} /></button> : null} />
 
       {/* Hero */}
@@ -304,7 +304,7 @@ function numIn(o: unknown): number | null {
   return null;
 }
 
-function MoreSheet({ open, onClose, id, name, onReport }: { open: boolean; onClose: () => void; id: string; name: string; onReport: () => void }) {
+export function MoreSheet({ open, onClose, id, name, onReport }: { open: boolean; onClose: () => void; id: string; name: string; onReport: () => void }) {
   const qc = useQueryClient();
   const blocks = useQuery({ queryKey: ["me", "blocks"], queryFn: () => api<Blocked[]>("/users/me/blocks"), enabled: open });
   const blocked = !!blocks.data?.some((b) => b.user.id === id);
@@ -327,7 +327,7 @@ function MoreSheet({ open, onClose, id, name, onReport }: { open: boolean; onClo
   );
 }
 
-function ReportSheet({ open, onClose, id, name }: { open: boolean; onClose: () => void; id: string; name: string }) {
+export function ReportSheet({ open, onClose, id, name }: { open: boolean; onClose: () => void; id: string; name: string }) {
   const [cat, setCat] = useState<ReportCategory | null>(null);
   const [text, setText] = useState("");
   const [sent, setSent] = useState(false);

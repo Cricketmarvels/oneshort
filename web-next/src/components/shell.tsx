@@ -1,5 +1,4 @@
 import { JoinedToast } from "@/components/joined-toast";
-import { motion } from "motion/react";
 import { NavLink, Outlet, useLocation } from "react-router";
 
 import { badgeText, useUnread } from "@/lib/unread";
@@ -9,7 +8,8 @@ import { useView } from "@/lib/view";
 import { Icon, cx } from "./ui";
 
 type Tab = { to: string; label: string; icon: string };
-const FOCUSED = [/^\/match\/new\/?$/];
+// The profile is a detail page with its own back button and pinned action, like the match form.
+const FOCUSED = [/^\/match\/new\/?$/, /^\/(player|captain)\/[^/]+\/?$/];
 
 export function Shell() {
   const user = useAuth((s) => s.user);
@@ -28,17 +28,17 @@ export function Shell() {
         <Outlet />
       </div>
       <JoinedToast show={!focused && tabs.some((t) => t.to === pathname)} />
-      {focused ? null : <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex justify-center border-t border-line bg-bg/92 backdrop-blur-xl pb-[env(safe-area-inset-bottom)] sm:border-0 sm:bg-transparent sm:px-3 sm:pb-[max(env(safe-area-inset-bottom),10px)] sm:backdrop-blur-none sm:pointer-events-none">
-        <div className="pointer-events-auto flex w-full max-w-[560px] items-stretch px-1 sm:rounded-full sm:bg-surface/90 sm:backdrop-blur-xl sm:hairline sm:shadow-card">
+      {/* Bottom bar: outline icons, the current tab in bronze with a filled icon. No pill, no underline. */}
+      {focused ? null : <nav aria-label="Main" className="font-ui fixed inset-x-0 bottom-0 z-30 flex justify-center rounded-t-2xl border-t border-[#e2ded8] bg-[#fffdfa]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl">
+        <div className="flex w-full max-w-[560px] items-stretch px-1">
           {tabs.map((t) => (
-            <NavLink key={t.to} to={t.to} end={t.to === "/"} className="relative flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 py-2 text-micro font-semibold text-muted aria-[current=page]:text-accent-deep">
+            <NavLink key={t.to} to={t.to} end={t.to === "/"} className="relative flex min-h-[60px] flex-auto flex-col px-0.5 items-center justify-center gap-0.5 py-1.5 text-[0.6875rem] font-medium tracking-[-0.01em] text-[#3d3631] transition-colors duration-200 aria-[current=page]:font-semibold aria-[current=page]:text-[#874713]">
               {({ isActive }) => (
                 <>
-                  {isActive ? <motion.span layoutId="tab-pill" className="absolute inset-x-2 inset-y-1 rounded-full bg-accent-soft" transition={{ type: "spring", stiffness: 500, damping: 40 }} /> : null}
-                  <span className="relative"><Icon name={t.icon} size={24} filled={isActive} />
-                    {t.to === "/me" && unread > 0 ? <span aria-label={`${unread} unread notifications`} className="absolute -right-2.5 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-dot px-1 text-[11px] font-bold leading-none text-white ring-2 ring-surface">{badgeText(unread)}</span> : null}
+                  <span className="relative"><Icon name={t.icon} size={25} filled={isActive} />
+                    {t.to === "/me" && unread > 0 ? <span aria-label={`${unread} unread notifications`} className="absolute -right-2.5 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[#874713] px-1 text-[11px] font-bold leading-none text-white ring-2 ring-[#fffdfa]">{badgeText(unread)}</span> : null}
                   </span>
-                  <span className={cx("relative whitespace-nowrap", pathname === t.to && "text-accent-deep")}>{t.label}</span>
+                  <span className="whitespace-nowrap">{t.label}</span>
                 </>
               )}
             </NavLink>

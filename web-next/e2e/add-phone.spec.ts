@@ -122,8 +122,8 @@ test("the WhatsApp number is required: marked on the home card, listed first in 
   // home: the card is first, marked Required
   const card = page.getByRole("button", { name: "Add your WhatsApp number" });
   await expect(card).toContainText("Required");
-  await expect(card).toContainText("Needed to complete your profile");
-  const first = page.getByRole("link", { name: /^Find a player:/ }).first();
+  await expect(card).toContainText("completes your profile");
+  const first = page.getByRole("link", { name: /^Find a player/ }).first();
   expect((await card.boundingBox())!.y).toBeLessThan((await first.boundingBox())!.y);
   await page.screenshot({ path: "e2e/out/add-phone-required-home.png" });
   // the profile card counts it, first in what is still to add

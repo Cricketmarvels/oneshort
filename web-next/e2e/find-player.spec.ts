@@ -67,7 +67,7 @@ test("a squad player finds and asks a player for their match; the captain is tol
 
   // Meera: home card -> Find a player -> Ask Farhan
   await logIn(page, mate.email);
-  const card = page.locator("main").getByText("Help fill Sunday Helpers");
+  const card = page.getByRole("link", { name: /^Find a player: \d+ short for / });
   await expect(card).toBeVisible({ timeout: 15_000 });
   await page.screenshot({ path: "e2e/out/helper-1-home-card.png" });
   await page.goto(`/match/${matchId}/find`);
@@ -96,7 +96,7 @@ test("Find a player asks for the day and lists only players who shared availabil
     expect(slot.ok(), await slot.text()).toBe(true);
   }
   await logIn(page, p.email);
-  const card = page.getByRole("link", { name: /^Find a player: Available players within 5–20 km/ });
+  const card = page.getByRole("link", { name: "Find a player", exact: true });
   await card.scrollIntoViewIfNeeded();
   await card.click();
   await page.waitForURL("**/find-players");
