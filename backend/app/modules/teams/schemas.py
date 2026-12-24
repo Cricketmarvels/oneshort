@@ -85,6 +85,11 @@ class UpcomingMatchBrief(BaseModel):
     required_roles: dict[str, int]
     per_head_fee_paise: int
     match_status: str
+    timezone: str = "Asia/Kolkata"
+    venue_name: str | None = Field(default=None, description="Ground name; only for people in the team")
+    squad_capacity: int = Field(default=0, description="Places in this match's squad (not the team's size)")
+    joined: int = Field(default=0, description="Players holding a place in this match, 'maybe' included")
+    open_to_outside: bool = Field(default=False, description="The captain is looking for players outside the team")
 
 
 class TeamOut(BaseModel):

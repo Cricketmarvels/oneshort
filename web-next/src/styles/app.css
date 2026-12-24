@@ -229,3 +229,7 @@
 .dash .d-btn-2 { display: flex; min-height: 46px; min-width: 0; align-items: center; justify-content: center; gap: 8px; border-radius: 11px; background: #fff; border: 1px solid var(--d-bronze-line); color: var(--d-ink); font-weight: 600; font-size: 0.9688rem; padding: 0 10px; }
 .dash .d-btn-2:hover { background: #fdf8f2; }
 @media (prefers-reduced-motion: reduce) { .dash .d-press { transition: none; } .dash .d-press:active { transform: none; } }
+
+/* Rankings: a player's name stays on one line, except on the narrowest phones where it may take two. */
+.lb-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 359px) { .lb-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; } }

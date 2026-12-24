@@ -46,7 +46,9 @@ test("captain creates a match and the invite message carries the join link", asy
   await expect(page).toHaveURL(/\/match\/[0-9a-f]{24}$/, { timeout: 15_000 });
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
 
-  await expect(page.getByText("Invite link")).toBeVisible({ timeout: 15_000 });
+  // the invite link now opens from the share button at the top of Match details
+  await page.getByRole("button", { name: "Share match" }).click();
+  await expect(page.getByRole("dialog", { name: "Share match" }).getByText("Invite link")).toBeVisible({ timeout: 15_000 });
   const wa = await page.getByRole("link", { name: "WhatsApp" }).getAttribute("href");
   const text = decodeURIComponent(wa!.replace("https://wa.me/?text=", ""));
   expect(text).toContain("Tap to join the squad");

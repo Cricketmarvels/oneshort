@@ -152,6 +152,9 @@ class CompositionOut(BaseModel):
     confirmed: dict[str, int]
     capacity: int
     confirmed_total: int
+    tentative_total: int = Field(
+        default=0, description="How many of confirmed_total said 'maybe'. They hold a place like everyone else."
+    )
     vacancies: int
     extras: list[str] = Field(
         default_factory=list,

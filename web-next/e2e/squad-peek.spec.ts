@@ -38,8 +38,9 @@ test("captain taps a squad player and sees their profile and ratings", async ({ 
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page.getByRole("tab", { name: "Captain hub", exact: true })).toBeVisible({ timeout: 15_000 });
   await page.goto(`/match/${matchId}`);
+  await page.getByRole("tab", { name: /^Squad \(\d+\)$/ }).click();
 
-  await page.getByRole("button", { name: "View Imran Khan's profile" }).click();
+  await page.getByRole("button", { name: /^Imran Khan.*View profile$/ }).click();
   const sheet = page.getByRole("dialog", { name: "Player" });
   await expect(sheet).toBeVisible();
   await expect(sheet.getByText("Imran Khan")).toBeVisible();

@@ -9,6 +9,7 @@ import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 
 import { Avatar, Chip, Icon, Kicker, Muted, cx } from "@/components/ui";
+import { TeamLogo } from "@/components/teams/art";
 import { mediaUrl } from "@/lib/api";
 
 type TeamCard = S<"TeamCard">;
@@ -24,15 +25,9 @@ export const place = (area: string | null | undefined, city: string | null | und
 export const memberStatusLabel: Record<string, string> = { active: "Active", invited: "Invited", requested: "Requested", member: "Member" };
 export const memberRoleLabel: Record<string, string> = { captain: "Captain", admin: "Co-captain", moderator: "Co-captain", member: "Member" };
 
-/** Team logo with a lettered fallback on turf green. */
+/** A team's badge: its uploaded logo, or its shield when it has none. Kept under this name for the older screens. */
 export function Crest({ team, size = 48, className }: { team: { team_name: string; logo?: string | null }; size?: number; className?: string }) {
-  const src = mediaUrl(team.logo);
-  const initials = team.team_name.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("");
-  return src ? (
-    <img src={src} alt="" width={size} height={size} className={cx("shrink-0 rounded-2xl object-cover hairline bg-surface-2", className)} style={{ width: size, height: size }} />
-  ) : (
-    <div aria-hidden className={cx("grid shrink-0 place-items-center rounded-2xl bg-accent-soft text-accent-deep font-semibold", className)} style={{ width: size, height: size, fontSize: size * 0.4 }}>{initials}</div>
-  );
+  return <TeamLogo team={team} size={size} className={className} />;
 }
 
 /** One team in a list: crest, name, place, a right-hand slot for a badge. */

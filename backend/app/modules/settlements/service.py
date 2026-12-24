@@ -239,7 +239,12 @@ class SettlementService:
         if data.upi_id and data.upi_id != user.doc.get("fee_upi_id"):
             await self.c.mongo["users"].update_one({"_id": user.id}, {"$set": {"fee_upi_id": data.upi_id}})
         if draft:
-            await self.col.update_one({"_id": draft["_id"]}, {"$set": doc})
+            # Only a draft may be rewritten: if it was shared a moment ago, the shared fees must not change under it.
+            saved = await self.col.update_one(
+                {"_id": draft["_id"], "settlement_status": SettlementStatus.DRAFT.value}, {"$set": doc}
+            )
+            if saved.matched_count == 0:
+                raise Conflict("The fees were just shared. Review the latest amounts.", code="FEES_CHANGED")
             sid = draft["_id"]
         else:
             res = await self.col.insert_one(
@@ -516,13 +521,15 @@ class SettlementService:
         u = await self.c.mongo["users"].find_one({"_id": captain_id}, {"fee_upi_id": 1}) or {}
         return u.get("fee_upi_id")
 
-    async def _credits(self, settlement_id: ObjectId) -> dict[ObjectId, int]:
+    async def _credits(self, settlement_id: ObjectId, session: AsyncClientSession | None = None) -> dict[ObjectId, int]:
+        """What each player has already paid under a shared split: everything for a paid fee, else what was
+        received so far. Anything paid above the old amount (kept from an even earlier revision) is included."""
         out: dict[ObjectId, int] = {}
-        async for r in self.records.find({"settlement_id": settlement_id}):
+        async for r in self.records.find({"settlement_id": settlement_id}, session=session):
             # A due moved onto a later match's fee is settled here: revising this split must not bill it again.
             settled = r["status"] in (PaymentStatus.PAID, PaymentStatus.CARRIED)
             paid = r["amount_paise"] if settled else r.get("credited_paise", 0)
-            out[r["player_id"]] = paid
+            out[r["player_id"]] = paid + int(r.get("overpaid_paise", 0))
         return out
 
     async def publish(self, user: CurrentUser, settlement_id: ObjectId) -> SettlementOut:
@@ -537,7 +544,11 @@ class SettlementService:
         match, team = await self.access.load(st["match_id"])
         now = utcnow()
 
+        prev_id = st.get("revises_settlement_id")
+        lines: list[dict[str, Any]] = []
+
         async def txn(s: AsyncClientSession) -> None:
+            lines.clear()
             if st.get("revises_settlement_id"):
                 res = await self.col.update_one(
                     {"_id": st["revises_settlement_id"], "settlement_status": SettlementStatus.PUBLISHED.value},
@@ -554,22 +565,55 @@ class SettlementService:
                     raise Conflict(
                         "The settlement being revised changed, please regenerate the draft", code="CONCURRENT_UPDATE"
                     )
+            # What players have paid is read here, inside the transaction, not from the draft: a payment recorded
+            # after the draft was made must count. Closing the old records first makes a payment landing at this
+            # very moment either finish before us (we retry and see it) or be refused.
+            paid_before: dict[ObjectId, int] = {}
+            claims: dict[ObjectId, Any] = {}
+            if prev_id:
+                await self.records.update_many({"settlement_id": prev_id}, {"$set": {"closed": True}}, session=s)
+                paid_before = await self._credits(prev_id, s)
+                claims = {
+                    r["player_id"]: r["paid_claim"]
+                    async for r in self.records.find(
+                        {"settlement_id": prev_id, "status": PaymentStatus.PENDING.value, "paid_claim": {"$ne": None}},
+                        session=s,
+                    )
+                    if r.get("paid_claim")
+                }
+            for line in st["lines"]:
+                paid = paid_before.get(line["player_id"], 0) if prev_id else int(line.get("credited_paise", 0))
+                lines.append(
+                    {
+                        **line,
+                        "credited_paise": min(paid, int(line["amount_paise"])),
+                        "overpaid_paise": max(0, paid - int(line["amount_paise"])),
+                    }
+                )
             res = await self.col.update_one(
-                {"_id": settlement_id, "settlement_status": SettlementStatus.DRAFT.value},
+                {
+                    "_id": settlement_id,
+                    "settlement_status": SettlementStatus.DRAFT.value,
+                    "updated_at": st["updated_at"],
+                },
                 {
                     "$set": {
                         "settlement_status": SettlementStatus.PUBLISHED.value,
                         "published_at": now,
                         "published_by": user.id,
+                        "lines": lines,
                     }
                 },
                 session=s,
             )
             if res.modified_count == 0:
+                current = await self.col.find_one({"_id": settlement_id}, {"settlement_status": 1}, session=s)
+                if current and current["settlement_status"] == SettlementStatus.DRAFT:
+                    raise Conflict("The fees have changed. Review the latest amounts.", code="FEES_CHANGED")
                 raise Conflict("Settlement was already published", code="SETTLEMENT_IMMUTABLE")
             await self._move_dues(st, user.id, match.get("title") or "Match", now, s)
             docs = []
-            for line in st["lines"]:
+            for line in lines:
                 credited = int(line.get("credited_paise", 0))
                 if not line["eligible"] and line["amount_paise"] == 0:
                     status = PaymentStatus.EXEMPTED
@@ -588,6 +632,10 @@ class SettlementService:
                         "captain_id": st["captain_id"],
                         "amount_paise": int(line["amount_paise"]),
                         "credited_paise": credited,
+                        "overpaid_paise": int(line.get("overpaid_paise", 0)),
+                        "paid_claim": claims.get(line["player_id"]) if status == PaymentStatus.PENDING else None,
+                        "receipts": [],
+                        "request_ids": [],
                         "carried_paise": int(line.get("carried_paise", 0)),
                         "prior_paise": int(line.get("prior_paise", 0)),
                         "prior_note": line.get("prior_note"),
@@ -711,12 +759,17 @@ class SettlementService:
         q: dict[str, Any] = {"match_id": match_id}
         if relation != "manager":
             q["settlement_status"] = {"$ne": SettlementStatus.DRAFT}
-        return [await self.get_out(s["_id"]) async for s in self.col.find(q, {"_id": 1}).sort("version", -1)]
+        only = None if relation == "manager" else user.id
+        return [await self.get_out(s["_id"], only) async for s in self.col.find(q, {"_id": 1}).sort("version", -1)]
 
-    async def get_out(self, settlement_id: ObjectId) -> SettlementOut:
+    async def get_out(self, settlement_id: ObjectId, only: ObjectId | None = None) -> SettlementOut:
+        """``only``: keep just that player's line (a player never gets what the others owe)."""
         st = await self.col.find_one({"_id": settlement_id})
         if not st:
             raise NotFound("Settlement not found")
+        if only is not None:
+            st["lines"] = [line for line in st["lines"] if line["player_id"] == only]
+            st["other_dues"] = []
         ids = [line["player_id"] for line in st["lines"]]
         users = {u["_id"]: u async for u in self.c.mongo["users"].find({"_id": {"$in": ids}})}
         return SettlementOut(

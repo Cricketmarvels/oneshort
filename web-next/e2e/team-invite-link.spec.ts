@@ -47,15 +47,17 @@ test("captain shares the team link; a visitor sees the team, a player joins with
   const page = await capCtx.newPage();
   await logIn(page, cap.email);
   await page.goto(`/team/${teamId}`);
-  await page.getByRole("tab", { name: /^Team players/ }).click();
-  await page.getByRole("button", { name: "Invite by link" }).click();
-  const sheet = page.getByRole("dialog", { name: "Invite by link" });
+  await page.getByRole("tab", { name: /^Players/ }).click();
+  await page.getByRole("button", { name: "Invite players" }).click();
+  const sheet = page.getByRole("dialog", { name: "Invite players" });
+  await expect(sheet).toContainText("Anyone who opens it joins the team straight away");   // says what the link really does
   const box = sheet.getByRole("group", { name: "Team invite link" });
   await expect(box).toContainText(/\/t\/[A-Za-z0-9]{10}/);
   await expect(box).toContainText("Nobody has joined with this link yet.");
   await expect(sheet.getByLabel("Mobile number")).toHaveCount(0);
-  await expect(sheet.getByRole("button", { name: "Share link" })).toBeVisible();
-  await expect(sheet.getByRole("button", { name: "Copy link" })).toBeVisible();
+  expect(decodeURIComponent((await sheet.getByRole("link", { name: "Share on WhatsApp" }).getAttribute("href"))!)).toMatch(/\/t\/[A-Za-z0-9]{10}$/);
+  await expect(sheet.getByRole("button", { name: "Copy invite link" })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Turn off invite link" })).toBeVisible();
   await page.waitForTimeout(500);
   await page.screenshot({ path: "e2e/out/team-link-1-sheet.png" });
   const path = (await box.innerText()).match(/\/t\/[A-Za-z0-9]{10}/)![0];

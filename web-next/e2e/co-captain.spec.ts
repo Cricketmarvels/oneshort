@@ -49,13 +49,14 @@ test("captain makes a member co-captain and the member gets the captain tools", 
   const page = await capCtx.newPage();
   await logIn(page, cap.email);
   await page.goto(`/team/${teamId}`);
-  await page.getByRole("tab", { name: /^Team players/ }).click();
-  await page.getByRole("button", { name: /Sana Deputy/ }).click();
+  await page.getByRole("tab", { name: /^Players/ }).click();
+  await page.getByRole("button", { name: "Manage Sana Deputy" }).click();
   await expect(page.getByText(/A co-captain manages .* with you/)).toBeVisible();
   await page.screenshot({ path: "e2e/out/cocap-1-sheet.png" });
   await page.getByRole("button", { name: "Make co-captain" }).click();
   await expect(page.getByText("Sana Deputy is now co-captain. Their captain tools are switched on.")).toBeVisible();
-  await expect(page.getByText(/Co-captain · /)).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Sana Deputy, Co-captain/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Co-captain: Sana Deputy/ })).toBeVisible();   // and under the captain at the top
   await capCtx.close();
 
   // Co-captain: told, captain hub on, manages the team.
@@ -66,11 +67,13 @@ test("captain makes a member co-captain and the member gets the captain tools", 
   await p2.goto("/notifications");
   await p2.getByText(`You're now co-captain of ${teamName}`).click();
   await p2.waitForURL(`**/team/${teamId}`);
-  await expect(p2.getByText("You manage this team")).toBeVisible();
-  await expect(p2.getByRole("button", { name: "Invite by link" }).or(p2.getByRole("button", { name: /Create a match/ })).first()).toBeVisible();
+  await expect(p2.getByRole("group", { name: "Manage team" })).toBeVisible();
+  await expect(p2.getByRole("link", { name: "New match" })).toBeVisible();
   await p2.screenshot({ path: "e2e/out/cocap-2-member-manages.png" });
   // Only the captain changes roles: the co-captain's sheet on the captain has no role buttons.
-  await p2.getByRole("tab", { name: /^Team players/ }).click();
+  await p2.getByRole("tab", { name: /^Players/ }).click();
+  await expect(p2.getByRole("button", { name: "Invite players" })).toBeVisible();
+  await expect(p2.getByRole("button", { name: /^Manage / })).toHaveCount(0);   // nobody but the captain and themself in the team
   await expect(p2.getByRole("button", { name: "Make co-captain" })).toHaveCount(0);
   await mateCtx.close();
 });

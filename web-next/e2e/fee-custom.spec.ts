@@ -35,7 +35,15 @@ test("captain waives one player and sets an amount for another", async ({ page, 
   await page.getByLabel("Password").fill(PW);
   await page.getByRole("button", { name: "Log in" }).click();
   await page.waitForURL((u) => !u.pathname.startsWith("/login"));
-  await page.goto(`/fee?ledger=${id}&title=${encodeURIComponent(title)}`);
+  await page.goto(`/fee?ledger=${id}&title=${encodeURIComponent(title)}&view=edit&step=2`);
+  await expect(page.getByRole("heading", { name: "Who's sharing the cost?" })).toBeVisible({ timeout: 15_000 });
+  // step 3 ("Check the fees") shows what each player pays; look, then come back to step 2
+  const check = async (paying: number) => {
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page.getByText(`Each player · ${paying} paying`)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText("Updating the fees…")).toHaveCount(0, { timeout: 15_000 });
+  };
+  const back = () => page.getByText("Back", { exact: true }).click();
 
   // two guests join the captain: three people, ₹1,500, so ₹500 each to begin with
   for (const name of ["Waived Guest", "Half Guest"]) {
@@ -43,25 +51,25 @@ test("captain waives one player and sets an amount for another", async ({ page, 
     await page.getByLabel("Player name").fill(name);
     await page.getByRole("button", { name: `Add “${name}”` }).click();
     await page.getByRole("button", { name: "Done" }).click();
-    await expect(page.getByText("Updating the split…")).toHaveCount(0, { timeout: 15_000 });
   }
-  await expect(page.getByText("Preview · 3 paying")).toBeVisible({ timeout: 15_000 });
+  await check(3);
+  await back();
 
-  await page.getByRole("button", { name: "Waive or change someone's fee" }).click();
-  await expect(page.getByText(/Leave blank for the equal share \(now ₹500/)).toBeVisible();
+  await page.getByRole("button", { name: "Set different amounts" }).click();
+  await expect(page.getByText(/Leave blank to split equally \(now ₹500 each\)/)).toBeVisible();
   await page.getByLabel("Fee for Waived Guest").fill("0");
   await page.getByLabel("Fee for Half Guest").fill("250");
-  await expect(page.getByText("Fee waived", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Plays free", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("Pays ₹250", { exact: true })).toBeVisible();
 
   // the preview recalculates by itself: the captain now carries the rest (₹1,250)
-  await expect(page.getByText("Preview · 2 paying")).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText("Own amount", { exact: true })).toBeVisible();
+  await check(2);
+  await expect(page.getByText("Own amount")).toBeVisible();
   await expect(page.getByText("₹1,250").first()).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
-  await page.getByLabel("Fee for Half Guest").scrollIntoViewIfNeeded();
   await page.screenshot({ path: "e2e/out/fee-custom.png" });
+  await back();
 
   const st = (await (await request.get(`${API}/matches/${id}/settlements`, { headers: h })).json()).data[0];
   const by = Object.fromEntries(st.lines.map((l: { player: { full_name: string }; amount_paise: number; exempt: boolean; adjusted: boolean }) => [l.player.full_name, l]));
@@ -75,9 +83,11 @@ test("captain waives one player and sets an amount for another", async ({ page, 
   await expect(page.getByLabel("Fee for Half Guest")).toHaveValue("250");
   // clearing the box puts the player back on the equal share
   await page.getByLabel("Fee for Waived Guest").fill("");
-  await expect(page.getByText("Preview · 3 paying")).toBeVisible({ timeout: 15_000 });
+  await check(3);
+  await back();
   // an amount bigger than the whole fee is refused with a plain message
   await page.getByLabel("Fee for Half Guest").fill("5000");
+  await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByText(/add up to more than the total fee/)).toBeVisible({ timeout: 15_000 });
   await request.post(`${API}/matches/${id}/cancel`, { headers: h, data: { reason: "e2e cleanup" } });
 });

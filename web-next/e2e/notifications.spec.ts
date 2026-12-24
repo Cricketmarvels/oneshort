@@ -84,8 +84,10 @@ test("captain sees the count, 'joined your squad' and 'says they paid', and conf
   const pp = await plCtx.newPage();
   await logIn(pp, pl.email);
   await pp.goto(`/fee?ledger=${matchId}`);
-  await pp.getByRole("button", { name: "Paid by UPI" }).click();
-  await expect(pp.getByText(/You told Vikas Captain you paid/)).toBeVisible({ timeout: 10_000 });
+  await pp.getByRole("button", { name: "I've paid" }).click();
+  await pp.getByRole("dialog").getByRole("radio", { name: "UPI" }).click();
+  await pp.getByRole("dialog").getByRole("button", { name: "I've paid" }).click();
+  await expect(pp.getByText("Waiting for your captain to confirm")).toBeVisible({ timeout: 10_000 });
   await pp.screenshot({ path: "e2e/out/notif-3-player-paid.png" });
 
   // captain: notification → fee page → "Says paid" → mark paid
@@ -96,12 +98,16 @@ test("captain sees the count, 'joined your squad' and 'says they paid', and conf
   await paid.click();
   await expect(cp).toHaveURL(new RegExp(`/fee\\?ledger=${matchId}`));
   await expect(cp.getByText(/1 player says they've paid/)).toBeVisible({ timeout: 10_000 });
-  const row = cp.getByRole("button", { name: /^Rohan Joiner,/ });
-  await expect(row).toContainText("Says paid");
+  await cp.getByRole("button", { name: "Check", exact: true }).click();
+  const row = cp.getByRole("button", { name: /^Rohan Joiner/ });
+  await expect(row).toContainText("Says they paid");
   await cp.screenshot({ path: "e2e/out/notif-4-captain-fee.png" });
   await row.click();
   await cp.getByRole("button", { name: "Mark as paid" }).click();
-  await expect(cp.getByRole("button", { name: /^Rohan Joiner, Paid/ })).toBeVisible({ timeout: 10_000 });
+  await cp.getByRole("dialog", { name: "Confirm payment" }).getByRole("button", { name: /^Confirm/ }).click();
+  await expect(cp.getByText(/Rohan Joiner/).first()).toBeVisible();
+  await cp.getByRole("tab", { name: /^Paid \(/ }).click();
+  await expect(cp.getByRole("button", { name: /^Rohan Joiner/ })).toBeVisible({ timeout: 10_000 });
 
   // player is told, and their bell counts it
   await pp.goto("/");

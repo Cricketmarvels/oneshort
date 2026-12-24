@@ -56,13 +56,14 @@ test("the squad link has a match picture, in the preview tags and on the invite 
 
   await login(page, "rahul.menon@example.in");
   await page.goto(`/match/${matchId}`);
+  await page.getByRole("button", { name: "Share match" }).click();
   const pic = page.getByRole("img", { name: /Match picture for Share test/ });
   await pic.scrollIntoViewIfNeeded();
   await expect.poll(() => pic.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(1200);
   await expect(page.getByRole("button", { name: "Share with picture" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "WhatsApp" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "WhatsApp" })).toBeVisible();
   // the message: location, map link, then the join line and join link, and nothing else
-  const wa = decodeURIComponent((await page.getByRole("link").filter({ has: page.getByRole("button", { name: "WhatsApp" }) }).getAttribute("href")) ?? "");
+  const wa = decodeURIComponent((await page.getByRole("link", { name: "WhatsApp" }).getAttribute("href")) ?? "");
   const text = wa.slice(wa.indexOf("text=") + 5).split("\n");
   expect(text[0]).toMatch(/^📍 /);
   expect(text[1]).toMatch(new RegExp(`/map/${link.code}$`));

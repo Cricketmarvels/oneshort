@@ -3330,6 +3330,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settlements/{settlement_id}/payments/{player_id}/message": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview one player's WhatsApp reminder. Sends nothing. */
+        get: operations["reminder_preview_api_v1_settlements__settlement_id__payments__player_id__message_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settlements/{settlement_id}/share": {
         parameters: {
             query?: never;
@@ -4754,6 +4771,13 @@ export interface components {
         /** CaptainDashboardOut */
         CaptainDashboardOut: {
             settlement: components["schemas"]["SettlementOut"];
+            /**
+             * Viewer Is Manager
+             * @default false
+             */
+            viewer_is_manager: boolean;
+            /** @description Only for the captain and co-captains; a player sees just their own record */
+            summary?: components["schemas"]["FeeSummaryOut"] | null;
             /** Total Paise */
             total_paise: number;
             /** Eligible Players */
@@ -5276,6 +5300,12 @@ export interface components {
             capacity: number;
             /** Confirmed Total */
             confirmed_total: number;
+            /**
+             * Tentative Total
+             * @description How many of confirmed_total said 'maybe'. They hold a place like everyone else.
+             * @default 0
+             */
+            tentative_total: number;
             /** Vacancies */
             vacancies: number;
             /**
@@ -5322,6 +5352,11 @@ export interface components {
              * @description Mandatory explanation, stored in the audit trail
              */
             reason: string;
+            /**
+             * Receipt Id
+             * @description Take back one part payment recorded by mistake (status stays as is)
+             */
+            receipt_id?: string | null;
         };
         /** CounterProposalIn */
         CounterProposalIn: {
@@ -6156,6 +6191,117 @@ export interface components {
             settlement_id: string | null;
             settlement_status: components["schemas"]["SettlementStatus"] | null;
         };
+        /**
+         * FeeSummaryOut
+         * @description One match fee, added up once on the server. Every amount is paise.
+         *
+         *     Two scopes are kept apart: this match's own fee, and earlier dues the captain added to it. A total that mixes
+         *     them is always named as a total. Money received on a part-paid fee counts towards this match first.
+         */
+        FeeSummaryOut: {
+            /**
+             * Match Cost Paise
+             * @description What the match cost (the expenses)
+             */
+            match_cost_paise: number;
+            /**
+             * Payable Paise
+             * @description Everything players were asked for here: this match + earlier dues
+             */
+            payable_paise: number;
+            /** Match Payable Paise */
+            match_payable_paise: number;
+            /** Earlier Payable Paise */
+            earlier_payable_paise: number;
+            /**
+             * Received Paise
+             * @description Everything recorded as received here: this match + earlier dues
+             */
+            received_paise: number;
+            /** Match Received Paise */
+            match_received_paise: number;
+            /** Earlier Received Paise */
+            earlier_received_paise: number;
+            /**
+             * Outstanding Paise
+             * @description Everything still to collect here: this match + earlier dues
+             */
+            outstanding_paise: number;
+            /** Match Outstanding Paise */
+            match_outstanding_paise: number;
+            /** Earlier Outstanding Paise */
+            earlier_outstanding_paise: number;
+            /**
+             * Disputed Paise
+             * @description Part of outstanding_paise a player has questioned
+             */
+            disputed_paise: number;
+            /**
+             * Overpaid Paise
+             * @description Received above what players now owe (fee lowered after they paid)
+             */
+            overpaid_paise: number;
+            /**
+             * Not Collected Paise
+             * @description This match's cost nobody is being asked for (waived after sharing)
+             */
+            not_collected_paise: number;
+            /**
+             * Moved Paise
+             * @description This match's fee that was added to a later match instead
+             * @default 0
+             */
+            moved_paise: number;
+            /**
+             * Advance Used Paise
+             * @description This match's fee covered by advances players had paid
+             * @default 0
+             */
+            advance_used_paise: number;
+            /**
+             * Rounding Extra Paise
+             * @description Asked for above the match cost because shares were rounded up
+             */
+            rounding_extra_paise: number;
+            /** Player Count */
+            player_count: number;
+            /** Paid Count */
+            paid_count: number;
+            /**
+             * Unpaid Count
+             * @description Players who still owe something, part-paid and disputed included
+             */
+            unpaid_count: number;
+            /** Part Paid Count */
+            part_paid_count: number;
+            /**
+             * Waiting Count
+             * @description Players who said they paid and wait for the captain
+             */
+            waiting_count: number;
+            /** Disputed Count */
+            disputed_count: number;
+            /**
+             * No Fee Count
+             * @description Players who owe nothing: playing free or waived
+             */
+            no_fee_count: number;
+            /**
+             * Moved Count
+             * @description Players whose fee was added to a later match
+             */
+            moved_count: number;
+            /**
+             * Remindable Count
+             * @description Players 'remind all' would message right now
+             */
+            remindable_count: number;
+            /**
+             * Remind Next At
+             * @description 'Remind all' is paused until then
+             */
+            remind_next_at?: string | null;
+        };
         /** FeedOut */
         FeedOut: {
             /** Data */
@@ -6833,6 +6979,16 @@ export interface components {
             method: components["schemas"]["PaymentMethod"];
             /** Remarks */
             remarks?: string | null;
+            /**
+             * Amount Paise
+             * @description How much was received. Omit for everything still owed. Less than that records a part payment.
+             */
+            amount_paise?: number | null;
+            /**
+             * Request Id
+             * @description Made up by the app for one tap. Sending the same one again records nothing new.
+             */
+            request_id?: string | null;
         };
         /** MatchBrief */
         MatchBrief: {
@@ -8065,6 +8221,43 @@ export interface components {
              */
             paid_claim_at?: string | null;
             paid_claim_method?: components["schemas"]["PaymentMethod"] | null;
+            /**
+             * Share Paise
+             * @description Part of amount_paise that is this match's fee
+             * @default 0
+             */
+            share_paise: number;
+            /**
+             * Earlier Paise
+             * @description Part of amount_paise that is earlier dues (in or outside OneShort)
+             * @default 0
+             */
+            earlier_paise: number;
+            /**
+             * Received Paise
+             * @description Recorded as received so far against amount_paise
+             * @default 0
+             */
+            received_paise: number;
+            /**
+             * Overpaid Paise
+             * @description Paid before the fee was lowered: more than this player now owes. Never dropped.
+             * @default 0
+             */
+            overpaid_paise: number;
+            /**
+             * Carried
+             * @description The earlier matches behind carried_paise
+             */
+            carried?: components["schemas"]["CarriedDueOut"][];
+            /** Receipts */
+            receipts?: components["schemas"]["ReceiptOut"][];
+            /**
+             * Remindable
+             * @description Would get a reminder from 'remind all' right now
+             * @default false
+             */
+            remindable: boolean;
             /** Updated By */
             updated_by: string | null;
             /**
@@ -9426,6 +9619,33 @@ export interface components {
          * @enum {string}
          */
         RatingType: "player" | "captain";
+        /**
+         * ReceiptOut
+         * @description One amount the captain recorded as received. Never deleted: a mistake is marked taken back.
+         */
+        ReceiptOut: {
+            /** Id */
+            id: string;
+            /** Amount Paise */
+            amount_paise: number;
+            method: components["schemas"]["PaymentMethod"] | null;
+            /** Note */
+            note: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Full
+             * @description This payment cleared everything that was still owed
+             */
+            full: boolean;
+            /** Taken Back At */
+            taken_back_at?: string | null;
+            /** Taken Back Reason */
+            taken_back_reason?: string | null;
+        };
         /** RecentResult */
         RecentResult: {
             /** Match Id */
@@ -9444,6 +9664,13 @@ export interface components {
              * @enum {string}
              */
             outcome: "won" | "lost" | "tied" | "no_result";
+            /** Format */
+            format?: string | null;
+            /**
+             * Area
+             * @description Area of the ground (never the full address)
+             */
+            area?: string | null;
         };
         /** RecordIn */
         RecordIn: {
@@ -9521,6 +9748,12 @@ export interface components {
              * @description Unpaid guests with no account: send them the group message yourself
              */
             guests: string[];
+            /**
+             * Waiting
+             * @description Left out: they said they paid and wait for you to confirm
+             * @default 0
+             */
+            waiting: number;
             /**
              * Next Allowed At
              * Format: date-time
@@ -9752,6 +9985,12 @@ export interface components {
             status: components["schemas"]["RosterStatus"];
             /** Is Captain */
             is_captain: boolean;
+            /**
+             * Is Co Captain
+             * @description A co-captain of the hosting team
+             * @default false
+             */
+            is_co_captain: boolean;
             /** Is Substitute */
             is_substitute: boolean;
             attendance: components["schemas"]["Attendance"] | null;
@@ -10910,6 +11149,34 @@ export interface components {
             per_head_fee_paise: number;
             /** Match Status */
             match_status: string;
+            /**
+             * Timezone
+             * @default Asia/Kolkata
+             */
+            timezone: string;
+            /**
+             * Venue Name
+             * @description Ground name; only for people in the team
+             */
+            venue_name?: string | null;
+            /**
+             * Squad Capacity
+             * @description Places in this match's squad (not the team's size)
+             * @default 0
+             */
+            squad_capacity: number;
+            /**
+             * Joined
+             * @description Players holding a place in this match, 'maybe' included
+             * @default 0
+             */
+            joined: number;
+            /**
+             * Open To Outside
+             * @description The captain is looking for players outside the team
+             * @default false
+             */
+            open_to_outside: boolean;
         };
         /** UpdateMeIn */
         UpdateMeIn: {
@@ -30125,6 +30392,92 @@ export interface operations {
         };
     };
     remind_api_v1_settlements__settlement_id__payments__player_id__remind_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                settlement_id: string;
+                player_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_ShareOut_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    reminder_preview_api_v1_settlements__settlement_id__payments__player_id__message_get: {
         parameters: {
             query?: never;
             header?: never;

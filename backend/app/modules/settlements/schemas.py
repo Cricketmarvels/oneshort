@@ -184,6 +184,18 @@ class SettlementOut(BaseModel):
 class MarkPaidIn(StrictModel):
     method: PaymentMethod = PaymentMethod.UPI
     remarks: ShortText | None = None
+    amount_paise: int | None = Field(
+        default=None,
+        gt=0,
+        le=10_000_000,
+        description="How much was received. Omit for everything still owed. Less than that records a part payment.",
+    )
+    request_id: str | None = Field(
+        default=None,
+        min_length=8,
+        max_length=64,
+        description="Made up by the app for one tap. Sending the same one again records nothing new.",
+    )
 
 
 class RemarksIn(StrictModel):
@@ -197,6 +209,22 @@ class DisputeIn(StrictModel):
 class CorrectIn(StrictModel):
     status: PaymentStatus
     reason: ShortText = Field(description="Mandatory explanation, stored in the audit trail")
+    receipt_id: str | None = Field(
+        default=None, max_length=40, description="Take back one part payment recorded by mistake (status stays as is)"
+    )
+
+
+class ReceiptOut(BaseModel):
+    """One amount the captain recorded as received. Never deleted: a mistake is marked taken back."""
+
+    id: str
+    amount_paise: int
+    method: PaymentMethod | None
+    note: str | None
+    at: datetime
+    full: bool = Field(description="This payment cleared everything that was still owed")
+    taken_back_at: datetime | None = None
+    taken_back_reason: str | None = None
 
 
 class DiscussionIn(StrictModel):
@@ -244,13 +272,62 @@ class PaymentRecordOut(BaseModel):
         default=None, description="When the player said they paid (awaiting the captain)"
     )
     paid_claim_method: PaymentMethod | None = None
+    share_paise: int = Field(default=0, description="Part of amount_paise that is this match's fee")
+    earlier_paise: int = Field(
+        default=0, description="Part of amount_paise that is earlier dues (in or outside OneShort)"
+    )
+    received_paise: int = Field(default=0, description="Recorded as received so far against amount_paise")
+    overpaid_paise: int = Field(
+        default=0, description="Paid before the fee was lowered: more than this player now owes. Never dropped."
+    )
+    carried: list[CarriedDueOut] = Field(default_factory=list, description="The earlier matches behind carried_paise")
+    receipts: list[ReceiptOut] = Field(default_factory=list)
+    remindable: bool = Field(default=False, description="Would get a reminder from 'remind all' right now")
     updated_by: str | None
     updated_at: datetime
     history: list[StatusChange]
 
 
+class FeeSummaryOut(BaseModel):
+    """One match fee, added up once on the server. Every amount is paise.
+
+    Two scopes are kept apart: this match's own fee, and earlier dues the captain added to it. A total that mixes
+    them is always named as a total. Money received on a part-paid fee counts towards this match first."""
+
+    match_cost_paise: int = Field(description="What the match cost (the expenses)")
+    payable_paise: int = Field(description="Everything players were asked for here: this match + earlier dues")
+    match_payable_paise: int
+    earlier_payable_paise: int
+    received_paise: int = Field(description="Everything recorded as received here: this match + earlier dues")
+    match_received_paise: int
+    earlier_received_paise: int
+    outstanding_paise: int = Field(description="Everything still to collect here: this match + earlier dues")
+    match_outstanding_paise: int
+    earlier_outstanding_paise: int
+    disputed_paise: int = Field(description="Part of outstanding_paise a player has questioned")
+    overpaid_paise: int = Field(description="Received above what players now owe (fee lowered after they paid)")
+    not_collected_paise: int = Field(description="This match's cost nobody is being asked for (waived after sharing)")
+    moved_paise: int = Field(default=0, description="This match's fee that was added to a later match instead")
+    advance_used_paise: int = Field(default=0, description="This match's fee covered by advances players had paid")
+    rounding_extra_paise: int = Field(description="Asked for above the match cost because shares were rounded up")
+    player_count: int
+    paid_count: int
+    unpaid_count: int = Field(description="Players who still owe something, part-paid and disputed included")
+    part_paid_count: int
+    waiting_count: int = Field(description="Players who said they paid and wait for the captain")
+    disputed_count: int
+    no_fee_count: int = Field(description="Players who owe nothing: playing free or waived")
+    moved_count: int = Field(description="Players whose fee was added to a later match")
+    remindable_count: int = Field(description="Players 'remind all' would message right now")
+    remind_next_at: datetime | None = Field(default=None, description="'Remind all' is paused until then")
+
+
 class CaptainDashboardOut(BaseModel):
     settlement: SettlementOut
+    viewer_is_manager: bool = False
+    summary: FeeSummaryOut | None = Field(
+        default=None, description="Only for the captain and co-captains; a player sees just their own record"
+    )
     total_paise: int
     eligible_players: int
     individual_contribution_paise: int
@@ -342,6 +419,7 @@ class FeeDueOut(BaseModel):
 class RemindAllOut(BaseModel):
     reminded: int = Field(description="Players on OneShort who got a personal reminder (in-app, push, WhatsApp)")
     guests: list[str] = Field(description="Unpaid guests with no account: send them the group message yourself")
+    waiting: int = Field(default=0, description="Left out: they said they paid and wait for you to confirm")
     next_allowed_at: datetime
 
 

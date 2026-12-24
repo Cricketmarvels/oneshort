@@ -40,19 +40,20 @@ test("fee link survives log-in and the group message opens and closes", async ({
   await page.waitForURL((u) => u.pathname === "/fee" && u.search.includes(id), { timeout: 15_000 });
 
   // the group message is closed: the dashboard comes first
-  const toggle = page.getByRole("button", { name: /WhatsApp message/ });
-  await expect(toggle).toBeVisible({ timeout: 15_000 });
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await expect(page.getByText("Link Guest").first()).toBeVisible();
-  await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  await expect(page.getByText(/Track it on OneShort/)).toBeVisible({ timeout: 15_000 });
-  await page.waitForTimeout(400);
-  await toggle.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: "e2e/out/fee-link-open.png" });
-  await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  const open = page.getByRole("button", { name: "Preview WhatsApp message" });
+  await expect(open).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText(/Track it on OneShort/)).toHaveCount(0);
+  await expect(page.getByTestId("fee-summary")).toContainText("Still to collect");
+  await open.click();
+  const sheet = page.getByRole("dialog", { name: "Preview WhatsApp message" });
+  await expect(sheet.getByText(/Track it on OneShort/)).toBeVisible({ timeout: 15_000 });
+  await expect(sheet).toContainText("Link Guest");
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: "e2e/out/fee-link-open.png" });
+  await sheet.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByText(/Track it on OneShort/)).toHaveCount(0);
+  await page.getByRole("button", { name: /View payments/ }).click();
+  await expect(page.getByRole("button", { name: /^Link Guest/ })).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 

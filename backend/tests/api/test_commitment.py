@@ -110,3 +110,36 @@ async def test_team_join_request_notifies_the_captain(client: httpx.AsyncClient)
     assert r.status_code == 204, r.text
     notes = (await client.get(f"{API}/notifications", headers=captain.h)).json()["data"]
     assert any(n["type"] == "join_request" and p.name in n["title"] for n in notes)
+
+
+async def test_maybe_holds_a_place_and_its_note_stays_between_player_and_captain(client: httpx.AsyncClient) -> None:
+    captain, match, (a, b) = await _match_with_players(client, 47, 2)
+    for p, body in ((a, {"commitment": "tentative", "commitment_note": "Urgent work"}), (b, {})):
+        inv = (await _invite(client, captain, match, [p]))[0]["invitation_id"]
+        assert (await client.post(f"{API}/invitations/{inv}/accept", headers=p.h, json=body)).status_code == 200
+        assert (await client.post(f"{API}/invitations/{inv}/confirm", headers=captain.h)).status_code == 200
+
+    # a "maybe" takes a place exactly like a confirmed player: joined counts both, spots left follows
+    comp = (await client.get(f"{API}/matches/{match['id']}", headers=b.h)).json()["data"]["composition"]
+    joined = comp["confirmed_total"]
+    assert comp["tentative_total"] == 1
+    assert comp["vacancies"] == comp["capacity"] - joined
+
+    def seat(roster: dict, pid: str) -> dict:
+        return next(e for e in roster["active"] if e["player"]["id"] == pid)
+
+    for viewer, sees in ((captain, True), (a, True), (b, False)):
+        roster = (await client.get(f"{API}/matches/{match['id']}/roster", headers=viewer.h)).json()["data"]
+        mine = seat(roster, a.id)
+        assert mine["commitment"] == "tentative"  # everyone in the squad sees that it is a maybe
+        assert (mine["commitment_note"] == "Urgent work") is sees  # only the captain and the player see why
+        assert mine["is_co_captain"] is False
+
+    # firming up changes the split, not the number of places
+    r = await client.post(f"{API}/matches/{match['id']}/commitment", headers=a.h, json={"commitment": "confirmed"})
+    assert r.status_code == 204
+    comp = (await client.get(f"{API}/matches/{match['id']}", headers=b.h)).json()["data"]["composition"]
+    assert (comp["tentative_total"], comp["confirmed_total"]) == (0, joined)
+    # someone outside the squad cannot read the list at all
+    outsider = (await _match_with_players(client, 48, 1))[2][0]
+    assert (await client.get(f"{API}/matches/{match['id']}/roster", headers=outsider.h)).status_code == 403

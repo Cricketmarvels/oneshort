@@ -88,3 +88,15 @@ def test_invariant_sum_equals_total(total: int, n: int) -> None:
     up = calculate(total, players(n), R.ROUND_UP_RUPEE)
     assert up.total_assigned_paise - total == up.rounding_adjustment_paise
     assert 0 <= up.rounding_adjustment_paise < 100 * n
+
+
+def test_one_thousand_between_three_adds_up_exactly() -> None:
+    calc = calculate(100_000, players(3), R.EXACT_PAISE)
+    assert sorted((line.amount_paise for line in calc.lines), reverse=True) == [33_334, 33_333, 33_333]
+    assert calc.total_assigned_paise == 100_000 and calc.rounding_adjustment_paise == 0
+
+
+def test_large_amounts_stay_exact() -> None:
+    calc = calculate(12_500_050, players(7), R.EXACT_PAISE)
+    assert sum(line.amount_paise for line in calc.lines) == 12_500_050
+    assert max(line.amount_paise for line in calc.lines) - min(line.amount_paise for line in calc.lines) <= 1

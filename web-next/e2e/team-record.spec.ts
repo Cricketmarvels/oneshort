@@ -61,12 +61,13 @@ test("captain fills the team record, sees the chart, and records a result after 
   await prof.getByRole("button", { name: "Save team record" }).click();
   await expect(prof).toHaveCount(0);
 
-  // 2) team page: the chart at the bottom
-  await page.goto(`/team/${teamId}`);
+  // 2) team page, Results: win rate, one bar, and the numbers in words
+  await page.goto(`/team/${teamId}?tab=results`);
   const sec = page.getByRole("region", { name: "Team record" });
-  await sec.scrollIntoViewIfNeeded();
   await expect(sec.getByRole("img", { name: /20 played: 12 won, 6 lost, 1 tied or drawn, 1 no result/ })).toBeVisible({ timeout: 10_000 });
   await expect(sec).toContainText("63%");        // 12 of 19 with a result
+  await expect(sec).toContainText("Win rate counts matches with a result: 12 won out of 19.");
+  await expect(sec).toContainText("1 tie or draw · 1 no result");
   await page.waitForTimeout(900);
   await page.screenshot({ path: "e2e/out/team-record-2-chart.png" });
 
@@ -99,36 +100,35 @@ test("captain fills the team record, sees the chart, and records a result after 
   await expect(page).toHaveURL(new RegExp(`/fee\\?ledger=${matchId}`));
 
   // the win is on the record: 13 won of 21
-  await page.goto(`/team/${teamId}`);
+  await page.goto(`/team/${teamId}?tab=results`);
   await expect(page.getByRole("region", { name: "Team record" }).getByRole("img", { name: /21 played: 13 won/ })).toBeVisible({ timeout: 10_000 });
-  await expect(page.getByRole("region", { name: "Recent form" }).or(page.getByLabel("Recent form"))).toContainText("W");
+  await expect(page.getByRole("region", { name: "Recent form" })).toContainText("W");
+  // where the numbers come from: 20 typed in by the captain, 1 recorded here, counted once each
+  const history = page.getByRole("region", { name: "Team record" });
+  await expect(history).toContainText(/Before OneShort\s*20/);
+  await expect(history).toContainText(/On OneShort\s*1/);
 
-  // team profile: no "Open to challenges", a header that shows the last match, and four figures that work
+  // team profile: no "Open to challenges", the team's name on the banner, and one strip of figures that work
+  await page.getByRole("tab", { name: "Overview" }).click();
   await expect(page.getByText(/Open to challenges/)).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "SFCC", level: 2 })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Last match: Won" })).toBeVisible();
-  const figures = page.getByRole("group", { name: "Team figures" });
-  await expect(figures.getByRole("button", { name: /^Played: 21\./ })).toBeVisible();
-  await expect(figures.getByRole("button", { name: /^Win rate: 65%\./ })).toBeVisible();      // 13 of 20 with a result
-  await expect(figures.getByRole("button", { name: /^Players: 1\./ })).toBeVisible();
+  await expect(page.getByRole("group", { name: "21 matches, 13 wins, 65% win rate" })).toBeVisible();      // 13 of 20 with a result
+  await expect(page.getByRole("tab", { name: "Players (1)" })).toBeVisible();
+  await expect(page.getByText(/New rating|Not rated/i)).toHaveCount(0);     // a team with no rating shows no rating at all
   await page.screenshot({ path: "e2e/out/team-profile-1-header.png" });
-  // Played opens Results, which leads with the last match
-  await figures.getByRole("button", { name: /^Played:/ }).click();
+  // "See results" opens Results, which lists the match that was just recorded
+  await page.getByRole("button", { name: "See results" }).click();
   await expect(page.getByRole("tab", { name: "Results" })).toHaveAttribute("aria-selected", "true");
-  const lastCard = page.getByRole("button", { name: /^Last match: Won\. Sunday T20 v Riverside/ });
+  const lastCard = page.getByRole("list", { name: "Results" }).getByRole("button", { name: /Sunday T20 v Riverside.*Won/ });
   await expect(lastCard).toBeVisible();
   await expect(page.getByText("No verified results yet")).toHaveCount(0);
   await page.waitForTimeout(700);
   await page.screenshot({ path: "e2e/out/team-profile-2-results.png" });
-  // Players opens the "Team players" tab (it is no longer called Roster)
-  await figures.getByRole("button", { name: /^Players:/ }).click();
-  await expect(page.getByRole("tab", { name: "Team players" })).toHaveAttribute("aria-selected", "true");
+  // the Players tab (it is no longer called Roster or Team players)
+  await page.getByRole("tab", { name: "Players (1)" }).click();
+  await expect(page.getByRole("tab", { name: "Players (1)" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("tab", { name: /Roster/ })).toHaveCount(0);
-  await expect(page.getByText("Sameer Khan").last()).toBeVisible();
-  // Rating explains itself
-  await figures.getByRole("button", { name: /^Rating:/ }).click();
-  await expect(page).toHaveURL(/\/about-ratings$/);
-  await page.goBack();
+  await expect(page.getByRole("list", { name: "Players" }).getByText("Sameer Khan")).toBeVisible();
   // the last match card opens that match; the edit form no longer offers "open to challenges"
   await page.getByRole("tab", { name: "Results" }).click();
   await lastCard.click();

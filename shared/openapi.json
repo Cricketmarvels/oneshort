@@ -25169,6 +25169,122 @@
         }
       }
     },
+    "/api/v1/settlements/{settlement_id}/payments/{player_id}/message": {
+      "get": {
+        "tags": [
+          "Split a Fee"
+        ],
+        "summary": "Preview one player's WhatsApp reminder. Sends nothing.",
+        "operationId": "reminder_preview_api_v1_settlements__settlement_id__payments__player_id__message_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "settlement_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Settlement Id"
+            }
+          },
+          {
+            "name": "player_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Player Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_ShareOut_"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden / agreement required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation or business rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/settlements/{settlement_id}/share": {
       "get": {
         "tags": [
@@ -31752,6 +31868,22 @@
           "settlement": {
             "$ref": "#/components/schemas/SettlementOut"
           },
+          "viewer_is_manager": {
+            "type": "boolean",
+            "title": "Viewer Is Manager",
+            "default": false
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FeeSummaryOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for the captain and co-captains; a player sees just their own record"
+          },
           "total_paise": {
             "type": "integer",
             "title": "Total Paise"
@@ -33320,6 +33452,12 @@
             "type": "integer",
             "title": "Confirmed Total"
           },
+          "tentative_total": {
+            "type": "integer",
+            "title": "Tentative Total",
+            "description": "How many of confirmed_total said 'maybe'. They hold a place like everyone else.",
+            "default": 0
+          },
           "vacancies": {
             "type": "integer",
             "title": "Vacancies"
@@ -33425,6 +33563,19 @@
             "maxLength": 200,
             "title": "Reason",
             "description": "Mandatory explanation, stored in the audit trail"
+          },
+          "receipt_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Receipt Id",
+            "description": "Take back one part payment recorded by mistake (status stays as is)"
           }
         },
         "additionalProperties": false,
@@ -35675,6 +35826,168 @@
         ],
         "title": "FeeSideOut"
       },
+      "FeeSummaryOut": {
+        "properties": {
+          "match_cost_paise": {
+            "type": "integer",
+            "title": "Match Cost Paise",
+            "description": "What the match cost (the expenses)"
+          },
+          "payable_paise": {
+            "type": "integer",
+            "title": "Payable Paise",
+            "description": "Everything players were asked for here: this match + earlier dues"
+          },
+          "match_payable_paise": {
+            "type": "integer",
+            "title": "Match Payable Paise"
+          },
+          "earlier_payable_paise": {
+            "type": "integer",
+            "title": "Earlier Payable Paise"
+          },
+          "received_paise": {
+            "type": "integer",
+            "title": "Received Paise",
+            "description": "Everything recorded as received here: this match + earlier dues"
+          },
+          "match_received_paise": {
+            "type": "integer",
+            "title": "Match Received Paise"
+          },
+          "earlier_received_paise": {
+            "type": "integer",
+            "title": "Earlier Received Paise"
+          },
+          "outstanding_paise": {
+            "type": "integer",
+            "title": "Outstanding Paise",
+            "description": "Everything still to collect here: this match + earlier dues"
+          },
+          "match_outstanding_paise": {
+            "type": "integer",
+            "title": "Match Outstanding Paise"
+          },
+          "earlier_outstanding_paise": {
+            "type": "integer",
+            "title": "Earlier Outstanding Paise"
+          },
+          "disputed_paise": {
+            "type": "integer",
+            "title": "Disputed Paise",
+            "description": "Part of outstanding_paise a player has questioned"
+          },
+          "overpaid_paise": {
+            "type": "integer",
+            "title": "Overpaid Paise",
+            "description": "Received above what players now owe (fee lowered after they paid)"
+          },
+          "not_collected_paise": {
+            "type": "integer",
+            "title": "Not Collected Paise",
+            "description": "This match's cost nobody is being asked for (waived after sharing)"
+          },
+          "moved_paise": {
+            "type": "integer",
+            "title": "Moved Paise",
+            "description": "This match's fee that was added to a later match instead",
+            "default": 0
+          },
+          "advance_used_paise": {
+            "type": "integer",
+            "title": "Advance Used Paise",
+            "description": "This match's fee covered by advances players had paid",
+            "default": 0
+          },
+          "rounding_extra_paise": {
+            "type": "integer",
+            "title": "Rounding Extra Paise",
+            "description": "Asked for above the match cost because shares were rounded up"
+          },
+          "player_count": {
+            "type": "integer",
+            "title": "Player Count"
+          },
+          "paid_count": {
+            "type": "integer",
+            "title": "Paid Count"
+          },
+          "unpaid_count": {
+            "type": "integer",
+            "title": "Unpaid Count",
+            "description": "Players who still owe something, part-paid and disputed included"
+          },
+          "part_paid_count": {
+            "type": "integer",
+            "title": "Part Paid Count"
+          },
+          "waiting_count": {
+            "type": "integer",
+            "title": "Waiting Count",
+            "description": "Players who said they paid and wait for the captain"
+          },
+          "disputed_count": {
+            "type": "integer",
+            "title": "Disputed Count"
+          },
+          "no_fee_count": {
+            "type": "integer",
+            "title": "No Fee Count",
+            "description": "Players who owe nothing: playing free or waived"
+          },
+          "moved_count": {
+            "type": "integer",
+            "title": "Moved Count",
+            "description": "Players whose fee was added to a later match"
+          },
+          "remindable_count": {
+            "type": "integer",
+            "title": "Remindable Count",
+            "description": "Players 'remind all' would message right now"
+          },
+          "remind_next_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remind Next At",
+            "description": "'Remind all' is paused until then"
+          }
+        },
+        "type": "object",
+        "required": [
+          "match_cost_paise",
+          "payable_paise",
+          "match_payable_paise",
+          "earlier_payable_paise",
+          "received_paise",
+          "match_received_paise",
+          "earlier_received_paise",
+          "outstanding_paise",
+          "match_outstanding_paise",
+          "earlier_outstanding_paise",
+          "disputed_paise",
+          "overpaid_paise",
+          "not_collected_paise",
+          "rounding_extra_paise",
+          "player_count",
+          "paid_count",
+          "unpaid_count",
+          "part_paid_count",
+          "waiting_count",
+          "disputed_count",
+          "no_fee_count",
+          "moved_count",
+          "remindable_count"
+        ],
+        "title": "FeeSummaryOut",
+        "description": "One match fee, added up once on the server. Every amount is paise.\n\nTwo scopes are kept apart: this match's own fee, and earlier dues the captain added to it. A total that mixes\nthem is always named as a total. Money received on a part-paid fee counts towards this match first."
+      },
       "FeedOut": {
         "properties": {
           "data": {
@@ -37721,6 +38034,34 @@
               }
             ],
             "title": "Remarks"
+          },
+          "amount_paise": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Paise",
+            "description": "How much was received. Omit for everything still owed. Less than that records a part payment."
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 8
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id",
+            "description": "Made up by the app for one tap. Sending the same one again records nothing new."
           }
         },
         "additionalProperties": false,
@@ -41223,6 +41564,51 @@
                 "type": "null"
               }
             ]
+          },
+          "share_paise": {
+            "type": "integer",
+            "title": "Share Paise",
+            "description": "Part of amount_paise that is this match's fee",
+            "default": 0
+          },
+          "earlier_paise": {
+            "type": "integer",
+            "title": "Earlier Paise",
+            "description": "Part of amount_paise that is earlier dues (in or outside OneShort)",
+            "default": 0
+          },
+          "received_paise": {
+            "type": "integer",
+            "title": "Received Paise",
+            "description": "Recorded as received so far against amount_paise",
+            "default": 0
+          },
+          "overpaid_paise": {
+            "type": "integer",
+            "title": "Overpaid Paise",
+            "description": "Paid before the fee was lowered: more than this player now owes. Never dropped.",
+            "default": 0
+          },
+          "carried": {
+            "items": {
+              "$ref": "#/components/schemas/CarriedDueOut"
+            },
+            "type": "array",
+            "title": "Carried",
+            "description": "The earlier matches behind carried_paise"
+          },
+          "receipts": {
+            "items": {
+              "$ref": "#/components/schemas/ReceiptOut"
+            },
+            "type": "array",
+            "title": "Receipts"
+          },
+          "remindable": {
+            "type": "boolean",
+            "title": "Remindable",
+            "description": "Would get a reminder from 'remind all' right now",
+            "default": false
           },
           "updated_by": {
             "anyOf": [
@@ -45408,6 +45794,83 @@
         ],
         "title": "RatingType"
       },
+      "ReceiptOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "amount_paise": {
+            "type": "integer",
+            "title": "Amount Paise"
+          },
+          "method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethod"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "full": {
+            "type": "boolean",
+            "title": "Full",
+            "description": "This payment cleared everything that was still owed"
+          },
+          "taken_back_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taken Back At"
+          },
+          "taken_back_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taken Back Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "amount_paise",
+          "method",
+          "note",
+          "at",
+          "full"
+        ],
+        "title": "ReceiptOut",
+        "description": "One amount the captain recorded as received. Never deleted: a mistake is marked taken back."
+      },
       "RecentResult": {
         "properties": {
           "match_id": {
@@ -45450,6 +45913,29 @@
               "no_result"
             ],
             "title": "Outcome"
+          },
+          "format": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Format"
+          },
+          "area": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area",
+            "description": "Area of the ground (never the full address)"
           }
         },
         "type": "object",
@@ -45638,6 +46124,12 @@
             "type": "array",
             "title": "Guests",
             "description": "Unpaid guests with no account: send them the group message yourself"
+          },
+          "waiting": {
+            "type": "integer",
+            "title": "Waiting",
+            "description": "Left out: they said they paid and wait for you to confirm",
+            "default": 0
           },
           "next_allowed_at": {
             "type": "string",
@@ -46362,6 +46854,12 @@
           "is_captain": {
             "type": "boolean",
             "title": "Is Captain"
+          },
+          "is_co_captain": {
+            "type": "boolean",
+            "title": "Is Co Captain",
+            "description": "A co-captain of the hosting team",
+            "default": false
           },
           "is_substitute": {
             "type": "boolean",
@@ -49681,6 +50179,41 @@
           "match_status": {
             "type": "string",
             "title": "Match Status"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone",
+            "default": "Asia/Kolkata"
+          },
+          "venue_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Venue Name",
+            "description": "Ground name; only for people in the team"
+          },
+          "squad_capacity": {
+            "type": "integer",
+            "title": "Squad Capacity",
+            "description": "Places in this match's squad (not the team's size)",
+            "default": 0
+          },
+          "joined": {
+            "type": "integer",
+            "title": "Joined",
+            "description": "Players holding a place in this match, 'maybe' included",
+            "default": 0
+          },
+          "open_to_outside": {
+            "type": "boolean",
+            "title": "Open To Outside",
+            "description": "The captain is looking for players outside the team",
+            "default": false
           }
         },
         "type": "object",

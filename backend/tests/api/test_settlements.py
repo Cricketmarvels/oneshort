@@ -335,7 +335,9 @@ async def test_split_ticked_players_plus_last_minute_app_player_and_guest(client
     )
     assert r.status_code == 200, r.text
     assert r.json()["data"]["player"]["full_name"] == "Ravi Guest" and r.json()["data"]["player_is_guest"]
-    text = (await client.get(f"{API}/settlements/{st['id']}/share", headers=players[0].h)).json()["data"]["text"]
+    # the group message lists what everyone owes: the captain's to share, not a player's to fetch
+    assert (await client.get(f"{API}/settlements/{st['id']}/share", headers=players[0].h)).status_code == 403
+    text = (await client.get(f"{API}/settlements/{st['id']}/share", headers=captain.h)).json()["data"]["text"]
     assert "✅ *Paid* (1)" in text and "1. Ravi Guest: ₹200" in text and "⏳ *To pay* (4)" in text
 
     # The last-minute app player wasn't in the squad but can see their bill.
@@ -404,7 +406,9 @@ async def test_upi_added_after_sharing_shows_in_group_message_and_reminders(clie
     assert r.status_code == 200 and r.json()["data"]["fee_upi_id"] == "skip@okhdfc"
     assert (await client.put(f"{API}/users/me", headers=captain.h, json={"fee_upi_id": "nope"})).status_code == 422
 
-    assert "UPI ID: *skip@okhdfc*" in (await client.get(share, headers=players[0].h)).json()["data"]["text"]
+    assert "UPI ID: *skip@okhdfc*" in (await client.get(share, headers=captain.h)).json()["data"]["text"]
+    seen = (await client.get(f"{API}/settlements/{st['id']}/payments", headers=players[0].h)).json()["data"]
+    assert seen["settlement"]["upi_id"] == "skip@okhdfc"  # the player is told where to pay on their own fee page
     r = await client.post(f"{API}/settlements/{st['id']}/payments/{players[0].id}/remind", headers=captain.h)
     text = r.json()["data"]["text"]
     assert "UPI ID: *skip@okhdfc*" in text and "₹200" in text and f"/fee?ledger={match['id']}" in text

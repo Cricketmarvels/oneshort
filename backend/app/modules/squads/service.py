@@ -37,6 +37,7 @@ class RosterEntryOut(BaseModel):
     contribution_type: ContributionType
     status: RosterStatus
     is_captain: bool
+    is_co_captain: bool = Field(default=False, description="A co-captain of the hosting team")
     is_substitute: bool
     attendance: Attendance | None
     average_rating: float | None
@@ -104,21 +105,33 @@ class SquadService:
         users = {u["_id"]: u async for u in self.c.mongo["users"].find({"_id": {"$in": ids}})}
         profs = {p["user_id"]: p async for p in self.c.mongo["player_profiles"].find({"user_id": {"$in": ids}})}
 
+        co_captains = {
+            m["user_id"]
+            async for m in self.c.mongo["team_members"].find(
+                {"team_id": match["team_id"], "user_id": {"$in": ids}, "member_role": "admin", "status": "active"},
+                {"user_id": 1},
+            )
+        }
+        manages = relation == "manager"
+
         def entry(r: dict[str, Any]) -> RosterEntryOut:
             p = profs.get(r["player_id"], {})
+            # why someone is a "maybe" is between them and the captain, not the whole squad
+            sees_note = manages or r["player_id"] == user.id
             return RosterEntryOut(
                 player=public_user(users.get(r["player_id"], {"_id": r["player_id"], "full_name": "Player"})),
                 assigned_role=r.get("assigned_role"),
                 contribution_type=r["contribution_type"],
                 status=r["status"],
                 is_captain=r.get("is_captain", False),
+                is_co_captain=r["player_id"] in co_captains and not r.get("is_captain", False),
                 is_substitute=r.get("is_substitute", False),
                 attendance=r.get("attendance"),
                 average_rating=p.get("average_rating"),
                 reliability_score=p.get("reliability_score"),
                 joined_at=r.get("joined_at"),
                 commitment=r.get("commitment") or "confirmed",
-                commitment_note=r.get("commitment_note"),
+                commitment_note=r.get("commitment_note") if sees_note else None,
             )
 
         return RosterOut(

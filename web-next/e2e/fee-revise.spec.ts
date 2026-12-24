@@ -52,7 +52,7 @@ async function sharedSplit(request: APIRequestContext, guests: string[]) {
 
 const amounts = (st: St) => Object.fromEntries(st.lines.map((l) => [l.player.full_name, l.amount_paise]));
 
-test("a player's earlier due raises only that player's fee, and Status quo restores the shared split", async ({ page, request }) => {
+test("a player's earlier due raises only that player's fee, and Discard changes restores the shared fees", async ({ page, request }) => {
   const s = await sharedSplit(request, ["Abhiram", "Abhay"]);   // captain + two guests: ₹6,000, so ₹2,000 each
   const shared = (await s.versions()).find((v) => v.settlement_status === "published")!;
   expect(amounts(shared)).toEqual({ [s.name]: 200_000, Abhiram: 200_000, Abhay: 200_000 });
@@ -63,26 +63,37 @@ test("a player's earlier due raises only that player's fee, and Status quo resto
   await page.getByRole("button", { name: "Log in" }).click();
   await page.waitForURL((u) => !u.pathname.startsWith("/login"));
   await page.goto(`/fee?ledger=${s.id}&title=${encodeURIComponent(s.title)}`);
-  await page.getByRole("tab", { name: "Revise split" }).click();
-  await expect(page.getByRole("button", { name: /^Status quo/ })).toHaveCount(0);   // nothing to undo yet
+  await page.getByRole("button", { name: "Edit player shares" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { name: "Who's sharing the cost?" })).toBeVisible();
 
   // one guest still owes ₹500 from before
   await page.getByLabel("Paste list").fill("1. Abhay - 500");
   await page.getByRole("button", { name: "Read list" }).click();
   await expect(page.getByText(/Read 1 line: 1 playing this match/)).toBeVisible();
-  await expect(page.getByText("Preview · 3 paying")).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText("Updating the split…")).toHaveCount(0, { timeout: 15_000 });
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText("Each player · 3 paying")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("Updating the fees…")).toHaveCount(0, { timeout: 15_000 });
   const draft = (await s.versions()).find((v) => v.settlement_status === "draft")!;
   expect(draft.eligible_players).toBe(3);   // both guests are still in
   expect(amounts(draft)).toEqual({ [s.name]: 200_000, Abhiram: 200_000, Abhay: 250_000 });   // only Abhay moved
-  await page.getByRole("button", { name: /^Status quo/ }).scrollIntoViewIfNeeded();
+  await page.getByRole("button", { name: "Discard changes" }).scrollIntoViewIfNeeded();
   await page.screenshot({ path: "e2e/out/fee-revise-1-draft.png" });
 
-  // Status quo: the revision is gone, the shared split is untouched
-  await page.getByRole("button", { name: /^Status quo/ }).click();
-  await expect(page.getByText("Back to the split you shared. Nothing changed for players.")).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText(/^Preview · /)).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /^Status quo/ })).toHaveCount(0);
+  // Discard changes asks first; "Keep editing" changes nothing
+  await page.getByRole("button", { name: "Discard changes" }).click();
+  const ask = page.getByRole("dialog", { name: "Discard your changes?" });
+  await expect(ask).toContainText("Players will continue to see the last shared fees.");
+  await ask.getByRole("button", { name: "Keep editing" }).click();
+  await expect(ask).toBeHidden();
+  expect((await s.versions()).some((v) => v.settlement_status === "draft")).toBe(true);
+  // Discard changes: the revision is gone, the shared fees are untouched
+  await page.getByRole("button", { name: "Discard changes" }).click();
+  await ask.getByRole("button", { name: "Discard changes" }).click();
+  await expect(page.getByText("Changes discarded. Players still see the last shared fees.")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(/^Each player · /)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Discard changes" })).toHaveCount(0);
+  await page.goto(`/fee?ledger=${s.id}&view=edit&step=2`);
   await expect(page.getByLabel("Remove Abhay")).toHaveCount(1);   // still in "Added for this match"; the pasted due row is gone
   await page.screenshot({ path: "e2e/out/fee-revise-2-status-quo.png" });
   const after = await s.versions();
@@ -99,24 +110,26 @@ test("a split changed elsewhere while this screen was open: revising keeps every
   await page.waitForURL((u) => !u.pathname.startsWith("/login"));
   const url = `/fee?ledger=${s.id}&title=${encodeURIComponent(s.title)}`;
   await page.goto(url);
-  await expect(page.getByRole("tab", { name: "Revise split" })).toBeVisible({ timeout: 15_000 });   // this screen has now seen the one-guest split
+  await expect(page.getByRole("button", { name: "Edit player shares" })).toBeVisible({ timeout: 15_000 });   // this screen has now seen the one-guest split
 
   // meanwhile (say, on the captain's other phone) a second guest is added and the split shared again: ₹2,000 each
   await s.share(["Abhiram", "Abhay"], "Abhay also played");
   // leave the fee screen and come back without reloading the app: it still holds the older copy
   await page.evaluate(() => { history.pushState({}, "", "/me"); window.dispatchEvent(new PopStateEvent("popstate")); });
   await expect(page).toHaveURL(/\/me$/);
-  await expect(page.getByRole("heading", { name: "Match expenses" })).toHaveCount(0);   // really left the fee screen
+  await expect(page.getByRole("heading", { name: "Match fees" })).toHaveCount(0);   // really left the fee screen
   await page.goBack();
   await expect(page).toHaveURL(/\/fee\?/);
-  await expect(page.getByRole("heading", { name: "Match expenses" })).toBeVisible();
-  await page.getByRole("tab", { name: "Revise split" }).click();
+  await expect(page.getByRole("heading", { name: "Match fees" })).toBeVisible();
+  await page.getByRole("button", { name: "Edit player shares" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByLabel("Remove Abhay")).toBeVisible({ timeout: 15_000 });   // the newer split has arrived
 
   await page.getByLabel("Paste list").fill("Abhiram - 300");
   await page.getByRole("button", { name: "Read list" }).click();
-  await expect(page.getByText("Preview · 3 paying")).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText("Updating the split…")).toHaveCount(0, { timeout: 15_000 });
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText("Each player · 3 paying")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("Updating the fees…")).toHaveCount(0, { timeout: 15_000 });
   const draft = (await s.versions()).find((v) => v.settlement_status === "draft")!;
   expect(amounts(draft)).toEqual({ [s.name]: 200_000, Abhiram: 230_000, Abhay: 200_000 });   // nobody dropped, only Abhiram moved
 });

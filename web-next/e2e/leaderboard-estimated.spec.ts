@@ -36,14 +36,21 @@ test("career-rated player appears in the not-yet-verified list", async ({ page, 
   await expect(mine).toBeVisible();
   await expect(mine).toContainText(card.toFixed(1));
   await expect(mine).toContainText("Self-rated");
-  await expect(mine).toContainText(/#\d+ of \d+/);
+  await expect(mine).toContainText(/Rank \d+ of \d+/);
   expect((await mine.boundingBox())!.y).toBeLessThan(200);
   await page.screenshot({ path: "e2e/out/rankings-self.png", fullPage: true });
   const section = page.getByRole("region", { name: "Not yet verified" });
   await expect(section).toBeVisible();
+  // a new player can sit below the first 50 on a busy board: keep loading until their own row is there
+  const more = page.getByRole("button", { name: /^Show more players/ });
+  for (let i = 0; i < 20 && !(await section.getByText(name).count()) && (await more.count()); i++) {
+    const loaded = await section.getByRole("listitem").count();
+    await more.click();
+    await expect.poll(() => section.getByRole("listitem").count()).toBeGreaterThan(loaded);
+  }
   await expect(section.getByText(name).first()).toBeVisible();
   await expect(section.getByText(card.toFixed(1)).first()).toBeVisible();   // same number as the rating card
-  await expect(page.getByText("India", { exact: true })).toBeVisible();   // no location or city: India-wide board
+  await expect(page.getByRole("button", { name: /^Area: All of India/ })).toBeVisible();   // no location or city: India-wide board
   await expect(page.getByRole("tablist", { name: "Area" })).toHaveCount(0);   // only one area to choose, so no switch
   await expect(page.getByText("Couldn't load the leaderboard")).toHaveCount(0);
 

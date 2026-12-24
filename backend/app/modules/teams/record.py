@@ -52,6 +52,8 @@ class RecentResult(BaseModel):
     title: str
     start_at: datetime
     outcome: Outcome
+    format: str | None = None
+    area: str | None = Field(default=None, description="Area of the ground (never the full address)")
 
 
 class TeamRecordOut(BaseModel):
@@ -135,7 +137,14 @@ async def team_record(c: Container, team_id: ObjectId, user_id: ObjectId) -> Tea
         o = m["result"]["outcome"]
         counts[o] += 1
         recent.append(
-            RecentResult(match_id=str(m["_id"]), title=m.get("title") or "Match", start_at=m["start_at"], outcome=o)
+            RecentResult(
+                match_id=str(m["_id"]),
+                title=m.get("title") or "Match",
+                start_at=m["start_at"],
+                outcome=o,
+                format=m.get("format"),
+                area=(m.get("venue") or {}).get("area"),
+            )
         )
     names = {}
     fx_rows = [
@@ -159,7 +168,12 @@ async def team_record(c: Container, team_id: ObjectId, user_id: ObjectId) -> Tea
         opp = f["away_team_id"] if f["home_team_id"] == team_id else f["home_team_id"]
         recent.append(
             RecentResult(
-                fixture_id=str(f["_id"]), title=f"v {names.get(opp, 'opponent')}", start_at=f["start_at"], outcome=o
+                fixture_id=str(f["_id"]),
+                title=f"v {names.get(opp, 'opponent')}",
+                start_at=f["start_at"],
+                outcome=o,
+                format=f.get("format"),
+                area=(f.get("venue") or {}).get("area"),
             )
         )
     recent.sort(key=lambda r: r.start_at, reverse=True)

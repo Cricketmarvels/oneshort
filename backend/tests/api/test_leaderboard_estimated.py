@@ -101,3 +101,61 @@ async def test_an_account_marked_hidden_is_left_off_the_rankings(
         ).json()
         assert [e["user"]["full_name"] for e in lb["estimated"]] == ["Real Player"] and lb["estimated_total"] == 1
     assert lb["estimated_me"] is None  # the hidden account has no place of its own either
+
+
+async def test_self_rated_list_pages_in_one_fixed_order_and_hides_private_fields(client: httpx.AsyncClient) -> None:
+    """Paging never repeats or skips a rank, equal scores keep one order, and rows carry public fields only."""
+    city = f"Lbpage{uuid.uuid4().hex[:6]}"
+    at = (27.4100, 76.2200)
+    people = [await player(client, f"Pager {i}", "batsman", at, city=city) for i in range(5)]
+    for p in people:  # identical answers: five equal scores
+        assert (await client.put(f"{API}/players/me/career", headers=p.h, json=BAT)).status_code == 200
+    viewer = people[3]
+
+    async def page(n: int, size: int = 2) -> dict[str, Any]:
+        r = await client.get(
+            f"{API}/players/leaderboard",
+            headers=viewer.h,
+            params={"scope": "city", "city": city, "page": n, "page_size": size},
+        )
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    pages = [await page(n) for n in (1, 2, 3, 4)]
+    rows = [e for p in pages for e in p["estimated"]]
+    assert [e["rank"] for e in rows] == [1, 2, 3, 4, 5]  # no gap, no repeat, nothing after the end
+    assert len({e["user"]["id"] for e in rows}) == 5
+    assert len({e["score"] for e in rows}) == 1  # equal scores, still five distinct ranks
+    assert all(p["estimated_total"] == 5 for p in pages)
+    # the viewer's own rank is the same on every page, and matches their row
+    mine = {p["estimated_me"]["rank"] for p in pages}
+    assert mine == {next(e["rank"] for e in rows if e["user"]["id"] == viewer.id)}
+    # the order is the same when asked again, and in one big page
+    again = [e["user"]["id"] for n in (1, 2, 3) for e in (await page(n))["estimated"]]
+    whole = [e["user"]["id"] for e in (await page(1, 50))["estimated"]]
+    assert again == whole == [e["user"]["id"] for e in rows]
+    # only public fields leave the server
+    for e in rows:
+        assert set(e["user"]) == {"id", "full_name", "profile_image", "city"}
+        flat = str(e).lower()
+        for private in ("email", "phone", "password", "token", "coordinates", "date_of_birth", "home_location"):
+            assert private not in flat
+
+
+async def test_deleted_and_hidden_accounts_leave_the_self_rated_list(
+    client: httpx.AsyncClient, container: Container
+) -> None:
+    city = f"Lbgone{uuid.uuid4().hex[:6]}"
+    at = (26.9100, 75.1200)
+    stays = await player(client, "Stays Listed", "batsman", at, city=city)
+    gone = await player(client, "Deleted Account", "batsman", at, city=city)
+    hidden = await player(client, "Hidden Account", "batsman", at, city=city)
+    for p in (stays, gone, hidden):
+        assert (await client.put(f"{API}/players/me/career", headers=p.h, json=BAT)).status_code == 200
+    await container.mongo["users"].update_one({"_id": ObjectId(gone.id)}, {"$set": {"account_status": "deleted"}})
+    await container.mongo["users"].update_one({"_id": ObjectId(hidden.id)}, {"$set": {"hidden_from_rankings": True}})
+    lb = (
+        await client.get(f"{API}/players/leaderboard", headers=stays.h, params={"scope": "city", "city": city})
+    ).json()
+    assert [e["user"]["full_name"] for e in lb["estimated"]] == ["Stays Listed"]
+    assert lb["estimated_total"] == 1 and lb["estimated_me"]["rank"] == 1

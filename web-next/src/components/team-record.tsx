@@ -157,7 +157,7 @@ export function RecordForm({ teamId, start, onSaved, onLater, laterLabel = "Late
   );
 }
 
-function RecordSheet({ open, onClose, teamId, teamName, start }: { open: boolean; onClose: () => void; teamId: string; teamName: string; start?: Tally | null }) {
+export function RecordSheet({ open, onClose, teamId, teamName, start }: { open: boolean; onClose: () => void; teamId: string; teamName: string; start?: Tally | null }) {
   return (
     <Sheet open={open} onClose={onClose} title={`${teamName}'s record`}>
       <Muted className="mb-4">How has {teamName} done before OneShort? Matches you play here are added on top automatically.</Muted>

@@ -123,12 +123,15 @@ class MatchAccess:
 
     async def composition(self, match: dict[str, Any], session: AsyncClientSession | None = None) -> CompositionOut:
         counts = dict.fromkeys(ROLES, 0)
+        tentative = 0
         async for r in self.c.mongo["match_rosters"].find(
-            {"match_id": match["_id"], "is_active": True}, {"assigned_role": 1}, session=session
+            {"match_id": match["_id"], "is_active": True}, {"assigned_role": 1, "commitment": 1}, session=session
         ):
             role = r.get("assigned_role")
             if role in counts:
                 counts[role] += 1
+            if r.get("commitment") == "tentative":
+                tentative += 1
         confirmed = match.get("confirmed_count", 0)
         # A finished match has no places to fill. Who played = the squad plus anyone the captain added on the
         # fee split he shared (guests, last-minute players), so the count agrees with the split.
@@ -155,6 +158,7 @@ class MatchAccess:
             confirmed=counts,
             capacity=match["squad_capacity"],
             confirmed_total=confirmed,
+            tentative_total=0 if done else min(tentative, confirmed),
             vacancies=0 if done else max(0, match["squad_capacity"] - confirmed),
             extras=extras,
             played_total=confirmed + len(extras) if match["match_status"] == MatchStatus.COMPLETED else 0,

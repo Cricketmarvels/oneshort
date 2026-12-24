@@ -47,17 +47,17 @@ test("sign-up asks where you play, and the leaderboard filters by city and role"
   await expect(page.getByText("Ghaziabad", { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("region", { name: "Not yet verified" }).getByText(`Where Tester ${stamp}`)).toBeVisible();
   await page.getByRole("button", { name: "Filters" }).click();
-  const sheet = page.getByRole("dialog", { name: "Filter leaderboard" });
+  const sheet = page.getByRole("dialog", { name: "Area and filters" });
   await sheet.getByRole("radio", { name: /A city or area/ }).click();
   await sheet.getByRole("combobox", { name: "City or area" }).fill("Noida");
   await sheet.getByRole("option", { name: /^Noida/ }).click();
   await sheet.getByRole("button", { name: "Bowlers" }).click();
-  await sheet.getByRole("button", { name: "Show players" }).click();
+  await sheet.getByRole("button", { name: "Apply filters" }).click();
   await expect(sheet).toHaveCount(0);
   await expect(page.getByText("Noida", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("Bowlers", { exact: true }).first()).toBeVisible();
   await expect(page.getByText(`Where Tester ${stamp}`)).toHaveCount(0);   // a batter in Ghaziabad is filtered out
-  await page.getByRole("button", { name: "Clear" }).click();
+  await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(page.getByRole("region", { name: "Not yet verified" }).getByText(`Where Tester ${stamp}`)).toBeVisible();
   const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(over).toBeLessThanOrEqual(0);

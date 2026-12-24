@@ -9,6 +9,7 @@ pushed in real time and notified to the player.
 """
 
 import math
+import secrets
 from datetime import timedelta
 from typing import Any, Protocol
 from urllib.parse import quote
@@ -23,16 +24,20 @@ from app.common.types import ensure_utc, utcnow
 from app.core.container import Container
 from app.core.exceptions import BusinessRuleViolation, Conflict, Forbidden, NotFound
 from app.modules.matches.service import match_when
+from app.modules.settlements import money
 from app.modules.settlements.context import FeeAccess
 from app.modules.settlements.message import FeeLine, FeeMessage, OtherDue, compose
 from app.modules.settlements.schemas import (
     CaptainDashboardOut,
+    CarriedDueOut,
     DiscussionOut,
     FeeDueOut,
+    FeeSummaryOut,
     MonthSpendOut,
     MonthTeamSpendOut,
     PaymentRecordOut,
     PlayerDashboardOut,
+    ReceiptOut,
     RemindAllOut,
     ShareOut,
     SpendOut,
@@ -56,6 +61,11 @@ class PaymentProvider(Protocol):
 
 def _short_day(dt: Any) -> str:
     return ensure_utc(dt).astimezone(IST).strftime("%-d %b")
+
+
+def _plain(extra: dict[str, Any] | None) -> dict[str, Any]:
+    """Audit copy of a change: field names with array positions in them are left out."""
+    return {k: v for k, v in (extra or {}).items() if "$[" not in k}
 
 
 def rupees(paise: int) -> str:
@@ -118,13 +128,28 @@ class PaymentService:
         reason: str | None,
         extra: dict[str, Any] | None = None,
         action: str | None = None,
+        *,
+        inc: dict[str, int] | None = None,
+        push: dict[str, Any] | None = None,
+        array_filters: list[dict[str, Any]] | None = None,
+        log: str | None = None,
     ) -> dict[str, Any]:
+        """One guarded change to a fee record, with its history line and audit entry in the same transaction.
+
+        It only applies if the record still looks the way the caller read it (same status, same amount received) and
+        its split has not been replaced by a revision: two taps, or two captains, can never both land."""
         now = utcnow()
         prev = record["status"]
+        why = log if log is not None else reason
 
         async def txn(s: AsyncClientSession) -> None:
             res = await self.records.update_one(
-                {"_id": record["_id"], "status": prev},
+                {
+                    "_id": record["_id"],
+                    "status": prev,
+                    "credited_paise": record.get("credited_paise", 0),
+                    "closed": {"$ne": True},
+                },
                 {
                     "$set": {
                         "status": target.value,
@@ -133,10 +158,13 @@ class PaymentService:
                         **({"remarks": reason} if reason is not None else {}),
                         **(extra or {}),
                     },
+                    **({"$inc": inc} if inc else {}),
                     "$push": {
-                        "status_history": {"from": prev, "to": target.value, "by": user.id, "at": now, "reason": reason}
+                        "status_history": {"from": prev, "to": target.value, "by": user.id, "at": now, "reason": why},
+                        **(push or {}),
                     },
                 },
+                array_filters=array_filters,
                 session=s,
             )
             if res.modified_count == 0:
@@ -147,7 +175,7 @@ class PaymentService:
                 entity_type="payment_record",
                 entity_id=record["_id"],
                 previous_value={"status": prev},
-                new_value={"status": target.value, "reason": reason, **(extra or {})},
+                new_value={"status": target.value, "reason": why, **(inc or {}), **_plain(extra)},
                 request_id=user.request_id,
                 session=s,
             )
@@ -185,31 +213,151 @@ class PaymentService:
                 f"Cannot mark a '{rec['status']}' payment as '{target.value}'. Use correction with a reason.",
                 code="INVALID_PAYMENT_TRANSITION",
             )
-        extra: dict[str, Any] = {}
         if target == P.PAID:
-            extra["method"] = method
-            if rec.get("dispute"):
-                extra["dispute.resolved_at"] = utcnow()
-                extra["dispute.resolution"] = "marked_paid"
-        updated = await self._change(user, rec, target, remarks, extra)
+            return await self.receive(user, settlement_id, player_id, None, method, remarks, None)
+        updated = await self._change(user, rec, target, remarks)
         match, _ = await self.access.load(rec["match_id"])
-        if target == P.PAID:
+        await self.c.notifications.notify(
+            [player_id],
+            NotificationType.PAYMENT_STATUS_CHANGED,
+            "You're exempted",
+            f"No contribution needed for {match.get('title', 'the match')}.",
+            {"settlement_id": settlement_id, "match_id": rec["match_id"]},
+        )
+        return await self._out(updated, viewer=user.id)
+
+    async def receive(
+        self,
+        user: CurrentUser,
+        settlement_id: ObjectId,
+        player_id: ObjectId,
+        amount_paise: int | None,
+        method: str | None,
+        remarks: str | None,
+        request_id: str | None,
+    ) -> PaymentRecordOut:
+        """The captain says money came in. Everything still owed (the default) marks the fee paid; less than that is
+        a part payment: the fee stays unpaid with the rest still to pay. More than is owed is refused, never
+        dropped. Each amount is kept as its own receipt. The same ``request_id`` twice records once."""
+        await self._ensure_current(settlement_id)
+        rec = await self._record(settlement_id, player_id)
+        if not await self._is_manager(rec, user):
+            raise Forbidden("Only the captain or a team admin can update payment status", code="NOT_MATCH_MANAGER")
+        if request_id and request_id in (rec.get("request_ids") or []):
+            return await self._out(rec, viewer=user.id)  # the same tap, sent twice
+        if (P(rec["status"]), P.PAID) not in MANAGER_TRANSITIONS:
+            raise BusinessRuleViolation(
+                "This payment has already been recorded."
+                if rec["status"] == P.PAID
+                else f"Cannot mark a '{rec['status']}' payment as 'paid'. Use correction with a reason.",
+                code="INVALID_PAYMENT_TRANSITION",
+            )
+        owed = money.balance(rec)
+        amount = owed if amount_paise is None else amount_paise
+        if amount > owed:
+            raise BusinessRuleViolation(
+                f"That is more than the {rupees(owed)} still to pay. Record {rupees(owed)}, or edit player shares "
+                "first if the fee changed.",
+                code="MORE_THAN_OWED",
+            )
+        full = amount == owed
+        now = utcnow()
+        receipt = {
+            "id": secrets.token_hex(8),
+            "amount_paise": amount,
+            "method": method,
+            "note": remarks,
+            "by": user.id,
+            "at": now,
+            "full": full,
+            "taken_back_at": None,
+        }
+        push: dict[str, Any] = {"receipts": receipt}
+        if request_id:
+            push["request_ids"] = request_id
+        match, _ = await self.access.load(rec["match_id"])
+        title = match.get("title", "the match")
+        how = f" by {METHOD_LABEL.get(str(method), str(method))}" if method else ""
+        if full:
+            extra: dict[str, Any] = {"method": method, "paid_claim": None}
+            if rec.get("dispute"):
+                extra["dispute.resolved_at"] = now
+                extra["dispute.resolution"] = "marked_paid"
+            updated = await self._change(
+                user, rec, P.PAID, remarks, extra, push=push, log=remarks or f"Received {rupees(amount)}{how}"
+            )
             await self.c.notifications.notify(
                 [player_id],
                 NotificationType.PAYMENT_MARKED_PAID,
                 "Payment recorded",
-                f"Your captain marked {rupees(rec['amount_paise'])} as paid for {match.get('title', 'the match')}.",
+                f"Your captain marked {rupees(rec['amount_paise'])} as paid for {title}.",
                 {"settlement_id": settlement_id, "match_id": rec["match_id"]},
             )
         else:
+            updated = await self._change(
+                user,
+                rec,
+                P(rec["status"]),
+                None,
+                {"paid_claim": None},
+                "payment.part_received",
+                inc={"credited_paise": amount},
+                push=push,
+                log=f"Received {rupees(amount)}{how}" + (f": {remarks}" if remarks else ""),
+            )
             await self.c.notifications.notify(
                 [player_id],
                 NotificationType.PAYMENT_STATUS_CHANGED,
-                "You're exempted",
-                f"No contribution needed for {match.get('title', 'the match')}.",
+                "Part payment recorded",
+                f"Your captain recorded {rupees(amount)} for {title}. {rupees(owed - amount)} left to pay.",
                 {"settlement_id": settlement_id, "match_id": rec["match_id"]},
             )
-        return await self._out(updated)
+        return await self._out(updated, viewer=user.id)
+
+    async def take_back(
+        self, user: CurrentUser, settlement_id: ObjectId, player_id: ObjectId, receipt_id: str, reason: str
+    ) -> PaymentRecordOut:
+        """A part payment recorded by mistake: the receipt stays in the history, marked taken back, and the amount
+        goes back onto what the player still has to pay."""
+        await self._ensure_current(settlement_id)
+        rec = await self._record(settlement_id, player_id)
+        if not await self._is_manager(rec, user):
+            raise Forbidden("Only the captain or a team admin can correct payment status", code="NOT_MATCH_MANAGER")
+        receipt = next((x for x in rec.get("receipts") or [] if x["id"] == receipt_id), None)
+        if not receipt:
+            raise NotFound("Payment not found")
+        if receipt.get("taken_back_at"):
+            raise BusinessRuleViolation("This payment was already corrected.", code="NO_CHANGE")
+        if receipt.get("full") or rec["status"] not in (P.PENDING, P.DISPUTED):
+            raise BusinessRuleViolation(
+                "This fee is marked paid. Correct it to unpaid first.", code="INVALID_PAYMENT_TRANSITION"
+            )
+        now = utcnow()
+        updated = await self._change(
+            user,
+            rec,
+            P(rec["status"]),
+            None,
+            {
+                "receipts.$[x].taken_back_at": now,
+                "receipts.$[x].taken_back_by": user.id,
+                "receipts.$[x].taken_back_reason": reason,
+            },
+            "payment.receipt_taken_back",
+            inc={"credited_paise": -int(receipt["amount_paise"])},
+            array_filters=[{"x.id": receipt_id}],
+            log=f"Took back {rupees(int(receipt['amount_paise']))}: {reason}",
+        )
+        match, _ = await self.access.load(rec["match_id"])
+        await self.c.notifications.notify(
+            [player_id],
+            NotificationType.PAYMENT_STATUS_CHANGED,
+            "Payment corrected",
+            f"{match.get('title', 'Match')}: {rupees(int(receipt['amount_paise']))} was recorded by mistake and has "
+            f"been removed. Reason: {reason}",
+            {"settlement_id": settlement_id, "match_id": rec["match_id"]},
+        )
+        return await self._out(updated, viewer=user.id)
 
     async def correct(
         self, user: CurrentUser, settlement_id: ObjectId, player_id: ObjectId, target: P, reason: str
@@ -228,7 +376,22 @@ class PaymentService:
             )
         if target == P.DISPUTED:
             raise BusinessRuleViolation("Only the player can raise a dispute", code="INVALID_PAYMENT_TRANSITION")
-        updated = await self._change(user, rec, target, reason, action="payment.corrected")
+        extra: dict[str, Any] = {}
+        filters = None
+        if rec["status"] == P.PAID and any(
+            x.get("full") and not x.get("taken_back_at") for x in rec.get("receipts") or []
+        ):
+            # the payment that settled it stays on record, marked taken back
+            now = utcnow()
+            extra = {
+                "receipts.$[x].taken_back_at": now,
+                "receipts.$[x].taken_back_by": user.id,
+                "receipts.$[x].taken_back_reason": reason,
+            }
+            filters = [{"x.full": True, "x.taken_back_at": None}]
+        updated = await self._change(
+            user, rec, target, reason, extra, action="payment.corrected", array_filters=filters
+        )
         await self.c.notifications.notify(
             [player_id],
             NotificationType.PAYMENT_STATUS_CHANGED,
@@ -236,7 +399,7 @@ class PaymentService:
             f"Status changed from {rec['status']} to {target.value}: {reason}",
             {"settlement_id": settlement_id, "match_id": rec["match_id"]},
         )
-        return await self._out(updated)
+        return await self._out(updated, viewer=user.id)
 
     # ------------------------------------------------------------ player actions
     async def dispute(
@@ -285,7 +448,7 @@ class PaymentService:
         now = utcnow()
         before = (rec.get("paid_claim") or {}).get("at")
         await self.records.update_one(
-            {"_id": rec["_id"]},
+            {"_id": rec["_id"], "status": rec["status"], "closed": {"$ne": True}},
             {"$set": {"paid_claim": {"at": now, "method": method, "note": note}, "updated_at": now}},
         )
         match, team = await self.access.load(rec["match_id"])
@@ -316,15 +479,29 @@ class PaymentService:
         manager = can_manage_match(match, team, user.id)
         q: dict[str, Any] = {"settlement_id": settlement_id}
         if not manager:
-            if not await self.records.count_documents({"settlement_id": settlement_id, "player_id": user.id}, limit=1):
+            # A player gets their own fee only: never what the others owe or have paid.
+            q["player_id"] = user.id
+            if not await self.records.count_documents(q, limit=1):
                 raise Forbidden("Only match participants can view payments", code="FEES_PRIVATE")
         recs = [r async for r in self.records.find(q)]
-        cache: dict[Any, Any] = {}
-        outs = [await self._out(r, cache) for r in recs]
+        cache: dict[Any, Any] = {("settlements", settlement_id): st}
+        outs = [await self._out(r, cache, viewer=user.id) for r in recs]
         collected = sum(r["amount_paise"] if r["status"] == P.PAID else r.get("credited_paise", 0) for r in recs)
         owed = sum(r["amount_paise"] for r in recs if r["status"] not in (P.EXEMPTED, P.CARRIED))
+        summary = None
+        if manager:
+            last = st.get("reminded_all_at")
+            wait = ensure_utc(last) + REMIND_ALL_COOLDOWN if last else None
+            summary = FeeSummaryOut(
+                **money.summarise(
+                    recs, int(st["total_expenses_paise"]), int(st.get("rounding_adjustment_paise", 0)), user.id
+                ),
+                remind_next_at=wait if wait and wait > utcnow() else None,
+            )
         return CaptainDashboardOut(
-            settlement=await self.settlements.get_out(settlement_id),
+            settlement=await self.settlements.get_out(settlement_id, None if manager else user.id),
+            viewer_is_manager=manager,
+            summary=summary,
             total_paise=st["total_expenses_paise"],
             eligible_players=st["eligible_players"],
             individual_contribution_paise=st["individual_contribution_paise"],
@@ -427,7 +604,9 @@ class PaymentService:
             match = await self._ref(cache, "fee_sides", r["match_id"])
         return match
 
-    async def _out(self, r: dict[str, Any], cache: dict[Any, Any] | None = None) -> PaymentRecordOut:
+    async def _out(
+        self, r: dict[str, Any], cache: dict[Any, Any] | None = None, viewer: ObjectId | None = None
+    ) -> PaymentRecordOut:
         cache = cache if cache is not None else {}
 
         async def get(col: str, _id: ObjectId) -> dict[str, Any]:
@@ -439,6 +618,12 @@ class PaymentService:
         captain = await get("users", r["captain_id"])
         credited = r.get("credited_paise", 0)
         balance = 0 if r["status"] in (P.PAID, P.EXEMPTED, P.CARRIED) else max(0, r["amount_paise"] - credited)
+        match_part, earlier_part = money.split_amount(r)
+        carried: list[CarriedDueOut] = []
+        if r.get("carried_paise"):
+            st = await get("settlements", r["settlement_id"])
+            line: dict[str, Any] = next((x for x in st.get("lines", []) if x["player_id"] == r["player_id"]), {})
+            carried = [SettlementService._due_out(i) for i in line.get("carried", [])]
         moved_to = None
         if r["status"] == P.CARRIED and r.get("carried_to_match_id"):
             moved_to = (await self._fixture(cache, {"match_id": r["carried_to_match_id"]})).get("title", "Match")
@@ -468,6 +653,25 @@ class PaymentService:
             paid_claim_method=(r.get("paid_claim") or {}).get("method")
             if r["status"] in (P.PENDING, P.DISPUTED)
             else None,
+            share_paise=match_part,
+            earlier_paise=earlier_part,
+            received_paise=money.received(r),
+            overpaid_paise=int(r.get("overpaid_paise", 0)),
+            carried=carried,
+            receipts=[
+                ReceiptOut(
+                    id=x["id"],
+                    amount_paise=x["amount_paise"],
+                    method=x.get("method"),
+                    note=x.get("note"),
+                    at=x["at"],
+                    full=bool(x.get("full")),
+                    taken_back_at=x.get("taken_back_at"),
+                    taken_back_reason=x.get("taken_back_reason"),
+                )
+                for x in r.get("receipts") or []
+            ],
+            remindable=money.remindable(r, viewer),
             updated_by=str(r["updated_by"]) if r.get("updated_by") else None,
             updated_at=r["updated_at"],
             history=[
@@ -606,8 +810,11 @@ class PaymentService:
             raise NotFound("Settlement not found")
         match, team = await self.access.load(doc["match_id"])
         manager = can_manage_match(match, team, user.id)
-        if doc["settlement_status"] == SettlementStatus.DRAFT and not manager:
-            raise NotFound("Settlement not found")
+        if not manager:
+            # The group message lists what everyone owes: it is the captain's to share, not a player's to fetch.
+            if doc["settlement_status"] == SettlementStatus.DRAFT:
+                raise NotFound("Settlement not found")
+            raise Forbidden("Only the captain can open the group message", code="FEES_PRIVATE")
         statuses: dict[str, str] = {}
         if doc["settlement_status"] != SettlementStatus.DRAFT:
             dash = await self.captain_dashboard(user, settlement_id)  # also enforces who may see it
@@ -678,6 +885,8 @@ class PaymentService:
             if prior < 0:
                 parts.append(f"- {rupees(-prior)} paid in advance")
             lines.append(f"_That's {' '.join(parts)}._")
+        if rec.get("credited_paise"):
+            lines.append(f"_Received so far: {rupees(rec['credited_paise'])} of {rupees(rec['amount_paise'])}._")
         if upi:
             lines += ["", f"💳 UPI ID: *{upi}*"]
         if st.get("payment_instructions"):
@@ -705,7 +914,10 @@ class PaymentService:
         )
         if not claimed.modified_count:
             raise BusinessRuleViolation("Reminders were just sent", code="REMIND_COOLDOWN")
-        unpaid = [r async for r in self.records.find({"settlement_id": settlement_id, "status": P.PENDING.value})]
+        pending = [r async for r in self.records.find({"settlement_id": settlement_id, "status": P.PENDING.value})]
+        # Someone who said they paid is waiting for the captain, not the other way round: no reminder for them.
+        waiting = sum(1 for r in pending if money.balance(r) > 0 and r.get("paid_claim"))
+        unpaid = [r for r in pending if money.balance(r) > 0 and not r.get("paid_claim")]
         people = {
             u["_id"]: u
             async for u in self.c.mongo["users"].find(
@@ -739,16 +951,35 @@ class PaymentService:
             entity_type="settlement",
             entity_id=settlement_id,
             previous_value=None,
-            new_value={"reminded": reminded, "guests": len(guests)},
+            new_value={"reminded": reminded, "guests": len(guests), "waiting": waiting},
             request_id=user.request_id,
         )
-        return RemindAllOut(reminded=reminded, guests=guests, next_allowed_at=now + REMIND_ALL_COOLDOWN)
+        return RemindAllOut(
+            reminded=reminded, guests=guests, waiting=waiting, next_allowed_at=now + REMIND_ALL_COOLDOWN
+        )
+
+    async def reminder_preview(self, user: CurrentUser, settlement_id: ObjectId, player_id: ObjectId) -> ShareOut:
+        """The personal WhatsApp message for one player, to read before sending. Sends nothing."""
+        rec = await self._record(settlement_id, player_id)
+        if not await self._is_manager(rec, user):
+            raise Forbidden("Only the captain or a team admin can send reminders", code="NOT_MATCH_MANAGER")
+        st = await self.c.mongo["settlements"].find_one({"_id": settlement_id}) or {}
+        match, _ = await self.access.load(rec["match_id"])
+        player = await self.c.mongo["users"].find_one({"_id": player_id}) or {}
+        text, _amount, _upi = await self._reminder_text(
+            st, rec, match, player.get("full_name") or rec.get("player_name") or ""
+        )
+        phone = (player.get("mobile_number") or "").lstrip("+")
+        return ShareOut(
+            text=text,
+            whatsapp_url=f"https://wa.me/{phone}?text={quote(text)}" if phone else f"https://wa.me/?text={quote(text)}",
+        )
 
     async def remind(self, user: CurrentUser, settlement_id: ObjectId, player_id: ObjectId) -> ShareOut:
         rec = await self._record(settlement_id, player_id)
         if not await self._is_manager(rec, user):
             raise Forbidden("Only the captain or a team admin can send reminders", code="NOT_MATCH_MANAGER")
-        if rec["status"] != P.PENDING:
+        if rec["status"] != P.PENDING or money.balance(rec) <= 0:
             raise BusinessRuleViolation("Only pending payments need reminders", code="NOT_PENDING")
         st = await self.c.mongo["settlements"].find_one({"_id": settlement_id}) or {}
         match, _ = await self.access.load(rec["match_id"])

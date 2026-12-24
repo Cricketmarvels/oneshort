@@ -179,13 +179,14 @@ async def mark_paid(
     settlement_id: str, player_id: str, data: MarkPaidIn, user: MatchmakerDep, svc: Pay
 ) -> Envelope[PaymentRecordOut]:
     return ok(
-        await svc.mark(
+        await svc.receive(
             user,
             _id(settlement_id, "settlement"),
             _id(player_id, "player"),
-            PaymentStatus.PAID,
-            data.remarks,
+            data.amount_paise,
             data.method.value,
+            data.remarks,
+            data.request_id,
         )
     )
 
@@ -213,9 +214,10 @@ async def mark_exempted(
 async def correct(
     settlement_id: str, player_id: str, data: CorrectIn, user: MatchmakerDep, svc: Pay
 ) -> Envelope[PaymentRecordOut]:
-    return ok(
-        await svc.correct(user, _id(settlement_id, "settlement"), _id(player_id, "player"), data.status, data.reason)
-    )
+    sid, pid = _id(settlement_id, "settlement"), _id(player_id, "player")
+    if data.receipt_id:
+        return ok(await svc.take_back(user, sid, pid, data.receipt_id, data.reason))
+    return ok(await svc.correct(user, sid, pid, data.status, data.reason))
 
 
 @router.post(
@@ -254,6 +256,15 @@ async def remind_all(settlement_id: str, user: MatchmakerDep, svc: Pay) -> Envel
 )
 async def remind(settlement_id: str, player_id: str, user: MatchmakerDep, svc: Pay) -> Envelope[ShareOut]:
     return ok(await svc.remind(user, _id(settlement_id, "settlement"), _id(player_id, "player")))
+
+
+@router.get(
+    "/settlements/{settlement_id}/payments/{player_id}/message",
+    response_model=Envelope[ShareOut],
+    summary="Preview one player's WhatsApp reminder. Sends nothing.",
+)
+async def reminder_preview(settlement_id: str, player_id: str, user: MatchmakerDep, svc: Pay) -> Envelope[ShareOut]:
+    return ok(await svc.reminder_preview(user, _id(settlement_id, "settlement"), _id(player_id, "player")))
 
 
 @router.get(

@@ -1,5 +1,5 @@
 /**
- * "Look for players from outside": a per-match switch on the captain's match page. While it is on (and the match
+ * "Allow players outside your team" (was "Look for players from outside"): a per-match switch on the captain's match page. While it is on (and the match
  * has open spots) players nearby see the team under "Teams looking for players" on their home; off hides it.
  * Isolated e2e stack only: E2E_STACK=1 BASE_URL=http://127.0.0.1:4174.
  */
@@ -32,7 +32,7 @@ async function logIn(page: Page, email: string) {
   await page.waitForURL((u) => !u.pathname.startsWith("/login"));
 }
 
-test("captain switches Look for players from outside on and off; the player's home follows", async ({ page, request, browser }) => {
+test("captain switches Allow players outside your team on and off; the player's home follows", async ({ page, request, browser }) => {
   const cap = await newUser(request, "Omar Outside");
   const p = await newUser(request, "Pia Passerby");
   expect((await request.post(`${API}/captains/me/enable`, { headers: cap.h })).ok()).toBe(true);
@@ -55,7 +55,7 @@ test("captain switches Look for players from outside on and off; the player's ho
 
   await logIn(page, cap.email);
   await page.goto(`/match/${match.id}`);
-  const sw = page.getByRole("switch", { name: "Look for players from outside" });
+  const sw = page.getByRole("switch", { name: "Allow players outside your team" });
   await expect(sw).toHaveAttribute("aria-checked", "false");
   if (process.env.SHOTS) await sw.scrollIntoViewIfNeeded().then(() => page.screenshot({ path: `${process.env.SHOTS}/outside-off.png` }));
   await sw.click();

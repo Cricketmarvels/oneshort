@@ -30,7 +30,10 @@ OPEN_STATUSES = [MatchStatus.PUBLISHED, MatchStatus.RECRUITING]
 UPCOMING_STATUSES = [MatchStatus.PUBLISHED, MatchStatus.RECRUITING, MatchStatus.SQUAD_CONFIRMED, MatchStatus.SCHEDULED]
 
 
-def match_brief(m: dict[str, Any]) -> UpcomingMatchBrief:
+def match_brief(m: dict[str, Any], *, in_team: bool = False) -> UpcomingMatchBrief:
+    """One upcoming match on a team page. Places come from the match itself, never from the team's size.
+    The ground's name is for people in the team; everyone else gets the area only."""
+    capacity = m["squad_capacity"]
     return UpcomingMatchBrief(
         id=str(m["_id"]),
         match_code=m["match_code"],
@@ -40,10 +43,15 @@ def match_brief(m: dict[str, Any]) -> UpcomingMatchBrief:
         format=m["format"],
         category=m["category"],
         area=(m.get("venue") or {}).get("area"),
-        vacancies=max(0, m["squad_capacity"] - m.get("confirmed_count", 0)),
+        vacancies=max(0, capacity - m.get("confirmed_count", 0)),
         required_roles=m.get("required_roles") or {},
         per_head_fee_paise=m.get("per_head_fee_paise", 0),
         match_status=m["match_status"],
+        timezone=m.get("timezone") or "Asia/Kolkata",
+        venue_name=(m.get("venue") or {}).get("name") if in_team else None,
+        squad_capacity=capacity,
+        joined=min(capacity, m.get("confirmed_count", 0)),
+        open_to_outside=bool(m.get("open_to_outside")),
     )
 
 
@@ -159,12 +167,19 @@ class TeamService:
         my = None
         if membership and membership["status"] in ("active", "invited", "requested"):
             my = membership["member_role"] if membership["status"] == "active" else membership["status"]
+        # People in the team see its scheduled matches. Everyone else sees only the matches the captain opened
+        # to players outside the team, and never the ground's name.
+        in_team = can_manage_team(team, user.id) or bool(membership and membership["status"] == "active")
+        wanted: dict[str, Any] = {
+            "team_id": team_id,
+            "match_status": {"$in": UPCOMING_STATUSES},
+            "start_at": {"$gte": utcnow()},
+        }
+        if not in_team:
+            wanted["open_to_outside"] = True
         upcoming = [
-            match_brief(m)
-            async for m in self.c.mongo["matches"]
-            .find({"team_id": team_id, "match_status": {"$in": UPCOMING_STATUSES}, "start_at": {"$gte": utcnow()}})
-            .sort("start_at", 1)
-            .limit(5)
+            match_brief(m, in_team=in_team)
+            async for m in self.c.mongo["matches"].find(wanted).sort("start_at", 1).limit(5)
         ]
         return TeamOut(
             id=str(team["_id"]),

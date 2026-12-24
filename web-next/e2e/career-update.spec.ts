@@ -110,14 +110,14 @@ test("leaderboard: a city with only a few rated players shows all of India, so o
   await expect(page.getByText("All of India", { exact: true }).first()).toBeVisible();
   await expect(page.getByText(/Only a few rated players in Solo Town/)).toBeVisible();
   // other players are ranked alongside: more than one row, and a "#n of N" with N above 1
-  await expect(page.getByRole("button", { name: /^Your rating: .* of ([2-9]|\d{2,})$/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Your rating: .* of ([2-9]|\d{2,})\. / })).toBeVisible();
   await page.screenshot({ path: "e2e/out/leaderboard-widened.png", fullPage: true });
 
   // choosing the city in Filters is respected: no widening behind the player's back
   await page.getByRole("button", { name: "Filters" }).click();
-  const sheet = page.getByRole("dialog", { name: "Filter leaderboard" });
+  const sheet = page.getByRole("dialog", { name: "Area and filters" });
   await sheet.getByRole("radio", { name: /My city|Solo Town/ }).first().click();
-  await sheet.getByRole("button", { name: "Show players" }).click();
+  await sheet.getByRole("button", { name: "Apply filters" }).click();
   await expect(page.getByText(/Only a few rated players/)).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /^Your rating: .* of 1$/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Your rating: .* of 1\. / })).toBeVisible();
 });

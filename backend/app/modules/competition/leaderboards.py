@@ -271,8 +271,8 @@ class LeaderboardService:
 
         data = [e for e in (entry(r) for r in page_rows) if e]
         est, est_me, est_total = (
-            await self._estimated(user, ids, dist, category, {r["user_id"] for r in rows}, page.page_size)
-            if page.page == 1 and not fmt
+            await self._estimated(user, ids, dist, category, {r["user_id"] for r in rows}, page.page_size, page.skip)
+            if not fmt
             else ([], None, 0)
         )
         return PlayerLeaderboardOut(
@@ -304,8 +304,13 @@ class LeaderboardService:
         category: str,
         verified: set[ObjectId],
         limit: int,
+        skip: int = 0,
     ) -> tuple[list[EstimatedLeaderboardEntry], EstimatedLeaderboardEntry | None, int]:
-        """Players not on the verified board yet, placed by their out-of-10 card (career answers, votes, or both)."""
+        """Players not on the verified board yet, placed by their out-of-10 card (career answers, votes, or both).
+
+        Paged with the verified list: ``skip`` and ``limit`` cut the same fixed order, so ranks never repeat or go
+        missing between pages. ``me`` and the total are the same on every page.
+        """
         key = ESTIMATE_KEYS.get(category)
         if key is None:  # consistency and rising need verified matches
             return [], None, 0
@@ -354,7 +359,7 @@ class LeaderboardService:
                 teammates=card.teammates,
             )
 
-        out = [entry(i + 1, sc, uid, card) for i, (sc, uid, card) in enumerate(scored[:limit])]
+        out = [entry(skip + i + 1, sc, uid, card) for i, (sc, uid, card) in enumerate(scored[skip : skip + limit])]
         me = next((entry(i + 1, sc, uid, card) for i, (sc, uid, card) in enumerate(scored) if uid == user.id), None)
         return out, me, len(scored)
 
