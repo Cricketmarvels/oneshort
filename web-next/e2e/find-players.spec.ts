@@ -307,3 +307,116 @@ test("fits small phones, a tablet and a desktop without scrolling sideways; tabs
   await page.keyboard.press("ArrowLeft");
   await expect(page.getByRole("tab", { name: "Auto invite" })).toHaveAttribute("aria-selected", "true");
 });
+
+/** A stand-in for the phone's speech engine: `window.__say("…")` plays back a sentence as if it had been spoken. */
+async function fakeSpeech(page: Page) {
+  await page.addInitScript(() => {
+    class Fake {
+      lang = ""; interimResults = false; continuous = false; maxAlternatives = 1;
+      onresult: ((e: unknown) => void) | null = null; onerror: ((e: unknown) => void) | null = null; onend: (() => void) | null = null;
+      start() { (window as unknown as { __rec: Fake }).__rec = this; (window as unknown as { __lang: string }).__lang = this.lang; }
+      stop() { this.onend?.(); }
+      abort() { /* nothing to release */ }
+    }
+    const w = window as unknown as Record<string, unknown>;
+    w.SpeechRecognition = Fake; w.webkitSpeechRecognition = Fake;
+    w.__say = (text: string) => { const r = w.__rec as Fake; r.onresult?.({ resultIndex: 0, results: [{ isFinal: true, 0: { transcript: text } }] }); r.onend?.(); };
+    w.__fail = (error: string) => { const r = w.__rec as Fake; r.onerror?.({ error }); r.onend?.(); };
+  });
+}
+const say = (page: Page, text: string) => page.evaluate((t) => (window as unknown as { __say: (s: string) => void }).__say(t), text);
+
+test("speaking fills the message box, in English and Hindi, and starts nothing by itself", async ({ page, request }) => {
+  const { cap, at, match } = await captain(request, "Voice Captain");
+  const m = await match("Voice match", 12);
+  const pace = await newUser(request, "Omar Quick", "bowler", at);
+  await request.put(`${API}/players/me`, { headers: pace.h, data: { primary_role: "bowler", bowling_style: "right_arm_fast", home_location: at } });
+  await freeFor(request, pace, m.start, at);
+  await fakeSpeech(page);
+  await logIn(page, cap.email);
+  await page.goto(`/match/${m.id}/players?way=one-short`);
+
+  const mic = page.getByRole("button", { name: "Speak instead of typing" });
+  await mic.click();
+  await expect(page.getByRole("status").filter({ hasText: "Listening…" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Stop listening" })).toHaveAttribute("aria-pressed", "true");
+  await say(page, "need one fast bowler and one keeper");
+  await expect(need(page)).toHaveValue("need one fast bowler and one keeper");
+  await expect(page.getByRole("status").filter({ hasText: "Listening…" })).toHaveCount(0);
+  const roles = page.getByRole("group", { name: "Add players by role" });
+  await expect(roles.getByRole("group", { name: "1 bowler" })).toBeVisible();   // read by the same rules as typing
+  await expect(roles.getByRole("group", { name: "1 keeper" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Review request" })).toHaveCount(0);   // still on the request
+  expect(await invitesFor(request, cap, m.id)).toBe(0);                                  // and nobody was invited
+
+  // Hindi: the phone is asked to listen in Hindi, and what comes back in Hindi script is understood
+  await page.getByRole("button", { name: "Clear" }).click();
+  await page.getByRole("radiogroup", { name: "Language you will speak" }).getByRole("radio", { name: "हिंदी" }).click();
+  await mic.click();
+  expect(await page.evaluate(() => (window as unknown as { __lang: string }).__lang)).toBe("hi-IN");
+  await say(page, "कल सुबह एक फास्ट बॉलर चाहिए");
+  await expect(need(page)).toHaveValue("कल सुबह एक फास्ट बॉलर चाहिए");
+  await expect(roles.getByRole("group", { name: "1 bowler" })).toBeVisible();
+  await page.getByRole("button", { name: "Review request" }).click();
+  await expect(page.getByRole("region", { name: "Players needed" })).toContainText("1 Fast bowler");
+  await expect(page.getByRole("region", { name: "Who will be asked" })).toContainText("Omar Quick");
+  await expect(page.getByText("We read \"kal\" as tomorrow.")).toBeVisible();
+  expect(await invitesFor(request, cap, m.id)).toBe(0);   // only Start inviting sends anything
+  await page.getByRole("button", { name: "Edit request" }).click();
+
+  // the microphone being refused is said in words, and typing still works
+  await mic.click();
+  await page.evaluate(() => (window as unknown as { __fail: (s: string) => void }).__fail("not-allowed"));
+  await expect(page.getByRole("alert").filter({ hasText: "The microphone is switched off for OneShort." })).toBeVisible();
+  await expect(need(page)).toBeEditable();
+});
+
+test("speaking in Browse players sets the filters; without speech support there is no microphone", async ({ page, request, browser }) => {
+  const { cap, at, match } = await captain(request, "Speak Captain");
+  const m = await match("Speak match", 12);
+  const bowler = await newUser(request, "Parth Bowler", "bowler", at);
+  await freeFor(request, bowler, m.start, at);
+  await fakeSpeech(page);
+  await logIn(page, cap.email);
+  await page.goto(`/match/${m.id}/players?way=browse`);
+  await page.getByRole("button", { name: "Speak instead of typing" }).click();
+  await say(page, "bowlers tomorrow within 15 km");
+  await expect(page.getByRole("radio", { name: "Bowlers" })).toHaveAttribute("aria-checked", "true");
+  await expect(page).toHaveURL(/role=bowler/);
+  await expect(page).toHaveURL(/km=15/);
+  await expect(page.getByRole("status").filter({ hasText: "We heard “bowlers tomorrow within 15 km”. Showing bowlers" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Available players" }).getByText("Parth Bowler")).toBeVisible();
+  expect(await invitesFor(request, cap, m.id)).toBe(0);
+  // something that is not a search: said plainly, filters untouched
+  await page.getByRole("button", { name: "Speak instead of typing" }).click();
+  await say(page, "hello there how are you");
+  await expect(page.getByRole("status").filter({ hasText: "We couldn't turn that into a search." })).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Bowlers" })).toHaveAttribute("aria-checked", "true");
+
+  // a consenting player's WhatsApp button (the answer is edited here: test accounts have no phone number)
+  await page.route("**/api/v1/players/nearby**", async (route) => {
+    const res = await route.fetch(); const json = await res.json();
+    for (const p of json.data) if (p.user.full_name === "Parth Bowler") p.whatsapp_url = "https://wa.me/447700900123?text=Hi%20Parth";
+    await route.fulfill({ response: res, json });
+  });
+  await page.reload();
+  const wa = page.getByRole("link", { name: "Message Parth Bowler on WhatsApp" });
+  await expect(wa).toHaveAttribute("href", "https://wa.me/447700900123?text=Hi%20Parth");
+  await expect(wa).toHaveAttribute("target", "_blank");
+  await expect(wa).toHaveText("WhatsApp Parth");
+  await expect(page.getByText("447700900123")).toHaveCount(0);   // the number is never written on the screen
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+
+  // a browser that cannot listen: no microphone anywhere, nothing that looks like one
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 720 }, isMobile: true, hasTouch: true, serviceWorkers: "block", baseURL: process.env.BASE_URL });
+  await ctx.addInitScript(() => { delete (window as unknown as Record<string, unknown>).SpeechRecognition; delete (window as unknown as Record<string, unknown>).webkitSpeechRecognition; });
+  const plain = await ctx.newPage();
+  await logIn(plain, cap.email);
+  for (const way of ["one-short", "browse"]) {
+    await plain.goto(`/match/${m.id}/players?way=${way}`);
+    await expect(plain.getByRole("tablist", { name: "Find players" })).toBeVisible();
+    await expect(plain.getByRole("button", { name: "Speak instead of typing" })).toHaveCount(0);
+    await expect(plain.getByRole("radiogroup", { name: "Language you will speak" })).toHaveCount(0);
+  }
+  await ctx.close();
+});

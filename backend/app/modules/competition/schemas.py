@@ -440,6 +440,11 @@ class NearbyPlayerOut(BaseModel):
     free_status: Literal["available", "tentative"] | None = Field(
         default=None, description="With available_on: whether they said they are free, or only maybe"
     )
+    whatsapp_url: str | None = Field(
+        default=None,
+        description="wa.me link, only for captains searching by day, and only if the player said yes to WhatsApp "
+        "contact and has a number",
+    )
     teams: list[str]
     has_cricheroes: bool = Field(
         default=False, description="Player linked a CricHeroes profile (open their OneShort profile to view it)"

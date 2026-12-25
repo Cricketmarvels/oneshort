@@ -483,22 +483,7 @@ class OneShortService:
             match, team = await self._managed_match(ObjectId(data.match_id), user)
         tz = (match or {}).get("timezone") or "Asia/Kolkata"
         d = parser.parse(data.text or "", now, tz)
-        draft = OneShortDraftOut(
-            count=d.count,
-            role=d.role,
-            role_detail=d.role_detail,
-            role_label=d.role_label,
-            start_at=d.start_at,
-            date=d.on,
-            fee_paise=d.fee_paise,
-            fee_basis=d.fee_basis,
-            place=d.place,
-            city=d.city,
-            unclear=d.unclear,
-            needs=[self._need_out(n.role, n.detail, n.count) for n in d.needs],
-            day_part=d.day_part,
-            radius_km=d.radius_km,
-        )
+        draft = self._draft_out(d)
         # who is wanted: the captain's own list, else the captain's single correction, else the sentence
         wanted: list[Wanted]
         if data.needs is not None:
@@ -705,6 +690,28 @@ class OneShortService:
         """Minutes the search may run: the captain's choice, never past kickoff."""
         left = int((ensure_utc(match["start_at"]) - clock.now()).total_seconds() // 60)
         return max(1, min(wanted or self.c.settings.one_short_default_expiry_minutes, left))
+
+    def _draft_out(self, d: parser.Draft) -> OneShortDraftOut:
+        return OneShortDraftOut(
+            count=d.count,
+            role=d.role,
+            role_detail=d.role_detail,
+            role_label=d.role_label,
+            start_at=d.start_at,
+            date=d.on,
+            fee_paise=d.fee_paise,
+            fee_basis=d.fee_basis,
+            place=d.place,
+            city=d.city,
+            unclear=d.unclear,
+            needs=[self._need_out(n.role, n.detail, n.count) for n in d.needs],
+            day_part=d.day_part,
+            radius_km=d.radius_km,
+        )
+
+    def read(self, text: str) -> OneShortDraftOut:
+        """Only read a sentence (typed or spoken): no match, no players, nothing stored, nothing sent."""
+        return self._draft_out(parser.parse(text, clock.now()))
 
     # ------------------------------------------------------------------ captain: start
     async def start(self, user: CurrentUser, data: OneShortStartIn) -> OneShortSearchOut:

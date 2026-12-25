@@ -205,10 +205,26 @@ async def nearby_players(
     available_on: Annotated[
         date | None, Query(description="Only players who shared availability on this day (India time)")
     ] = None,
+    for_match: Annotated[
+        str | None,
+        Query(
+            pattern=r"^[0-9a-f]{24}$",
+            description="A match the caller manages: WhatsApp links (captains only, consenting players) mention it",
+        ),
+    ] = None,
 ) -> Envelope[list[NearbyPlayerOut]]:
     return ok(
         await svc.nearby_players(
-            user, _at(lat, lng), radius_km, role, min_rating, available, q, sort, available_on=available_on
+            user,
+            _at(lat, lng),
+            radius_km,
+            role,
+            min_rating,
+            available,
+            q,
+            sort,
+            available_on=available_on,
+            for_match=for_match,
         )
     )
 

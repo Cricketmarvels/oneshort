@@ -14,6 +14,7 @@ import { Link, useNavigate } from "react-router";
 import { ArrowIcon, CheckIcon, ClockIcon, PinIcon, PlusIcon } from "@/components/dashboard/icons";
 import { PlayerAvatar } from "@/components/leaderboard/parts";
 import { CloseSmallIcon, MinusIcon, ROLE_ART } from "@/components/player-discovery/art";
+import { useVoice } from "@/components/player-discovery/voice";
 import { Notice, OptionSheet, PrefRow, RADII, SectionHead, SelectedMatchCard, groundName, linkBtn, spotsLeft, type Km, type Match } from "@/components/player-discovery/parts";
 import { Skeleton, cx } from "@/components/ui";
 import { ApiError, api, errorCode, errorText } from "@/lib/api";
@@ -99,6 +100,8 @@ function Request({ slot, step, setStep, dispatch, onBrowse, onStarted, checking 
   const [problem, setProblem] = useState<string | null>(null);
   const [checkingNow, setCheckingNow] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
+  // spoken words land in the box like typed ones; they are checked and reviewed the same way and start nothing
+  const voice = useVoice((said) => { setText((cur) => `${cur.trim() ? `${cur.trim()} ` : ""}${said}`.slice(0, 300)); setProblem(null); });
   const key = useRef(newKey());
   const [hint] = useState(() => EXAMPLES[Math.floor(Math.random() * EXAMPLES.length)]!);
   const setRadius = (km: Km) => { setRadiusRaw(km); setRadiusSet(true); };
@@ -263,7 +266,14 @@ function Request({ slot, step, setStep, dispatch, onBrowse, onStarted, checking 
           <textarea ref={box} id="need-text" aria-labelledby="need-head" value={text} onChange={(e) => setText(e.target.value)} maxLength={300} rows={2} placeholder={hint} enterKeyHint="done"
             className="block min-h-[92px] w-full resize-none rounded-[14px] border border-[var(--d-line)] bg-white py-3 pl-3.5 pr-11 text-[1.0625rem] leading-snug text-[var(--d-ink)] outline-none placeholder:text-[#8d867f] focus:border-[var(--d-green)] focus:shadow-[0_0_0_3px_rgb(16_71_47/0.12)]" />
           {text ? <button type="button" aria-label="Clear" onClick={() => { setText(""); setTyped(""); setOverride(null); box.current?.focus(); }} className="absolute right-1 top-1 grid size-10 place-items-center rounded-full text-[var(--d-ink-2)]"><CloseSmallIcon size={18} /></button> : null}
+          {voice.button("absolute bottom-1 right-1")}
         </div>
+        {voice.can ? (
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">{voice.status ?? <p className="text-[0.875rem] leading-snug text-[var(--d-ink-2)]">Or tap the microphone and say it.</p>}</div>
+            {voice.language}
+          </div>
+        ) : null}
         <div role="group" aria-label="Add players by role" className="flex flex-wrap gap-2">
           {CHIPS.map((c) => {
             const n = countOf(c.role);

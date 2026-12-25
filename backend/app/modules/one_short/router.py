@@ -10,11 +10,13 @@ from app.api.dependencies import ContainerDep, MatchmakerDep, UserDep
 from app.common.response import ERROR_RESPONSES, Envelope, ok
 from app.common.types import parse_object_id
 from app.modules.one_short.schemas import (
+    OneShortDraftOut,
     OneShortExpandIn,
     OneShortExtendIn,
     OneShortInviteOut,
     OneShortPreviewIn,
     OneShortPreviewOut,
+    OneShortReadIn,
     OneShortSearchOut,
     OneShortStartIn,
 )
@@ -28,6 +30,16 @@ def service(c: ContainerDep) -> OneShortService:
 
 
 Svc = Annotated[OneShortService, Depends(service)]
+
+
+@router.post(
+    "/one-short/read",
+    response_model=Envelope[OneShortDraftOut],
+    summary="Read a typed or spoken sentence into roles, day and distance (looks nothing up, sends nothing)",
+)
+async def read(data: OneShortReadIn, user: UserDep, svc: Svc) -> Envelope[OneShortDraftOut]:
+    del user  # any signed-in person; the sentence is only read
+    return ok(svc.read(data.text))
 
 
 @router.post(

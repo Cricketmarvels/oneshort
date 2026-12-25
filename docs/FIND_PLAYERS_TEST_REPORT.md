@@ -88,3 +88,35 @@ No test was removed, skipped or loosened to make something pass.
 - UAT. Not deployed; the UAT regression has not been run against this build and its baselines will differ.
 - Load. The day search adds one query; it was not measured under many users.
 - Real WhatsApp or push delivery (simulator only, by design).
+
+## Addition: WhatsApp button and speaking (25 December 2026)
+
+Run after adding the WhatsApp button to Browse players and the microphone to both tabs.
+
+| Check | Result |
+|---|---|
+| Backend tests | **551 passed**, 0 failed |
+| Backend lint, format, types | clean |
+| Web types, lint, build | clean, 0 lint errors, built |
+| Browser tests, full run | **104 passed**, 0 failed |
+| Pictures at 320 and 430 px | no sideways scrolling |
+
+New tests:
+
+- `tests/unit/test_one_short_language.py`: four spoken-Hindi sentences in Hindi script; Hindi the reader does not
+  know is not guessed; such a sentence is never rewritten in English words.
+- `tests/api/test_find.py`: the WhatsApp link is given only to captains, only in the day search, only for a
+  player who said yes; the number appears nowhere but inside the link; naming another captain's match gives a
+  generic message; reading a sentence needs sign-in and looks nothing up.
+- `e2e/find-players.spec.ts` (+2, now 7): speaking fills the message box in English and in Hindi, shows the
+  listening state, is read like typing, opens no review and invites nobody; a refused microphone is said in words;
+  speaking in Browse players sets role, day and distance and says what was heard; words that are not a search
+  change nothing; the WhatsApp button's link, new tab and label; no microphone where the browser cannot listen.
+
+What these tests cannot show:
+
+- **A real voice.** The browser tests play a sentence back through a stand-in for the phone's speech engine. How
+  well a phone hears a real captain, in a noisy ground, in English or Hindi, was not tested.
+- **The WhatsApp button on the browser test** uses an edited server answer, because local test accounts have no
+  phone number. The real rule (who gets a link) is tested on the server.
+- iPhone home-screen app behaviour for the microphone.

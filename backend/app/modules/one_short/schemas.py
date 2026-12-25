@@ -27,6 +27,10 @@ class OneShortNeedOut(BaseModel):
     eligible: int | None = Field(default=None, description="Players free for this need right now (preview only)")
 
 
+class OneShortReadIn(StrictModel):
+    text: str = Field(min_length=1, max_length=300, description="A sentence, typed or spoken")
+
+
 class OneShortPreviewIn(StrictModel):
     text: str | None = Field(default=None, max_length=300, description="The captain's sentence. Optional.")
     match_id: ObjectIdStr | None = None

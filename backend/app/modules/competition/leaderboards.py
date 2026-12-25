@@ -21,6 +21,7 @@ from app.common.enums import ResultStatus
 from app.common.regions import cities_in_state, state_for_city
 from app.common.response import PageParams
 from app.common.types import GeoPointIn, approx_km, utcnow
+from app.common.whatsapp_links import wa_link, wa_text
 from app.core.container import Container
 from app.core.exceptions import NotFound, ValidationFailed
 from app.modules.competition.achievements import MIN_ATTENDANCE, AttendanceOut, evaluate, metrics_from
@@ -52,12 +53,14 @@ from app.modules.competition.schemas import (
     TeamLeaderboardOut,
 )
 from app.modules.cricheroes.urls import safe_profile_url
+from app.modules.notifications.service import whatsapp_contact_ok
 from app.modules.players.service import cricheroes_stats_out, starting_rating_out
 from app.modules.rating_engine.composite import all_rounder_rating, confidence_from_rd
 from app.modules.rating_engine.config import FORMAT_MIN_MATCHES, RISING_MIN_MATCHES, RISING_WINDOW_DAYS
 from app.modules.rating_engine.explain import plain_reason, trend_summary
 from app.modules.rating_engine.glicko2 import Glicko
 from app.modules.ratings.player_card import PlayerCardService
+from app.modules.teams.policy import can_manage_match
 from app.modules.users.schemas import public_user
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -731,8 +734,18 @@ class LeaderboardService:
         sort: str,
         limit: int = 60,
         available_on: date | None = None,
+        for_match: str | None = None,
     ) -> list[NearbyPlayerOut]:
         """Find a Player: everyone discoverable nearby, rated or not (finding is not ranking)."""
+        # WhatsApp contact is a captain tool, and only in the day search (Browse players): players said yes to
+        # captains, not to everyone. The link mentions the match only when the caller manages it.
+        wa_on = available_on is not None and "captain" in user.roles
+        wa_match: dict[str, Any] | None = None
+        if wa_on and for_match:
+            m = await self.c.mongo["matches"].find_one({"_id": ObjectId(for_match)})
+            if m and can_manage_match(m, await self.c.mongo["teams"].find_one({"_id": m["team_id"]}), user.id):
+                wa_match = m
+        base = self.c.settings.app_base_url or self.c.settings.web_base_url
         origin = await self._origin(user, at)
         blocks = self.c.mongo["user_blocks"]
         hidden = {b["blocked_id"] async for b in blocks.find({"user_id": user.id}, {"blocked_id": 1})} | {
@@ -866,6 +879,17 @@ class LeaderboardService:
                     free_start_at=slot[0] if slot else None,
                     free_end_at=slot[1] if slot else None,
                     free_status=slot[2] if slot else None,
+                    whatsapp_url=wa_link(
+                        u["mobile_number"],
+                        wa_text(
+                            u.get("full_name") or "there",
+                            user.full_name,
+                            wa_match or {"title": "A game you're free for", "start_at": slot[0], "end_at": slot[1]},
+                            base,
+                        ),
+                    )
+                    if wa_on and slot and u.get("mobile_number") and whatsapp_contact_ok(u.get("notification_prefs"))
+                    else None,
                     teams=teams_of.get(p["user_id"], [])[:3],
                     has_cricheroes=bool(safe_profile_url(p.get("cricheroes_url"), "player")[0]),
                 )

@@ -144,12 +144,99 @@ def _hour_in(part: str | None, hour: int) -> int | None:
     return None
 
 
+# Speech typed by a phone in Hindi arrives in Devanagari. These words are put into the Roman spellings the rules
+# below already read; anything else in Devanagari is left alone (and so is not understood, never guessed).
+_DEVANAGARI = re.compile(r"[\u0900-\u097f]")
+_HINDI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
+HINDI_WORDS = {
+    "एक": "ek",
+    "दो": "do",
+    "तीन": "teen",
+    "चार": "char",
+    "पांच": "paanch",
+    "पाँच": "paanch",
+    "चाहिए": "chahiye",
+    "चाहिये": "chahiye",
+    "चाहिएं": "chahiye",
+    "मुझे": "mujhe",
+    "हमें": "mujhe",
+    "और": "aur",
+    "आज": "aaj",
+    "कल": "kal",
+    "परसों": "parso",
+    "सुबह": "subah",
+    "दोपहर": "dopahar",
+    "शाम": "shaam",
+    "रात": "raat",
+    "बजे": "baje",
+    "के": "ke",
+    "अंदर": "andar",
+    "भीतर": "andar",
+    "किलोमीटर": "km",
+    "किमी": "km",
+    "रुपये": "rupees",
+    "रुपए": "rupees",
+    "फ्री": "free",
+    "मुफ्त": "free",
+    "गेंदबाज": "gendbaaz",
+    "गेंदबाज़": "gendbaaz",
+    "तेज": "tez",
+    "तेज़": "tez",
+    "बल्लेबाज": "ballebaaz",
+    "बल्लेबाज़": "ballebaaz",
+    "कीपर": "keeper",
+    "विकेटकीपर": "wicketkeeper",
+    "ऑलराउंडर": "all-rounder",
+    "आलराउंडर": "all-rounder",
+    "ऑलराउंडर्स": "all-rounders",
+    "बॉलर": "bowler",
+    "बोलर": "bowler",
+    "बॉलर्स": "bowlers",
+    "बैटर": "batter",
+    "बैटर्स": "batters",
+    "बैट्समैन": "batsman",
+    "फास्ट": "fast",
+    "स्पिनर": "spinner",
+    "स्पिन": "spin",
+    "प्लेयर": "player",
+    "प्लेयर्स": "players",
+    "खिलाड़ी": "players",
+    "खिलाडी": "players",
+    "रविवार": "sunday",
+    "इतवार": "sunday",
+    "संडे": "sunday",
+    "सोमवार": "monday",
+    "मंडे": "monday",
+    "मंगलवार": "tuesday",
+    "बुधवार": "wednesday",
+    "गुरुवार": "thursday",
+    "शुक्रवार": "friday",
+    "शनिवार": "saturday",
+    "सैटरडे": "saturday",
+    "नीड": "need",
+    "मॉर्निंग": "morning",
+    "इवनिंग": "evening",
+    "टुमॉरो": "tomorrow",
+    "टुडे": "today",
+}
+
+
+def romanise(text: str) -> str:
+    """Hindi-script words this reader knows, in the Roman spelling it reads. Other text is unchanged."""
+    if not _DEVANAGARI.search(text):
+        return text
+    words = re.split(r"(\s+|[,.;!?।])", text.translate(_HINDI_DIGITS))
+    return "".join(HINDI_WORDS.get(w, w) for w in words)
+
+
 def rewrite(text: str, needs: list[tuple[str, str | None, int]], now: datetime, tz: str = "Asia/Kolkata") -> str | None:
     """``text`` with its players changed to ``needs`` and every other word kept.
 
     Returns None when that cannot be done without risking the meaning (the sentence names no player, or names
     them in separate places); the caller then keeps the sentence as written and holds the needs beside it.
     """
+    if _DEVANAGARI.search(text or ""):
+        return None  # a sentence in Hindi script is never rewritten in English words
     d = parse(text, now, tz)
     said = phrase(needs)
     if not d.text:
@@ -170,7 +257,7 @@ def parse(text: str, now: datetime, tz: str = "Asia/Kolkata") -> Draft:
     raw = " ".join((text or "").split())[:300]
     d = Draft(text=raw)
     used: list[tuple[int, int]] = []
-    low = raw.lower()
+    low = romanise(raw).lower()
 
     def take(m: re.Match[str]) -> None:
         used.append(m.span())

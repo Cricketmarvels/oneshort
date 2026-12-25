@@ -3641,6 +3641,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/one-short/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read a typed or spoken sentence into roles, day and distance (looks nothing up, sends nothing) */
+        post: operations["read_api_v1_one_short_read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/one-short/preview": {
         parameters: {
             query?: never;
@@ -5919,6 +5936,7 @@ export interface components {
         Envelope_MyAgreementsOut_: unknown;
         Envelope_NearbyRacketPlayerOut_: unknown;
         Envelope_NotifySquadOut_: unknown;
+        Envelope_OneShortDraftOut_: unknown;
         Envelope_OneShortInviteOut_: unknown;
         Envelope_OneShortPreviewOut_: unknown;
         Envelope_OneShortSearchOut_: unknown;
@@ -7477,6 +7495,11 @@ export interface components {
              * @description With available_on: whether they said they are free, or only maybe
              */
             free_status?: ("available" | "tentative") | null;
+            /**
+             * Whatsapp Url
+             * @description wa.me link, only for captains searching by day, and only if the player said yes to WhatsApp contact and has a number
+             */
+            whatsapp_url?: string | null;
             /** Teams */
             teams: string[];
             /**
@@ -7939,6 +7962,14 @@ export interface components {
              * @description When `needs` was sent: the sentence with its players changed to them. None = keep the sentence
              */
             text_with_needs?: string | null;
+        };
+        /** OneShortReadIn */
+        OneShortReadIn: {
+            /**
+             * Text
+             * @description A sentence, typed or spoken
+             */
+            text: string;
         };
         /** OneShortSearchOut */
         OneShortSearchOut: {
@@ -16983,6 +17014,8 @@ export interface operations {
                 sort?: "distance" | "rating";
                 /** @description Only players who shared availability on this day (India time) */
                 available_on?: string | null;
+                /** @description A match the caller manages: WhatsApp links (captains only, consenting players) mention it */
+                for_match?: string | null;
             };
             header?: never;
             path?: never;
@@ -32223,6 +32256,93 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope_PollOut_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_api_v1_one_short_read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OneShortReadIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_OneShortDraftOut_"];
                 };
             };
             /** @description Bad request */

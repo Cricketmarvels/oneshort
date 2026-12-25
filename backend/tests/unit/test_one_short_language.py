@@ -141,3 +141,28 @@ def test_number_words_up_to_a_full_side_and_fees_need_a_currency() -> None:
     # a bare number is not taken for a fee, and an unknown number word is not taken for a count
     bare = parse("need a bowler, fee 500 per head", NOW)
     assert bare.fee_paise is None and [(n.role, n.count) for n in bare.needs] == [("bowler", 1)]
+
+
+@pytest.mark.parametrize(
+    ("text", "want", "day", "part"),
+    [
+        ("कल सुबह एक फास्ट बॉलर चाहिए", [("bowler", "fast", 1)], date(2026, 12, 25), "morning"),
+        ("आज शाम दो बल्लेबाज चाहिए", [("batsman", None, 2)], date(2026, 12, 24), "evening"),
+        ("मुझे एक कीपर और एक ऑलराउंडर चाहिए", [("wicketkeeper", None, 1), ("all_rounder", None, 1)], None, None),
+        ("रविवार को १ तेज गेंदबाज चाहिए 10 किलोमीटर के अंदर", [("bowler", "fast", 1)], date(2026, 12, 27), None),
+    ],
+)
+def test_spoken_hindi_in_hindi_script(
+    text: str, want: list[tuple[str, str | None, int]], day: date | None, part: str | None
+) -> None:
+    d = parse(text, NOW)
+    assert [(n.role, n.detail, n.count) for n in d.needs] == want
+    assert d.on == day and d.day_part == part
+    assert d.text == text  # what was said is kept as said
+    assert rewrite(text, [("bowler", None, 2)], NOW) is None  # and never rewritten in English words
+
+
+def test_hindi_script_the_reader_does_not_know_is_not_guessed() -> None:
+    d = parse("मैदान पर कोई अच्छा आदमी भेजो", NOW)
+    assert d.needs == [] and d.on is None and d.count is None
+    assert parse("रविवार को १ तेज गेंदबाज चाहिए 10 किलोमीटर के अंदर", NOW).radius_km == 10

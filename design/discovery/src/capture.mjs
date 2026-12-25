@@ -181,6 +181,29 @@ if (process.env.OLD) {
   }
   await ctx.close();
 
+  if (want("15") || want("16")) { // speaking (a stand-in plays the sentence back) and the WhatsApp button
+    const v = await session(NEW, cap);
+    await v.ctx.addInitScript(() => {
+      class Fake { lang = ""; onresult = null; onerror = null; onend = null; start() { window.__rec = this; } stop() { this.onend?.(); } abort() {} }
+      window.SpeechRecognition = Fake; window.webkitSpeechRecognition = Fake;
+      window.__hear = (text, final) => { window.__rec.onresult?.({ resultIndex: 0, results: [{ isFinal: final, 0: { transcript: text } }] }); if (final) window.__rec.onend?.(); };
+    });
+    const p = v.page;
+    await p.goto(`/match/${second.id}/players?way=one-short`); await p.getByRole("tablist", { name: "Find players" }).waitFor(); await settle(p);
+    await shot(p, "15-voice-ready.png", { full: false });
+    await p.getByRole("button", { name: "Speak instead of typing" }).click(); await p.evaluate(() => window.__hear("need one fast bowler and", false)); await shot(p, "15b-voice-listening.png", { full: false });
+    await p.evaluate(() => window.__hear("need one fast bowler and one keeper", true)); await p.waitForTimeout(900); await shot(p, "15c-voice-understood.png", { full: false });
+    await p.getByRole("button", { name: "Clear" }).click(); await p.getByRole("radio", { name: "हिंदी" }).click(); await p.getByRole("button", { name: "Speak instead of typing" }).click();
+    await p.evaluate(() => window.__hear("कल सुबह एक फास्ट बॉलर चाहिए", true)); await p.waitForTimeout(900); await shot(p, "15d-voice-hindi.png", { full: false });
+    // the WhatsApp button: local test accounts have no phone number, so the answer is given one fictional link here
+    await p.route("**/api/v1/players/nearby**", async (route) => { const res = await route.fetch(); const json = await res.json(); for (const x of json.data) if (["Rahul Sharma", "Sanjay Rawat"].includes(x.user.full_name)) x.whatsapp_url = "https://wa.me/447700900123?text=Hi"; await route.fulfill({ response: res, json }); });
+    await p.goto(`/match/${main.id}/players?way=browse`); await p.getByRole("list", { name: "Available players" }).waitFor(); await settle(p);
+    await shot(p, "16-whatsapp-button.png", { full: false });
+    await p.getByRole("button", { name: "Speak instead of typing" }).click(); await p.evaluate(() => window.__hear("keepers on Sunday within 15 km", true)); await p.getByRole("status").filter({ hasText: "We heard" }).waitFor(); await shot(p, "15e-voice-browse.png", { full: false });
+    for (const w of [320, 430]) { await p.setViewportSize({ width: w, height: w === 320 ? 568 : 932 }); await p.waitForTimeout(300); await shot(p, `responsive/voice-browse-${w}.png`, { full: false }); await p.goto(`/match/${second.id}/players?way=one-short`); await settle(p); await shot(p, `responsive/voice-auto-${w}.png`, { full: false }); await p.goto(`/match/${main.id}/players?way=browse`); await settle(p); }
+    await v.ctx.close();
+  }
+
   { // no match yet, a full squad, and someone who is not a captain
     const a = await session(NEW, noMatch);
     await a.page.goto("/match/players?way=one-short"); await a.page.getByText("No upcoming match").waitFor(); await a.page.getByRole("textbox", { name: "What do you need?" }).fill("Need 2 batters for Sunday morning."); await a.page.waitForTimeout(900); await shot(a.page, "05-no-eligible-match.png", { full: false }); await a.ctx.close();

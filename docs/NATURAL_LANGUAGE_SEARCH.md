@@ -37,7 +37,7 @@ Checked examples (25 December 2026, 10:00 AM):
 |---|---|
 | "Need 3 players", "need someone" (no role) | "We couldn't understand the playing role. Tap a role below, or write it another way." Nothing is guessed |
 | "Sunday 7 baje" (no AM/PM, no part of day) | the captain is asked; the match time is what players are shown |
-| Hindi in Devanagari script, other languages | not read. The screen does not claim to support them |
+| Hindi words outside the list below, other languages | not read. The screen does not claim to support them |
 | Skill level, age, "good fielder", left/right arm | ignored for matching; left/right arm is called out |
 | Hindi number words past five ("chhe", "saat" …) | not read as a count; use the digit |
 | "fee 500 per head" with no ₹ or Rs | the fee is not read; the match fee is used and shown |
@@ -61,6 +61,24 @@ which players were set with the buttons, with "Use my message instead".
 
 ## Voice
 
-Not built. It would need a speech-to-text service (new infrastructure, possibly paid, and audio leaving the phone).
-There is no microphone button. If it is added later, spoken text must land in the same message box and go through
-Review request like typed text; speech must never start a search by itself.
+Built with the browser's own speech-to-text (Web Speech API); see `web-next/src/lib/speech.ts`. No outside service
+was added by OneShort and no audio reaches OneShort. Spoken words go into the same message box (Auto invite) or
+are read into filters (Browse players, `POST /one-short/read`), and are read by the rules on this page. Speaking
+never starts a search. The speaker picks English (`en-IN`) or Hindi (`hi-IN`).
+
+### Hindi script
+
+When Hindi is spoken the phone returns Devanagari. Known words are put into the Roman spellings above before
+reading (`parser.romanise`): एक दो तीन चार पांच, चाहिए, मुझे, और, आज कल परसों, सुबह दोपहर शाम रात, बजे, के अंदर,
+किलोमीटर, रुपये, गेंदबाज, तेज, बल्लेबाज, कीपर, विकेटकीपर, ऑलराउंडर, बॉलर, बैटर, फास्ट, स्पिनर, खिलाड़ी, the days
+of the week, and Hindi digits. Examples that are tested:
+
+| Spoken | Read as |
+|---|---|
+| कल सुबह एक फास्ट बॉलर चाहिए | 1 fast bowler; tomorrow (told); morning |
+| आज शाम दो बल्लेबाज चाहिए | 2 batters; today; evening |
+| मुझे एक कीपर और एक ऑलराउंडर चाहिए | 1 wicketkeeper, 1 all-rounder |
+| रविवार को १ तेज गेंदबाज चाहिए 10 किलोमीटर के अंदर | 1 fast bowler; Sunday; 10 km |
+
+A sentence in Hindi script is never rewritten in English words by the role buttons; it is kept as spoken and the
+needs are shown beside it. Hindi words outside the list are not understood and nothing is guessed from them.

@@ -6903,6 +6903,25 @@
               "title": "Available On"
             },
             "description": "Only players who shared availability on this day (India time)"
+          },
+          {
+            "name": "for_match",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{24}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A match the caller manages: WhatsApp links (captains only, consenting players) mention it",
+              "title": "For Match"
+            },
+            "description": "A match the caller manages: WhatsApp links (captains only, consenting players) mention it"
           }
         ],
         "responses": {
@@ -27408,6 +27427,112 @@
         }
       }
     },
+    "/api/v1/one-short/read": {
+      "post": {
+        "tags": [
+          "One Short"
+        ],
+        "summary": "Read a typed or spoken sentence into roles, day and distance (looks nothing up, sends nothing)",
+        "operationId": "read_api_v1_one_short_read_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OneShortReadIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_OneShortDraftOut_"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden / agreement required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation or business rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/one-short/preview": {
       "post": {
         "tags": [
@@ -35266,6 +35391,7 @@
       "Envelope_MyAgreementsOut_": {},
       "Envelope_NearbyRacketPlayerOut_": {},
       "Envelope_NotifySquadOut_": {},
+      "Envelope_OneShortDraftOut_": {},
       "Envelope_OneShortInviteOut_": {},
       "Envelope_OneShortPreviewOut_": {},
       "Envelope_OneShortSearchOut_": {},
@@ -39412,6 +39538,18 @@
             "title": "Free Status",
             "description": "With available_on: whether they said they are free, or only maybe"
           },
+          "whatsapp_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whatsapp Url",
+            "description": "wa.me link, only for captains searching by day, and only if the player said yes to WhatsApp contact and has a number"
+          },
           "teams": {
             "items": {
               "type": "string"
@@ -40845,6 +40983,23 @@
           "dispatch_on"
         ],
         "title": "OneShortPreviewOut"
+      },
+      "OneShortReadIn": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Text",
+            "description": "A sentence, typed or spoken"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "OneShortReadIn"
       },
       "OneShortSearchOut": {
         "properties": {

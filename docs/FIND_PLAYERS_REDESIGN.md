@@ -82,19 +82,43 @@ screenshot baselines.
 
 - The old "Find manually" search by exact match time with role counts and several invites at once. Browse players
   replaces it: by day, one invite at a time, each confirmed first. Auto invite covers "invite several at once".
-- The "WhatsApp <name>" button the old manual search showed for players who allow it. Browse players does not show
-  it. After an invite is sent the captain can message the player in the app ("Message Rahul"). Say the word if the
-  WhatsApp button should come back.
+- The "WhatsApp <name>" button was missing from the first version of Browse players and is **back** (see below).
 - The "Any rating / 4+ stars" filter of the old manual search. Browse players has the "Top rated" sort instead.
 - The "Which day do you need a player?" pop-up on opening `/find-players`. The day is now the first row of the
   screen (it starts on the match day, or today).
 
 ## Not built
 
-- **Voice input.** Needs a speech service, which is new infrastructure. No microphone button is shown.
 - **Map view.** Needs a map provider and showing where players are. Not built; no map button is shown.
 - **Left-arm / right-arm.** The message is read and the captain is told it is not used in the search yet.
 - **Searching wider than 20 km.** The allowed distances stay 5, 10, 15 and 20 km.
+
+## Added after the first release (25 December 2026)
+
+**WhatsApp button in Browse players.** A green "WhatsApp Rahul" button sits under a player's row, for captains
+only, and only for players who said yes to WhatsApp contact and have a number. It opens WhatsApp with a ready
+message about the chosen match (or "a game you're free for" when no match of the captain's is chosen). The number
+is never written on the screen or sent as a field; it is only inside the link, as in the old manual search. The
+same consent rule as before is used (`whatsapp_contact_ok`). Players without captain tools never get the link.
+
+**Speaking instead of typing.** A microphone in the Auto invite message box and a "speak your search" row in
+Browse players, with an English / हिंदी switch.
+
+- It uses the speech-to-text built into the phone's browser. No new service, no cost, no key. OneShort receives
+  only the words; it never records, receives or stores audio. The browser itself may send the sound to its maker
+  (Google for Chrome, Apple for Safari) to turn it into words; the help sheet says so in plain terms.
+- Auto invite: the words land in the message box and are read by the same rules as typing. Speaking never opens
+  the review and never invites anyone; the captain still taps Review request and Start inviting.
+- Browse players (captains and players): the words set the role filter, the day and the distance, and a line says
+  what was heard and what is being shown. If the words are not a search, it says so and changes nothing.
+- Hindi: the phone returns Hindi script. The reader now understands the common words in Hindi script (एक, दो,
+  तीन, चाहिए, कल, आज, सुबह, शाम, बजे, गेंदबाज, बल्लेबाज, कीपर, फास्ट बॉलर, रविवार …). Words it does not know are
+  left alone, never guessed.
+- Where the browser cannot listen, no microphone is drawn. If the microphone is refused, it says so and typing
+  still works.
+- Limits: a real voice was not tested (automated tests play a sentence back through a stand-in for the phone's
+  speech engine); accuracy depends on the phone; on iPhone it works in Safari but may not inside the app added to
+  the home screen, where the button simply does not appear if the browser does not offer it.
 
 ## Before and after
 

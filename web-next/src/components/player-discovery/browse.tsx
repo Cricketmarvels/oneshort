@@ -15,6 +15,7 @@ import { PlayerAvatar } from "@/components/leaderboard/parts";
 import { CITIES, useLocation } from "@/components/misc-bits";
 import { Sheet } from "@/components/money-bits";
 import { CricketSearchIllustration, ROLE_ART, TeamIcon } from "@/components/player-discovery/art";
+import { WhatsAppIcon, useVoice } from "@/components/player-discovery/voice";
 import { DiscoveryErrorState, DiscoverySkeleton, Notice, OptionSheet, RADII, groundName, matchDay, matchLongWhen, spotsLeft, type Km, type Match } from "@/components/player-discovery/parts";
 import { areaLabel, PlaceSearch } from "@/components/place-search";
 import { styleLabel } from "@/components/player-bits";
@@ -71,10 +72,33 @@ export function BrowsePlayers({ match, matches, captain, onPickMatch, onCreateMa
   const place = from === "ground" ? (match!.venue.area ?? match!.venue.city ?? groundName(match!)) : loc.source === "default" ? (myCity ?? "My area") : loc.label.replace(/^Near /, "");
 
   const [sheet, setSheet] = useState<"day" | "place" | "sort" | null>(null);
+  // speaking sets the same filters the buttons set: the kind of player, the day and the distance. It invites nobody.
+  const [heardNote, setHeardNote] = useState<{ said: string; used: string[] } | null>(null);
+  const reading = useMutation({
+    mutationFn: (said: string) => api<S<"OneShortDraftOut">>("/one-short/read", { method: "POST", body: { text: said.slice(0, 300) } }),
+    onSuccess: (d, said) => {
+      const used: string[] = [];
+      const kinds = [...new Set((d.needs ?? []).map((n) => n.role))];
+      const first = kinds[0];
+      setSp((cur) => {
+        const n = new URLSearchParams(cur);
+        if (kinds.length === 1 && first && ROLES.some((r) => r.v === first)) n.set("role", first);
+        if (isDay(d.date ?? null) && d.date! >= istDay(0)) n.set("day", d.date!);
+        if (d.radius_km && (RADII as readonly number[]).includes(d.radius_km)) { if (d.radius_km === 10) n.delete("km"); else n.set("km", String(d.radius_km)); }
+        return n;
+      }, { replace: true });
+      if (kinds.length === 1 && first) { const r = ROLES.find((x) => x.v === first); if (r) used.push(r.many); }
+      if (isDay(d.date ?? null) && d.date! >= istDay(0)) used.push(dayName(d.date!));
+      if (d.radius_km && (RADII as readonly number[]).includes(d.radius_km)) used.push(`within ${d.radius_km} km`);
+      setHeardNote({ said, used });
+    },
+    onError: (_e, said) => setHeardNote({ said, used: [] }),
+  });
+  const voice = useVoice((said) => { setHeardNote(null); reading.mutate(said); });
   const [invite, setInvite] = useState<Nearby | null>(null);
   const res = useQuery({
-    queryKey: ["players", "browse", day, role, km, sort, point?.lat ?? null, point?.lng ?? null],
-    queryFn: ({ signal }) => api<Nearby[]>("/players/nearby", { signal, query: { role: role || undefined, radius_km: km, sort, available_on: day, lat: point?.lat, lng: point?.lng } }),
+    queryKey: ["players", "browse", day, role, km, sort, point?.lat ?? null, point?.lng ?? null, captain && match ? match.id : null],
+    queryFn: ({ signal }) => api<Nearby[]>("/players/nearby", { signal, query: { role: role || undefined, radius_km: km, sort, available_on: day, lat: point?.lat, lng: point?.lng, for_match: captain && match ? match.id : undefined } }),
     placeholderData: keepPreviousData, staleTime: 30_000,
   });
   // who has already been asked for the chosen match, so the same player is not invited twice by mistake
@@ -106,7 +130,15 @@ export function BrowsePlayers({ match, matches, captain, onPickMatch, onCreateMa
         <button type="button" aria-haspopup="dialog" aria-label={`Place: ${place}, within ${km} km. Change`} onClick={() => setSheet("place")} className="flex min-h-14 w-full items-center gap-3 border-t border-[var(--d-line)] px-4 text-left">
           <PinIcon size={22} className="shrink-0" /><span className="min-w-0 flex-1 truncate text-[1.0625rem] font-medium">{place} · {km} km</span><ChevronDownIcon size={18} className="shrink-0" />
         </button>
+        {voice.can ? (
+          <div className="flex min-h-14 items-center gap-2 border-t border-[var(--d-line)] py-1 pl-4 pr-2">
+            <div className="min-w-0 flex-1">{voice.status ?? <p className="text-[0.9375rem] leading-snug text-[var(--d-ink-2)]">{reading.isPending ? "Reading what you said…" : "Or speak your search"}</p>}</div>
+            {voice.language}
+            {voice.button()}
+          </div>
+        ) : null}
       </section>
+      {heardNote ? <Notice tone={heardNote.used.length ? "info" : "warn"} role="status">We heard “{heardNote.said}”. {heardNote.used.length ? `Showing ${heardNote.used.join(", ")}.` : "We couldn't turn that into a search. Try “bowlers on Sunday within 10 km”, or use the filters."}</Notice> : null}
 
       <CricketRoleFilters value={role} onChange={(r) => set("role", r)} />
 
@@ -176,7 +208,8 @@ export function PlayerDiscoveryRow({ p, first, onOpen, action }: { p: Nearby; fi
   const free = p.free_start_at && p.free_end_at ? `${maybe ? "Maybe free" : "Free"} ${clock(p.free_start_at)} to ${clock(p.free_end_at)}` : null;
   const far = Number.isFinite(p.distance_km) ? `About ${Math.max(0.5, p.distance_km)} km away` : null;
   return (
-    <li className={cx("flex items-center gap-3 px-3.5 py-3", !first && "border-t border-[var(--d-line)]")}>
+    <li className={cx("px-3.5 py-3", !first && "border-t border-[var(--d-line)]")}>
+      <div className="flex items-center gap-3">
       <button type="button" onClick={onOpen} aria-label={`${p.user.full_name}, ${roleLine(p)}. Open profile`} className="flex min-w-0 flex-1 items-center gap-3 text-left">
         <PlayerAvatar src={p.user.profile_image} name={p.user.full_name} size={48} />
         <span className="min-w-0 flex-1">
@@ -190,6 +223,13 @@ export function PlayerDiscoveryRow({ p, first, onOpen, action }: { p: Nearby; fi
         </span>
       </button>
       {action}
+      </div>
+      {p.whatsapp_url ? (
+        <a href={p.whatsapp_url} target="_blank" rel="noopener noreferrer" aria-label={`Message ${p.user.full_name} on WhatsApp`}
+          className="ml-[60px] mt-1.5 inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#bfe3c9] bg-[#f0f9f2] px-3 text-[0.875rem] font-semibold text-[#165c32]">
+          <WhatsAppIcon size={17} />WhatsApp {p.user.full_name.split(" ")[0]}
+        </a>
+      ) : null}
     </li>
   );
 }

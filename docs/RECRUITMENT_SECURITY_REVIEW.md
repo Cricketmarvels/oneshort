@@ -22,7 +22,7 @@ confirm the refusals.
 Sent to the phone for each listed player: public name and photo, role and style, locality name, distance rounded
 to 0.5 km, the free hours for the chosen day, verified rating summary, up to three team names.
 
-Not sent: phone number, WhatsApp number, e-mail address, home coordinates, the coordinates given with an
+Not sent: phone number or WhatsApp number as a field (see WhatsApp button below for the consented link), e-mail address, home coordinates, the coordinates given with an
 availability, the reason for availability, payment records. A browser test reads the raw answer and fails if any of
 those field names appears.
 
@@ -39,6 +39,25 @@ those field names appears.
   data sent anywhere to read it.
 - The message is plain text, limited to 300 characters, shown back as text (never as HTML).
 - The message never starts anything. Only "Start inviting" does, with a structured list the server checks again.
+
+## Voice
+
+- Speech is turned into words by the phone's browser. OneShort's code never opens a recorder, never uploads audio
+  and has nowhere to store it. The browser may use its maker's speech service; this is stated in "How it works".
+- The microphone starts only on a tap, shows a red "Listening…" state, and is released when the speaker stops,
+  taps again or leaves the screen.
+- Spoken words are treated exactly like typed words: plain text, 300 characters, shown back as text.
+- Speaking cannot start a search or send an invite. `POST /one-short/read` only reads a sentence: it needs a
+  signed-in user, looks up no player or match, stores nothing and sends nothing.
+
+## WhatsApp button
+
+- Only captains get a link, only in the day search, and only for players who gave an explicit yes to WhatsApp
+  contact and have a number (the existing consent rule, unchanged).
+- The number exists only inside the `wa.me` link, as before; it is not a field and not shown as text. A captain
+  who opens the link will see the number in WhatsApp, which is what the player agreed to.
+- The message names the match only when the caller manages that match; naming someone else's match gives a
+  generic message.
 
 ## Sending
 

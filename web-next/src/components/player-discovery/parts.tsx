@@ -3,6 +3,8 @@
  * selector, the "How it works" sheet, the selected-match card and its picker, the option sheet used for
  * distance / time / sort, and the loading and error cards. Nothing here fetches data.
  */
+import { MicIcon } from "@/components/player-discovery/voice";
+import { speechSupported } from "@/lib/speech";
 import type { S } from "@cm/shared";
 import { type ReactNode } from "react";
 import { useNavigate } from "react-router";
@@ -72,6 +74,10 @@ export function HowItWorksSheet({ open, onClose, auto }: { open: boolean; onClos
         ) : null}
         <div className="flex gap-3"><span className="mt-0.5 text-[var(--d-green)]"><PlayerSearchIcon size={22} /></span>
           <div><dt className="text-[1.0625rem] font-semibold">Browse players</dt><dd className="mt-0.5 text-[0.9375rem] leading-snug text-[var(--d-ink-2)]">See who's available and choose whom to invite.</dd></div></div>
+        {speechSupported() ? (
+          <div className="flex gap-3"><span className="mt-0.5 text-[var(--d-green)]"><MicIcon size={22} /></span>
+            <div><dt className="text-[1.0625rem] font-semibold">Speak instead of typing</dt><dd className="mt-0.5 text-[0.9375rem] leading-snug text-[var(--d-ink-2)]">Tap the microphone and say it in English or Hindi. Your phone's browser turns your voice into words; OneShort does not record or keep any audio. Nothing is sent until you check it.</dd></div></div>
+        ) : null}
       </dl>
       <button type="button" className="d-btn-2 mt-5 w-full" onClick={onClose}>Got it</button>
     </Sheet>

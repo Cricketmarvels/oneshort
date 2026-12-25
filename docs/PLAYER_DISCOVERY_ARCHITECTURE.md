@@ -13,6 +13,7 @@ src/components/player-discovery/
   auto.tsx     AutoInvite -> Request (message box, role buttons, review step) and RecruitmentProgress
   browse.tsx   BrowsePlayers, CricketRoleFilters, PlayerDiscoveryRow, PlayerDiscoveryEmptyState, DateSheet,
                PlaceSheet, PlayerInviteSheet
+  voice.tsx    useVoice (microphone button, listening line, language switch), MicIcon, WhatsAppIcon
   art.tsx      icons and the empty-state drawing (bat, ball, stumps, pin, dotted circle), all SVG
 ```
 
@@ -64,7 +65,10 @@ No new service, queue or database. Changes sit inside the existing One Short mod
 - `POST /one-short/searches` — in: `needs` or the old `role`/`count` (one is required). New refusal
   `TOO_MANY_REQUESTED` (422) for a `needs` list larger than the places left. The old single-role form is unchanged.
 - `GET /one-short/searches/:id`, `GET /matches/:id/one-short` — out: `needs[]`, `summary`.
-- `GET /players/nearby` — out: `free_status`.
+- `GET /players/nearby` — out: `free_status`, `whatsapp_url` (captains, day search, consenting players only);
+  in: `for_match` (a match the caller manages, named in the WhatsApp message).
+- `POST /one-short/read` — **new.** In: `text`. Out: the draft (needs, date, part of day, distance…). Any signed-in
+  user; reads the sentence only. Used by speaking in Browse players.
 
 Stored data: `player_searches.needs` and `invitations.need` are new optional fields. Old documents are read as a
 single need built from `criteria`. No migration.
