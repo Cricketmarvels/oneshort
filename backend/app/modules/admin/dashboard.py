@@ -12,6 +12,7 @@ from pydantic import BaseModel
 
 from app.common.types import utcnow
 from app.core.container import Container
+from app.modules.presence.service import place_label
 
 IST = ZoneInfo("Asia/Kolkata")
 LIVE = ["published", "recruiting", "squad_confirmed", "scheduled"]
@@ -46,6 +47,29 @@ class ActivityStats(BaseModel):
     opens_prev_7d: int
     installed_7d: int
     opens: list[DayCount]
+
+
+class UsageRow(BaseModel):
+    id: str
+    name: str
+    opens: int
+    days: int  # India days on which they opened the app
+    seconds: int  # time the app was on screen
+    last_at: datetime
+
+
+class UsageStats(BaseModel):
+    """Who uses the app, where from and for how long. The owner's own logins are left out: any account with the
+    admin role, and the shared guest sign-in (``hidden_from_rankings``)."""
+
+    days: int  # the window these figures cover
+    opens: int
+    located: int  # opens with a known place
+    timed: int  # opens with time on screen recorded
+    seconds: int  # time on screen, signed-in players
+    places: list[NamedCount]
+    top_opens: list[UsageRow]
+    top_time: list[UsageRow]
 
 
 class MatchStats(BaseModel):
@@ -110,6 +134,7 @@ class AdminDashboard(BaseModel):
     generated_at: datetime
     people: PeopleStats
     activity: ActivityStats
+    usage: UsageStats
     matches: MatchStats
     money: MoneyStats
     one_short: OneShortStats
@@ -139,6 +164,76 @@ async def _by_day(
     got = {r["_id"]: int(r["n"]) for r in rows}
     start = since.astimezone(IST).date()
     return [DayCount(day=(d := (start + timedelta(days=i)).isoformat()), count=got.get(d, 0)) for i in range(days)]
+
+
+USAGE_DAYS = 30
+
+
+async def _usage(c: Container, now: datetime) -> UsageStats:
+    m = c.mongo
+    since = now - timedelta(days=USAGE_DAYS)
+    own = [
+        u["_id"]
+        async for u in m["users"].find({"$or": [{"roles": "admin"}, {"hidden_from_rankings": True}]}, {"_id": 1})
+    ]
+    window: dict[str, Any] = {"at": {"$gte": since}, "user_id": {"$nin": own}}
+    opens = m["app_opens"]
+
+    by_place = await (
+        await opens.aggregate(
+            [
+                {"$match": {**window, "$or": [{"city": {"$nin": [None, ""]}}, {"country": {"$nin": [None, ""]}}]}},
+                {"$group": {"_id": {"city": "$city", "region": "$region", "country": "$country"}, "n": {"$sum": 1}}},
+                {"$sort": {"n": -1, "_id.city": 1}},
+            ]
+        )
+    ).to_list()
+    by_person = await (
+        await opens.aggregate(
+            [
+                {"$match": {**window, "user_id": {"$nin": [*own, None]}}},
+                {
+                    "$group": {
+                        "_id": "$user_id",
+                        "opens": {"$sum": 1},
+                        "seconds": {"$sum": {"$ifNull": ["$active_seconds", 0]}},
+                        "last": {"$max": "$at"},
+                        "days": {
+                            "$addToSet": {
+                                "$dateToString": {"format": "%Y-%m-%d", "date": "$at", "timezone": "Asia/Kolkata"}
+                            }
+                        },
+                    }
+                },
+            ]
+        )
+    ).to_list()
+    names = {
+        u["_id"]: u.get("full_name") or "Unnamed"
+        async for u in m["users"].find({"_id": {"$in": [r["_id"] for r in by_person]}}, {"full_name": 1})
+    }
+    people = [
+        UsageRow(
+            id=str(r["_id"]),
+            name=names[r["_id"]],
+            opens=int(r["opens"]),
+            days=len(r["days"]),
+            seconds=int(r["seconds"]),
+            last_at=r["last"],
+        )
+        for r in by_person
+        if r["_id"] in names
+    ]
+    return UsageStats(
+        days=USAGE_DAYS,
+        opens=await opens.count_documents(window),
+        located=sum(int(r["n"]) for r in by_place),
+        timed=await opens.count_documents({**window, "active_seconds": {"$gt": 0}}),
+        seconds=sum(p.seconds for p in people),
+        places=[NamedCount(name=label, count=int(r["n"])) for r in by_place[:8] if (label := place_label(r["_id"]))],
+        top_opens=sorted(people, key=lambda p: (-p.opens, -p.seconds, p.name))[:8],
+        top_time=sorted((p for p in people if p.seconds > 0), key=lambda p: (-p.seconds, -p.opens, p.name))[:8],
+    )
 
 
 async def build_dashboard(c: Container) -> AdminDashboard:
@@ -281,6 +376,7 @@ async def build_dashboard(c: Container) -> AdminDashboard:
         generated_at=now,
         people=people,
         activity=activity,
+        usage=await _usage(c, now),
         matches=match_stats,
         money=money,
         one_short=one_short,

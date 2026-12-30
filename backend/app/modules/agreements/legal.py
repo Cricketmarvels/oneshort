@@ -1,4 +1,4 @@
-"""OneShort Terms of Use (v2) and Privacy Notice (v1), written for the Digital Personal Data Protection Act, 2023,
+"""OneShort Terms of Use (v2) and Privacy Notice (v2), written for the Digital Personal Data Protection Act, 2023,
 the DPDP Rules, 2025 and the IT (Intermediary Guidelines) Rules, 2021.
 
 Company and grievance-officer details come from settings (LEGAL_ENTITY_NAME and friends). Production refuses to start
@@ -11,7 +11,8 @@ from typing import Any
 from app.core.config import Settings
 
 TERMS_VERSION = 2
-PRIVACY_VERSION = 1
+PRIVACY_VERSION = 2  # v2 (30 December 2026): "App use" added to what we collect, with how long it is kept
+PRIVACY_EFFECTIVE_DATE = "30 December 2026"
 
 
 def _who(s: Settings) -> dict[str, str]:
@@ -176,7 +177,7 @@ def privacy(s: Settings) -> dict[str, Any]:
         "kind": "privacy",
         "version": PRIVACY_VERSION,
         "title": "OneShort Privacy Notice",
-        "effective_date": w["effective"],
+        "effective_date": PRIVACY_EFFECTIVE_DATE,
         "is_material": True,
         "sections": [
             {
@@ -203,6 +204,11 @@ def privacy(s: Settings) -> dict[str, Any]:
                     "Activity: teams, matches, squads, invitations, join requests, chat messages, community posts, "
                     "reports and fee records (amounts and paid status; we never collect UPI PINs, card or bank "
                     "details). Used to run these features for you and the people you play with.\n"
+                    "App use: when you open OneShort, which screen you opened, whether you used the installed "
+                    "app, your device's time zone, the approximate city you opened it from and roughly how long "
+                    "the app stayed on your screen. The city is worked out from your internet connection when you "
+                    "open the app; we do not keep the address or your exact location with it. Used to understand "
+                    "how OneShort is used and to improve it.\n"
                     "Optional: WhatsApp updates and a CricHeroes profile link, only if you turn them on or add them.\n"
                     "Security records: sign-in times, IP address, device and app version, and records of what you "
                     "accepted. Used to keep accounts safe, prevent abuse and meet legal duties."
@@ -244,7 +250,8 @@ def privacy(s: Settings) -> dict[str, Any]:
                     "Account and sport profile: while your account is open. When you delete your account we remove "
                     "or anonymise your personal data straight away. Ratings, fee records and match results stay, "
                     'linked to "Deleted player", so other people\'s records remain correct.\n'
-                    "Login codes: minutes. Failed-login records: up to 24 hours. Notifications: 180 days.\n"
+                    "Login codes: minutes. Failed-login records: up to 24 hours. Notifications: 180 days. "
+                    "App-use records: 180 days.\n"
                     "Security and processing logs, and records of consent: at least one year, as the DPDP Rules, "
                     "2025 require, then deleted.\n"
                     "If an account is inactive for a long period we may delete it. We will warn you at least 48 hours "

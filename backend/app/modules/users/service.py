@@ -165,6 +165,12 @@ class UserService:
             await m["availability"].delete_many({"player_id": uid}, session=s)
             await m["availability_prompts"].delete_many({"user_id": uid}, session=s)
             await m["saved_matches"].delete_many({"user_id": uid}, session=s)
+            # their app opens stay as counts, without the name or the place they were opened from
+            await m["app_opens"].update_many(
+                {"user_id": uid},
+                {"$set": {"name": "Deleted player"}, "$unset": {"city": "", "region": "", "country": "", "tz": ""}},
+                session=s,
+            )
             await m["invitations"].update_many(
                 {"player_id": uid, "invitation_status": {"$in": [InvitationStatus.PENDING, InvitationStatus.ACCEPTED]}},
                 {

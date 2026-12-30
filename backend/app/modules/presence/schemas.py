@@ -20,6 +20,15 @@ class OpenOut(BaseModel):
     name: str | None
 
 
+class ActiveIn(StrictModel):
+    device_id: str = Field(min_length=8, max_length=64)
+    seconds: int = Field(ge=1, le=3600, description="Seconds the app was on screen since this device last reported")
+
+
+class ActiveOut(BaseModel):
+    counted: int = Field(description="Seconds added to this device's current visit (0 when nothing was added)")
+
+
 class InviteResolveOut(BaseModel):
     name: str
     greeting: str | None
@@ -54,6 +63,8 @@ class OpenEventOut(BaseModel):
     path: str
     standalone: bool
     tz: str | None
+    place: str | None = Field(default=None, description="Approximate city the app was opened from, e.g. 'Noida, UP'")
+    active_seconds: int = Field(default=0, description="Seconds the app was on screen during this visit")
 
 
 class PresenceStats(BaseModel):

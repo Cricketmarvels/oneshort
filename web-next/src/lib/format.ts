@@ -30,3 +30,10 @@ export function greeting() {
 export const ROLE_LABEL: Record<string, string> = { batsman: "Batter", bowler: "Bowler", all_rounder: "All-rounder", wicketkeeper: "Keeper" };
 export const roleLabel = (r: string) => ROLE_LABEL[r] ?? r.replace(/_/g, " ");
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+/** Time the app was on screen: "under 1 min", "12 min", "1 h 5 min". */
+export function spent(seconds: number) {
+  if (seconds <= 0) return "0 min";
+  if (seconds < 60) return "under 1 min";
+  const m = Math.round(seconds / 60);
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`;
+}

@@ -122,3 +122,137 @@ async def test_an_anonymous_open_is_renamed_once_the_person_signs_up(
     # the same person again within the window is still deduplicated
     r = await client.post(f"{API}/presence/open", json={"device_id": device, "path": "/"}, headers=new.h)
     assert r.json()["data"]["recorded"] is False
+
+
+async def admin_headers(client: httpx.AsyncClient, container: Container, name: str) -> dict[str, str]:
+    admin = await register(client, name)
+    await container.mongo["users"].update_one({"_id": ObjectId(admin.id)}, {"$addToSet": {"roles": "admin"}})
+    r = await client.post(f"{API}/auth/refresh", json={"refresh_token": admin.refresh})
+    return {"Authorization": f"Bearer {r.json()['data']['access_token']}"}
+
+
+async def test_the_city_of_an_open_is_kept_only_from_the_hosting_platform(
+    client: httpx.AsyncClient, container: Container
+) -> None:
+    """City, region and country come from the platform's own headers, and only where the platform overwrites them.
+    No address and no coordinates are stored."""
+    ah = await admin_headers(client, container, "Place Admin")
+    place = {
+        "x-vercel-ip-city": "Greater%20Noida",
+        "x-vercel-ip-country-region": "UP",
+        "x-vercel-ip-country": "IN",
+        "x-vercel-ip-latitude": "28.47",
+        "x-vercel-ip-longitude": "77.50",
+        "x-forwarded-for": "203.0.113.9",
+    }
+    opens = container.mongo["app_opens"]
+
+    # not behind the platform: anyone could type these headers in, so they are ignored
+    assert container.settings.trust_forwarded_for is False
+    r = await client.post(f"{API}/presence/open", headers=place, json={"device_id": "device-place-0001"})
+    assert r.status_code == 200, r.text
+    row = await opens.find_one({"device_id": "device-place-0001"})
+    assert row and row["city"] is None and row["country"] is None
+
+    container.settings.trust_forwarded_for = True
+    try:
+        r = await client.post(f"{API}/presence/open", headers=place, json={"device_id": "device-place-0002"})
+        assert r.status_code == 200, r.text
+        row = await opens.find_one({"device_id": "device-place-0002"})
+        assert row and (row["city"], row["region"], row["country"]) == ("Greater Noida", "UP", "IN")
+        assert row["active_seconds"] == 0
+        stored = " ".join(f"{k}={v}" for k, v in row.items())
+        assert "203.0.113.9" not in stored and "28.47" not in stored and "77.50" not in stored
+
+        # outside India the country stands in for the state; junk is dropped rather than stored
+        abroad = {"x-vercel-ip-city": "Ashburn", "x-vercel-ip-country-region": "VA", "x-vercel-ip-country": "US"}
+        await client.post(f"{API}/presence/open", headers=abroad, json={"device_id": "device-place-0003"})
+        junk = {"x-vercel-ip-city": "%3Cscript%3Ealert(1)%3C/script%3E", "x-vercel-ip-country": "IN"}
+        await client.post(f"{API}/presence/open", headers=junk, json={"device_id": "device-place-0004"})
+        bad = await opens.find_one({"device_id": "device-place-0004"})
+        assert bad and bad["city"] is None and bad["country"] == "IN"
+
+        # someone who signs up a moment later keeps the place of that first open
+        new = await register(client, "Placed Signup")
+        await client.post(f"{API}/presence/open", headers={**new.h, **place}, json={"device_id": "device-place-0001"})
+        row = await opens.find_one({"device_id": "device-place-0001"})
+        assert row and row["name"] == "Placed Signup" and row["city"] == "Greater Noida"
+    finally:
+        container.settings.trust_forwarded_for = False
+
+    feed = (await client.get(f"{API}/admin/presence/recent", headers=ah)).json()["data"]
+    by_place = {e["place"] for e in feed}
+    assert {"Greater Noida, UP", "Ashburn, US", "IN"} <= by_place
+
+
+async def test_time_on_screen_adds_up_and_is_never_taken_on_trust(
+    client: httpx.AsyncClient, container: Container
+) -> None:
+    opens = container.mongo["app_opens"]
+    device = "device-timer-0001"
+    # a device that never opened the app has no visit to add time to
+    r = await client.post(f"{API}/presence/active", json={"device_id": device, "seconds": 30})
+    assert r.status_code == 200 and r.json()["data"] == {"counted": 0}
+
+    p = await register(client, "Timed Player")
+    await client.post(f"{API}/presence/open", headers=p.h, json={"device_id": device, "path": "/"})
+    # the visit began a moment ago: it cannot already hold an hour
+    r = await client.post(f"{API}/presence/active", json={"device_id": device, "seconds": 3600})
+    assert 0 < r.json()["data"]["counted"] <= 31
+
+    # ten minutes in, a report adds its seconds; one report never adds more than two minutes
+    from datetime import timedelta
+
+    from app.common.types import utcnow
+
+    await opens.update_one(
+        {"device_id": device}, {"$set": {"at": utcnow() - timedelta(minutes=10), "active_seconds": 0}}
+    )
+    assert (await client.post(f"{API}/presence/active", json={"device_id": device, "seconds": 60})).json()["data"] == {
+        "counted": 60
+    }
+    assert (await client.post(f"{API}/presence/active", json={"device_id": device, "seconds": 900})).json()["data"] == {
+        "counted": 120
+    }
+    row = await opens.find_one({"device_id": device})
+    assert row and row["active_seconds"] == 180 and row["last_active_at"] is not None
+
+    # and a visit never holds more time than has passed since it began
+    for _ in range(6):
+        await client.post(f"{API}/presence/active", json={"device_id": device, "seconds": 120})
+    row = await opens.find_one({"device_id": device})
+    assert row and 600 <= row["active_seconds"] <= 640
+
+    # malformed reports are refused
+    assert (await client.post(f"{API}/presence/active", json={"device_id": device, "seconds": 0})).status_code == 422
+    assert (await client.post(f"{API}/presence/active", json={"device_id": "x", "seconds": 5})).status_code == 422
+
+    ah = await admin_headers(client, container, "Timer Admin")
+    feed = (await client.get(f"{API}/admin/presence/recent", headers=ah)).json()["data"]
+    assert next(e for e in feed if e["name"] == "Timed Player")["active_seconds"] == row["active_seconds"]
+
+
+async def test_deleting_an_account_takes_the_name_and_place_off_its_opens(
+    client: httpx.AsyncClient, container: Container
+) -> None:
+    p = await register(client, "Leaving Player")
+    container.settings.trust_forwarded_for = True
+    try:
+        await client.post(
+            f"{API}/presence/open",
+            headers={
+                **p.h,
+                "x-vercel-ip-city": "Noida",
+                "x-vercel-ip-country-region": "UP",
+                "x-vercel-ip-country": "IN",
+            },
+            json={"device_id": "device-leaver-0001", "tz": "Asia/Kolkata"},
+        )
+    finally:
+        container.settings.trust_forwarded_for = False
+    row = await container.mongo["app_opens"].find_one({"device_id": "device-leaver-0001"})
+    assert row and row["city"] == "Noida"
+    r = await client.request("DELETE", f"{API}/users/me", headers=p.h, json={"confirm": "DELETE", "reason": "test"})
+    assert r.status_code in (200, 204), r.text
+    row = await container.mongo["app_opens"].find_one({"device_id": "device-leaver-0001"})
+    assert row and row["name"] == "Deleted player" and "city" not in row and "tz" not in row

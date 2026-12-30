@@ -85,3 +85,74 @@ async def test_money_counts_only_the_shared_split(client: httpx.AsyncClient, con
         "splits": 1,
     }
     assert after["billed_paise"] == after["paid_paise"] + after["pending_paise"] + after["disputed_paise"]
+
+
+async def test_usage_shows_where_who_and_how_long_without_the_owners_own_logins(
+    client: httpx.AsyncClient, container: Container
+) -> None:
+    from datetime import timedelta
+
+    from app.common.types import utcnow
+
+    admin = await register(client, "Usage Admin")
+    await container.mongo["users"].update_one({"_id": ObjectId(admin.id)}, {"$addToSet": {"roles": "admin"}})
+    keen, casual, guest = (
+        await register(client, "Usage Keen"),
+        await register(client, "Usage Casual"),
+        await register(client, "Usage Guest"),
+    )
+    await container.mongo["users"].update_one({"_id": ObjectId(guest.id)}, {"$set": {"hidden_from_rankings": True}})
+    before = (await client.get(f"{API}/admin/dashboard", headers=admin.h)).json()["data"]["usage"]
+    assert before["days"] == 30
+
+    now = utcnow()
+
+    def opened(
+        uid: str | None, ago: timedelta, city: str | None, seconds: int, region: str = "UP"
+    ) -> dict[str, object]:
+        return {
+            "at": now - ago,
+            "name": "x",
+            "kind": "user" if uid else "anonymous",
+            "user_id": ObjectId(uid) if uid else None,
+            "invite_id": None,
+            "device_id": f"usage-{ObjectId()}",
+            "path": "/",
+            "standalone": False,
+            "tz": "Asia/Kolkata",
+            "city": city,
+            "region": region if city else None,
+            "country": "IN" if city else None,
+            "active_seconds": seconds,
+        }
+
+    await container.mongo["app_opens"].insert_many(
+        [
+            opened(keen.id, timedelta(hours=1), "Usageville", 600),
+            opened(keen.id, timedelta(days=2), "Usageville", 300),
+            opened(keen.id, timedelta(days=3), "Usageville", 0),
+            opened(casual.id, timedelta(hours=2), "Usagepur", 1200),
+            opened(None, timedelta(hours=3), "Usageville", 0),  # a visitor who never signed in still has a place
+            opened(admin.id, timedelta(hours=1), "Ownertown", 5000),  # the owner's own logins are left out
+            opened(guest.id, timedelta(hours=1), "Ownertown", 5000),
+            opened(keen.id, timedelta(days=45), "Longago", 999),  # outside the 30 days
+            opened(casual.id, timedelta(days=1), None, 0),  # opened before places were recorded
+        ]
+    )
+    u = (await client.get(f"{API}/admin/dashboard", headers=admin.h)).json()["data"]["usage"]
+    assert u["opens"] == before["opens"] + 6 and u["located"] == before["located"] + 5
+    assert u["timed"] == before["timed"] + 3 and u["seconds"] == before["seconds"] + 2100
+    places = {p["name"]: p["count"] for p in u["places"]}
+    assert places["Usageville, UP"] == 4 and places["Usagepur, UP"] == 1
+    assert not any(name.startswith(("Ownertown", "Longago")) for name in places)
+
+    rows = {r["name"]: r for r in u["top_opens"]}
+    assert rows["Usage Keen"]["opens"] == 3 and rows["Usage Keen"]["days"] == 3 and rows["Usage Keen"]["seconds"] == 900
+    assert rows["Usage Casual"]["opens"] == 2 and rows["Usage Casual"]["seconds"] == 1200
+    assert "Usage Admin" not in rows and "Usage Guest" not in rows
+    order = [r["name"] for r in u["top_opens"]]
+    assert order.index("Usage Keen") < order.index("Usage Casual")  # most opens first
+    timed = [r["name"] for r in u["top_time"]]
+    assert timed.index("Usage Casual") < timed.index("Usage Keen")  # most time first
+    assert all(r["seconds"] > 0 for r in u["top_time"])
+    assert all(set(r) == {"id", "name", "opens", "days", "seconds", "last_at"} for r in u["top_opens"])

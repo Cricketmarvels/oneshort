@@ -11,13 +11,13 @@ import { CountUp, Page } from "@/components/motion";
 import { Header } from "@/components/shell";
 import { Avatar, Button, Card, Chip, Dot, Empty, Field, Icon, Kicker, Muted, Skeleton, cx } from "@/components/ui";
 import { api, errorText } from "@/lib/api";
-import { ago, when } from "@/lib/format";
+import { ago, spent, when } from "@/lib/format";
 import { currentSubscription, disablePush, enablePush, pushSupported } from "@/lib/push";
 import { useRealtime } from "@/lib/realtime";
 
 import { Overview } from "./admin-overview";
 
-type Event = { id: string; at: string; name: string; kind: "user" | "invite" | "anonymous"; path: string; standalone: boolean; tz: string | null };
+type Event = { id: string; at: string; name: string; kind: "user" | "invite" | "anonymous"; path: string; standalone: boolean; tz: string | null; place?: string | null; active_seconds?: number };
 type Stats = { online_now: number; today: number; today_people: number; week: number; week_people: number; alerts: "off" | "whatsapp"; push_subscriptions: number };
 type Invite = { id: string; token: string; url: string; name: string; greeting: string | null; user_id: string | null; opens: number; last_opened_at: string | null; created_at: string; revoked_at: string | null };
 
@@ -96,7 +96,7 @@ function Presence() {
                     <Avatar name={e.name} size={40} />
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-body"><b>{e.name}</b> opened OneShort</div>
-                      <div className="text-micro text-muted">{ago(e.at)} · {when(e.at, { hour: "numeric", minute: "2-digit" })} · {e.path}{e.standalone ? " · installed app" : ""}{e.kind === "invite" ? " · via personal link" : e.kind === "anonymous" ? " · not identified" : ""}</div>
+                      <div className="text-micro text-muted">{ago(e.at)} · {when(e.at, { hour: "numeric", minute: "2-digit" })} · {e.path}{e.place ? ` · ${e.place}` : ""}{e.active_seconds ? ` · ${spent(e.active_seconds)} on screen` : ""}{e.standalone ? " · installed app" : ""}{e.kind === "invite" ? " · via personal link" : e.kind === "anonymous" ? " · not identified" : ""}</div>
                     </div>
                   </motion.li>
                 ))}

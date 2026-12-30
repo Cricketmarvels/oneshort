@@ -5,15 +5,20 @@ Every app open posts one event; the admin panel shows a live feed (``presence.op
 admin's installed PWA can get a Web Push, and, when switched on in settings, a WhatsApp message goes to the admin
 number with a per-person hourly throttle and quiet hours so a busy evening does not become fifty messages.
 
-Privacy: the event records who and when, the page path and whether the app was installed. No IP address, no
-user agent string, no location.
+Privacy: the event records who and when, the page path, whether the app was installed, the approximate city the
+request came from and how long the app stayed on screen. The city is the hosting platform's own city-level lookup
+(``place_of``); the IP address itself, the user agent string and coordinates are never stored here.
 """
 
 import asyncio
 import json
+import re
 import secrets
+from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import datetime, time, timedelta
 from typing import Any, Literal
+from urllib.parse import unquote
 from zoneinfo import ZoneInfo
 
 from bson import ObjectId
@@ -27,6 +32,8 @@ from app.core.container import Container
 from app.core.exceptions import Conflict, NotFound, RateLimited
 from app.core.logging import get_logger
 from app.modules.presence.schemas import (
+    ActiveIn,
+    ActiveOut,
     BulkInvitesOut,
     InviteIn,
     InviteOut,
@@ -45,6 +52,54 @@ ONLINE = timedelta(minutes=5)
 WHATSAPP_THROTTLE = timedelta(hours=1)  # per person
 IST = ZoneInfo("Asia/Kolkata")
 ANON = "Someone new"
+# Time on screen. The app reports about once a minute while it is visible; nothing the device says is taken on
+# trust: one report adds at most MAX_BEAT, a visit can never hold more time than has passed since it began, and
+# never more than MAX_VISIT.
+VISIT = timedelta(hours=6)  # reports are added to the device's latest open, if it is this recent
+MAX_BEAT = 120
+MAX_VISIT = 6 * 3600
+SLACK = 30
+
+
+@dataclass(frozen=True)
+class Place:
+    """Where a request came from, to the nearest city. Never an address or a coordinate."""
+
+    city: str | None
+    region: str | None
+    country: str | None
+
+
+_CODE = re.compile(r"^[A-Z0-9]{1,3}$")
+_CITY = re.compile(r"^[^\W\d_][\w .,'()\-]{0,79}$")
+
+
+def place_of(headers: Mapping[str, str], trusted: bool) -> Place | None:
+    """The city-level lookup the hosting platform attaches to each request (Vercel's ``x-vercel-ip-*`` headers).
+
+    Only read where the platform in front of the API overwrites these headers (``TRUST_FORWARDED_FOR``); anywhere
+    else a caller could type them in, so they are ignored. Values that do not look like a place are dropped.
+    """
+    if not trusted:
+        return None
+    city = unquote(headers.get("x-vercel-ip-city", "")).strip()
+    region = headers.get("x-vercel-ip-country-region", "").strip().upper()
+    country = headers.get("x-vercel-ip-country", "").strip().upper()
+    place = Place(
+        city=city if _CITY.match(city) else None,
+        region=region if _CODE.match(region) else None,
+        country=country if len(country) == 2 and country.isalpha() else None,
+    )
+    return place if place.city or place.country else None
+
+
+def place_label(d: Mapping[str, Any]) -> str | None:
+    """'Noida, UP' in India, 'Ashburn, US' elsewhere, or just the country when the city is not known."""
+    city, region, country = d.get("city"), d.get("region"), d.get("country")
+    if city:
+        tail = region if country == "IN" and region else country
+        return f"{city}, {tail}" if tail else str(city)
+    return str(country) if country else None
 
 
 class PresenceService:
@@ -61,7 +116,7 @@ class PresenceService:
             raise NotFound("This link isn't valid any more", code="INVITE_NOT_FOUND")
         return InviteResolveOut(name=d["name"], greeting=d.get("greeting"))
 
-    async def record_open(self, user: CurrentUser | None, data: OpenIn) -> OpenOut:
+    async def record_open(self, user: CurrentUser | None, data: OpenIn, place: Place | None = None) -> OpenOut:
         if not await self.c.limiter.allow(f"presence:{data.device_id}", 30, 3600):
             raise RateLimited("Too many opens from this device", code="RATE_LIMITED")
         now = utcnow()
@@ -72,7 +127,9 @@ class PresenceService:
             # The first open of a visit arrives before the person signs up or logs in. Once we know who they are,
             # name that same entry instead of leaving it as "Someone new" (or adding a second one).
             if user is not None and recent.get("user_id") != user.id:
-                named = {"name": user.full_name, "kind": "user", "user_id": user.id}
+                named: dict[str, Any] = {"name": user.full_name, "kind": "user", "user_id": user.id}
+                if place and not recent.get("city") and not recent.get("country"):
+                    named |= {"city": place.city, "region": place.region, "country": place.country}
                 await self.opens.update_one({"_id": recent["_id"]}, {"$set": named})
                 await self._alert({**recent, **named})
                 return OpenOut(recorded=True, name=user.full_name)
@@ -95,6 +152,10 @@ class PresenceService:
             "path": data.path,
             "standalone": data.standalone,
             "tz": data.tz,
+            "city": place.city if place else None,
+            "region": place.region if place else None,
+            "country": place.country if place else None,
+            "active_seconds": 0,
         }
         res = await self.opens.insert_one(doc)
         doc["_id"] = res.inserted_id
@@ -104,6 +165,27 @@ class PresenceService:
             )
         await self._alert(doc)
         return OpenOut(recorded=True, name=name)
+
+    async def record_active(self, data: ActiveIn) -> ActiveOut:
+        """Add time on screen to this device's current visit. Best effort: an unknown device adds nothing."""
+        if not await self.c.limiter.allow(f"presence-active:{data.device_id}", 180, 3600):
+            raise RateLimited("Too many reports from this device", code="RATE_LIMITED")
+        now = utcnow()
+        visit = await self.opens.find_one(
+            {"device_id": data.device_id, "at": {"$gte": now - VISIT}},
+            {"at": 1, "active_seconds": 1},
+            sort=[("at", -1)],
+        )
+        if not visit:
+            return ActiveOut(counted=0)
+        have = int(visit.get("active_seconds") or 0)
+        elapsed = int((now - visit["at"]).total_seconds()) + SLACK
+        add = max(0, min(data.seconds, MAX_BEAT, elapsed - have, MAX_VISIT - have))
+        if add:
+            await self.opens.update_one(
+                {"_id": visit["_id"]}, {"$inc": {"active_seconds": add}, "$set": {"last_active_at": now}}
+            )
+        return ActiveOut(counted=add)
 
     # ------------------------------------------------------------------ alerts
     async def _alert(self, doc: dict[str, Any]) -> None:
@@ -320,6 +402,8 @@ def _event(d: dict[str, Any]) -> OpenEventOut:
         path=d.get("path", "/"),
         standalone=bool(d.get("standalone")),
         tz=d.get("tz"),
+        place=place_label(d),
+        active_seconds=int(d.get("active_seconds") or 0),
     )
 
 

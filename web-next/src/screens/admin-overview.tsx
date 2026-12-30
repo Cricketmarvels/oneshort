@@ -11,7 +11,7 @@ import { useNavigate } from "react-router";
 import { CountUp } from "@/components/motion";
 import { Avatar, Button, Card, Icon, Kicker, Muted, Skeleton, cx } from "@/components/ui";
 import { api, errorText } from "@/lib/api";
-import { ago, rupees, when } from "@/lib/format";
+import { ago, plural, rupees, spent, when } from "@/lib/format";
 
 type Dash = S<"AdminDashboard">;
 type Days = Dash["people"]["signups"];
@@ -94,6 +94,31 @@ function Block({ kicker, title, children, aside }: { kicker: string; title: stri
   );
 }
 
+type UsageRow = Dash["usage"]["top_opens"][number];
+
+/** A short ranked list of players; each row opens that player's profile. */
+function UsageList({ title, rows, value, empty, onOpen }: { title: string; rows: UsageRow[]; value: (r: UsageRow) => string; empty: string; onOpen: (id: string) => void }) {
+  return (
+    <div className="mt-4 border-t border-line pt-3">
+      <div className="text-micro text-muted">{title}</div>
+      {rows.length === 0 ? <Muted className="mt-1 text-small">{empty}</Muted> : (
+        <ol className="mt-1 divide-y divide-line" aria-label={title}>
+          {rows.map((r, i) => (
+            <li key={r.id}>
+              <button type="button" onClick={() => onOpen(r.id)} className="flex w-full items-center gap-3 py-2 text-left">
+                <span className="w-4 shrink-0 text-micro tabular text-muted">{i + 1}</span>
+                <Avatar name={r.name} size={32} />
+                <span className="min-w-0 flex-1"><span className="block truncate text-small font-semibold">{r.name}</span><span className="block truncate text-micro text-muted">last opened {ago(r.last_at)}</span></span>
+                <span className="shrink-0 text-right text-small tabular">{value(r)}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}
+
 const WA_LABEL: Record<string, string> = { sent: "Sent", delivered: "Delivered", read: "Read", failed: "Failed" };
 
 export function Overview() {
@@ -105,7 +130,7 @@ export function Overview() {
   if (q.isPending) return <div className="flex flex-col gap-4" aria-busy="true"><Skeleton className="h-28" /><Skeleton className="h-44" /><Skeleton className="h-56" /><Skeleton className="h-44" /></div>;
   if (q.isError || !q.data) return <Card className="p-5"><p role="alert" className="text-body text-bad">Could not load the summary. {errorText(q.error)}</p><Button className="mt-3" size="sm" icon="refresh" onClick={() => void q.refetch()}>Try again</Button></Card>;
   const d = q.data;
-  const p = d.people, a = d.activity, m = d.matches, f = d.money, o = d.one_short, g = d.messages;
+  const p = d.people, a = d.activity, u = d.usage, m = d.matches, f = d.money, o = d.one_short, g = d.messages;
 
   const attention: Array<{ icon: string; text: string; to?: string }> = [
     ...(mod?.open_reports ? [{ icon: "flag", text: `${mod.open_reports} open misconduct report${mod.open_reports === 1 ? "" : "s"} to review` }] : []),
@@ -148,6 +173,22 @@ export function Overview() {
             <Fact label="Opens this week" value={a.opens_7d.toLocaleString("en-IN")} sub={<Trend now={a.opens_7d} before={a.opens_prev_7d} />} />
           </div>
         </div>
+      </Block>
+
+      <Block kicker="Usage" title="Who is using it" aside={<span className="shrink-0 text-micro text-muted">Last {u.days} days</span>}>
+        <div className="grid grid-cols-2 gap-x-4 gap-y-4">
+          <Fact label="Opens" value={u.opens.toLocaleString("en-IN")} sub={`${u.located.toLocaleString("en-IN")} with a known place`} />
+          <Fact label="Time in the app" value={spent(u.seconds)} sub={`signed-in players · ${plural(u.timed, "timed open")}`} />
+        </div>
+        <div className="mt-4 border-t border-line pt-3">
+          <div className="text-micro text-muted">Where it was opened</div>
+          {u.places.length === 0 ? <Muted className="mt-1 text-small">No place recorded yet.</Muted> : (
+            <ul className="mt-1.5 flex flex-wrap gap-2" aria-label="Where it was opened">{u.places.map((c) => <li key={c.name} className="rounded-full bg-surface-2 px-3 py-1 text-small">{c.name} <b className="tabular">{c.count}</b></li>)}</ul>
+          )}
+        </div>
+        <UsageList title="Most opens" rows={u.top_opens} empty="No signed-in player has opened the app in this period." onOpen={(id) => nav(`/player/${id}`)} value={(r) => `${plural(r.opens, "open")} · ${plural(r.days, "day")}`} />
+        <UsageList title="Most time in the app" rows={u.top_time} empty="No time recorded yet." onOpen={(id) => nav(`/player/${id}`)} value={(r) => spent(r.seconds)} />
+        <Muted className="mt-3 text-micro">Your own admin and guest logins are left out. The city comes from the internet connection, so it is approximate and never an exact spot. Time counts only while the app is on screen. Opens from before this was switched on have no place and no time.</Muted>
       </Block>
 
       <Block kicker="Players" title="How complete are they?">

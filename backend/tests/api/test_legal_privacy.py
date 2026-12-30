@@ -16,7 +16,11 @@ async def test_public_terms_and_privacy_need_no_login(client: httpx.AsyncClient)
     t = (await client.get(f"{API}/legal/terms")).json()["data"]
     p = (await client.get(f"{API}/legal/privacy")).json()["data"]
     assert t["title"] == "OneShort Terms of Use" and t["version"] == 2
-    assert p["title"] == "OneShort Privacy Notice" and p["version"] == 1
+    assert p["title"] == "OneShort Privacy Notice" and p["version"] == 2 and p["effective_date"] == "30 December 2026"
+    notice = " ".join(x["body"] for x in p["sections"])
+    # v2 says what is recorded when the app is opened, and for how long it is kept
+    for must in ("App use:", "approximate city", "we do not keep the address", "App-use records: 180 days"):
+        assert must in notice, must
     text = " ".join(s["body"] for s in t["sections"] + p["sections"])
     assert "CricketMarvels" not in text and "PlayR" not in text and "Draft" not in t["title"]
     for must in ("18 or older", "Grievance Officer", "Data Protection Board", "nominate", "48 hours", "one year"):
@@ -28,7 +32,7 @@ async def test_acceptance_requires_privacy_and_records_fingerprints(
 ) -> None:
     u = await register(client, "Legal Accept", agree=False)
     cur = (await client.get(f"{API}/agreements/current", headers=u.h)).json()["data"]
-    assert cur["version"] == 2 and cur["privacy_version"] == 1 and cur["effective_date"]
+    assert cur["version"] == 2 and cur["privacy_version"] == 2 and cur["effective_date"]
     base = {"version": 2, "accepted": True}
     r = await client.post(f"{API}/agreements/acceptance", headers=u.h, json=base)
     assert r.status_code == 422 and r.json()["error"]["code"] == "PRIVACY_NOT_ACKNOWLEDGED"
@@ -36,7 +40,7 @@ async def test_acceptance_requires_privacy_and_records_fingerprints(
     r = await client.post(f"{API}/agreements/acceptance", headers=u.h, json={**base, "privacy_acknowledged": True})
     assert r.status_code == 200 and r.json()["data"]["satisfied"] is True
     rec = await container.mongo["user_agreements"].find_one({"user_id": ObjectId(u.id), "agreement_version": 2})
-    assert rec and rec["privacy_version"] == 1
+    assert rec and rec["privacy_version"] == 2
     assert len(rec["terms_sha256"]) == 64 and len(rec["privacy_sha256"]) == 64
 
 

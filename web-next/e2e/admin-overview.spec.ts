@@ -21,12 +21,18 @@ test("the admin login opens the admin summary, with every section and no sideway
   }
   await page.waitForURL(/\/admin\/overview$/, { timeout: 15_000 });
 
-  for (const name of ["Needs attention", "Last 14 days", "How complete are they?", "Fixtures and teams", "Match fees", "Find and invite", "Alerts sent this week", "Newest players", "Next matches", "Moderation"]) {
+  for (const name of ["Needs attention", "Last 14 days", "Who is using it", "How complete are they?", "Fixtures and teams", "Match fees", "Find and invite", "Alerts sent this week", "Newest players", "Next matches", "Moderation"]) {
     await expect(page.getByRole("region", { name })).toBeVisible({ timeout: 15_000 });
   }
   await expect(page.getByText("Players", { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("img", { name: /^New players:/ })).toBeVisible();
   await expect(page.getByRole("progressbar", { name: "WhatsApp number confirmed" })).toBeVisible();
+  // usage: where the app was opened, who opens it most and who spends most time in it (figures from the server)
+  const usage = page.getByRole("region", { name: "Who is using it" });
+  await expect(usage.getByText("Where it was opened")).toBeVisible();
+  await expect(usage.getByText("Most opens")).toBeVisible();
+  await expect(usage.getByText("Most time in the app")).toBeVisible();
+  await expect(usage.getByText(/never an exact spot/)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 
   // its own home-screen identity while the admin page is open

@@ -789,6 +789,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/presence/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add time on screen to this device's visit */
+        post: operations["record_active_api_v1_presence_active_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/presence/invite/{token}": {
         parameters: {
             query?: never;
@@ -4337,6 +4354,24 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** ActiveIn */
+        ActiveIn: {
+            /** Device Id */
+            device_id: string;
+            /**
+             * Seconds
+             * @description Seconds the app was on screen since this device last reported
+             */
+            seconds: number;
+        };
+        /** ActiveOut */
+        ActiveOut: {
+            /**
+             * Counted
+             * @description Seconds added to this device's current visit (0 when nothing was added)
+             */
+            counted: number;
+        };
         /** ActivityStats */
         ActivityStats: {
             /** Opens Today */
@@ -4375,6 +4410,7 @@ export interface components {
             generated_at: string;
             people: components["schemas"]["PeopleStats"];
             activity: components["schemas"]["ActivityStats"];
+            usage: components["schemas"]["UsageStats"];
             matches: components["schemas"]["MatchStats"];
             money: components["schemas"]["MoneyStats"];
             one_short: components["schemas"]["OneShortStats"];
@@ -4504,7 +4540,7 @@ export interface components {
             effective_date?: string | null;
             /**
              * Privacy Version
-             * @default 1
+             * @default 2
              */
             privacy_version: number;
         };
@@ -6107,6 +6143,7 @@ export interface components {
             /** Code */
             code: string;
         };
+        Envelope_ActiveOut_: unknown;
         Envelope_AdminDashboard_: unknown;
         Envelope_AdminReportOut_: unknown;
         Envelope_AdminStats_: unknown;
@@ -8335,6 +8372,17 @@ export interface components {
             standalone: boolean;
             /** Tz */
             tz: string | null;
+            /**
+             * Place
+             * @description Approximate city the app was opened from, e.g. 'Noida, UP'
+             */
+            place?: string | null;
+            /**
+             * Active Seconds
+             * @description Seconds the app was on screen during this visit
+             * @default 0
+             */
+            active_seconds: number;
         };
         /** OpenIn */
         OpenIn: {
@@ -11792,6 +11840,47 @@ export interface components {
         UploadOut: {
             /** Url */
             url: string;
+        };
+        /** UsageRow */
+        UsageRow: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Opens */
+            opens: number;
+            /** Days */
+            days: number;
+            /** Seconds */
+            seconds: number;
+            /**
+             * Last At
+             * Format: date-time
+             */
+            last_at: string;
+        };
+        /**
+         * UsageStats
+         * @description Who uses the app, where from and for how long. The owner's own logins are left out: any account with the
+         *     admin role, and the shared guest sign-in (``hidden_from_rankings``).
+         */
+        UsageStats: {
+            /** Days */
+            days: number;
+            /** Opens */
+            opens: number;
+            /** Located */
+            located: number;
+            /** Timed */
+            timed: number;
+            /** Seconds */
+            seconds: number;
+            /** Places */
+            places: components["schemas"]["NamedCount"][];
+            /** Top Opens */
+            top_opens: components["schemas"]["UsageRow"][];
+            /** Top Time */
+            top_time: components["schemas"]["UsageRow"][];
         };
         /**
          * UserOut
@@ -16277,6 +16366,93 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope_OpenOut_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    record_active_api_v1_presence_active_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActiveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_ActiveOut_"];
                 };
             };
             /** @description Bad request */

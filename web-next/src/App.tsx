@@ -8,7 +8,7 @@ import { Shell } from "./components/shell";
 import { Spinner } from "./components/ui";
 import { api } from "./lib/api";
 import { isAdmin, useAuth } from "./lib/auth";
-import { rememberInvite, reportOpen } from "./lib/presence";
+import { rememberInvite, reportOpen, trackTime } from "./lib/presence";
 import { RACKET_ON } from "./lib/sports";
 
 const S = {
@@ -130,6 +130,7 @@ export default function App() {
   const loc = useLocation();
   useEffect(() => { void boot(); }, [boot]);
   useEffect(() => { if (ready) void reportOpen(loc.pathname, userId); }, [ready, userId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { trackTime(() => useAuth.getState().user?.id ?? null); }, []);
   if (!ready) return <Splash />;
   return (
     <Suspense fallback={<Splash />}>
