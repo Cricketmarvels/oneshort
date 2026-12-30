@@ -24,9 +24,12 @@ invitation flow.
 
 ## Player side
 
-**Home card** (`ReadyToPlayCard` in `web-next/src/components/ready-to-play.tsx`), below the next-game card. One of:
+**Home strip** (`AvailabilityStrip` in `web-next/src/components/ready-to-play.tsx`), under the quick actions on the
+Player home (see `docs/PLAYER_HOME.md`). It is the only availability action on that screen. One of:
 
-- a question with date chips, "Pick another date", "Remind me tomorrow", "Not this week" and a close icon;
+- "When are you playing next?" with chips for Today, Tomorrow, Saturday, Sunday, Calendar and Free now (when teams
+  nearby are short, the server's count is shown under it); "Remind me tomorrow", "Not this week" and "Availability
+  settings" are behind the More button;
 - "You're available to play" with the times, Edit / Add another date / Turn off, and the number of open games that fit
   (only when the server counted at least one);
 - "Still free on Saturday?" after a match was called off (Yes / No);
@@ -49,7 +52,9 @@ confirmed match. The day is worked out in the player's own timezone (sent by the
 When demand could not be worked out the card says nothing about demand. No language model is involved.
 
 **Dismissal**, stored on the account (`availability_prompts`), so it holds on every device:
-"Remind me tomorrow" 24 hours · close icon 72 hours · "Not this week" until Monday morning.
+"Remind me tomorrow" 24 hours · "Not this week" until Monday morning. (The server still accepts the older "close"
+action, 72 hours; the strip no longer has a close icon.) While snoozed the prompt reports `snoozed_until` and the
+strip stays away.
 
 **Sheet "When can you play?"** Days (14 ahead, any number), time bands (Early morning 5–8, Morning 8–12, Afternoon
 12–4, Evening 4–8, Night 8–12, Anytime 5–12, or a custom range), same times for all days or different per day, "Free

@@ -5,7 +5,7 @@
 import type { S } from "@cm/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 
 import { Header } from "@/components/shell";
 import { Item, Page, Stagger } from "@/components/motion";
@@ -23,7 +23,8 @@ export default function TeamsScreen() {
   const user = useAuth((s) => s.user)!;
   const captain = isCaptain(user);
   const nav = useNavigate();
-  const [tab, setTab] = useState<Tab>("mine");
+  const [sp] = useSearchParams();
+  const [tab, setTab] = useState<Tab>(sp.get("tab") === "nearby" ? "nearby" : "mine"); // home's "Join team" opens Near you
 
   return (
     <Page>

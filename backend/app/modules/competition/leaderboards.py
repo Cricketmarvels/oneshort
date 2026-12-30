@@ -876,6 +876,7 @@ class LeaderboardService:
                     rating=brief,
                     verified_matches=(r or {}).get("matches", 0),
                     available_this_week=is_free,
+                    looking_for_team=bool(p.get("looking_for_team")),
                     free_start_at=slot[0] if slot else None,
                     free_end_at=slot[1] if slot else None,
                     free_status=slot[2] if slot else None,

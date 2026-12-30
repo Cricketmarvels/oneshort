@@ -188,6 +188,8 @@ INDEXES: dict[str, list[IndexModel]] = {
     ],
     # "Ready to play?" home card: one row per player with when they asked not to be asked again.
     "availability_prompts": [IndexModel([("user_id", ASCENDING)], unique=True)],
+    # games a player bookmarked from the home screen
+    "saved_matches": [IndexModel([("user_id", ASCENDING), ("match_id", ASCENDING)], unique=True)],
     "app_opens": [
         IndexModel([("at", DESCENDING)]),  # admin feed, stats windows
         IndexModel([("device_id", ASCENDING), ("at", DESCENDING)]),  # per-device dedupe

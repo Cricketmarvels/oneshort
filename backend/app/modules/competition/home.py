@@ -68,6 +68,7 @@ class HomeOut(BaseModel):
     community_activity: list[CommunityActivity]
     spotlight: SpotlightOut | None
     managed_team_ids: list[str]
+    looking_for_team: bool = False  # the player said they want a regular team; shown to captains browsing players
 
 
 async def build_home(c: Container, user: CurrentUser, at: GeoPointIn | None) -> HomeOut:
@@ -149,6 +150,7 @@ async def build_home(c: Container, user: CurrentUser, at: GeoPointIn | None) -> 
         community_activity=activity,
         spotlight=await _spotlight(c, user, at),
         managed_team_ids=[str(t) for t in await _managed(c, user)],
+        looking_for_team=bool(prof.get("looking_for_team")),
     )
 
 

@@ -96,6 +96,9 @@ test("Find players lists only players who shared availability for the chosen day
     expect(slot.ok(), await slot.text()).toBe(true);
   }
   await logIn(page, p.email);
+  // a new player gets the "play one over" pop-up 0.9 s after home opens; let it show first (the handler above puts
+  // it off), so the tap below is not racing it now that the card sits near the top of home
+  await page.getByRole("dialog", { name: "Find your rating out of 10" }).waitFor({ state: "visible", timeout: 3_000 }).catch(() => undefined);
   const card = page.getByRole("link", { name: "Find a player", exact: true });
   await card.scrollIntoViewIfNeeded();
   await card.click();

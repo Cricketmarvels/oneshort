@@ -308,6 +308,19 @@ class DiscoveryService:
             ),
         )
 
+    async def save_match(self, user: CurrentUser, match_id: ObjectId, on: bool) -> None:
+        """Bookmark a game, or remove the bookmark. A bookmark tells nobody anything and reserves nothing."""
+        saved = self.c.mongo["saved_matches"]
+        if not on:
+            await saved.delete_one({"user_id": user.id, "match_id": match_id})
+            return
+        match = await self.c.mongo["matches"].find_one({"_id": match_id}, {"match_status": 1})
+        if not match or MatchStatus(match["match_status"]) not in lifecycle.DISCOVERABLE:
+            raise NotFound("Match not found")  # only games a player can find may be saved
+        await saved.update_one(
+            {"user_id": user.id, "match_id": match_id}, {"$setOnInsert": {"saved_at": utcnow()}}, upsert=True
+        )
+
     async def available_players(
         self,
         user: CurrentUser,
@@ -412,6 +425,11 @@ class DiscoveryService:
             q["category"] = req.category.value
         if req.max_fee_paise is not None:
             q["per_head_fee_paise"] = {"$lte": req.max_fee_paise}
+        saved_ids = {
+            s["match_id"] async for s in self.c.mongo["saved_matches"].find({"user_id": user.id}, {"match_id": 1})
+        }
+        if req.saved_only:
+            q["_id"] = {"$in": list(saved_ids)}
         rows = [
             m
             async for m in await self.c.mongo["matches"].aggregate(
@@ -503,6 +521,8 @@ class DiscoveryService:
                     category=m["category"],
                     area=venue.get("area"),
                     city=venue.get("city"),
+                    venue_name=venue.get("name"),
+                    saved=m["_id"] in saved_ids,
                     approx_distance_km=approx_km(m["distance_m"]),
                     vacancies=m["squad_capacity"] - m.get("confirmed_count", 0),
                     squad_capacity=m["squad_capacity"],

@@ -16,6 +16,7 @@ from app.common.types import AwareDatetime, GeoPointIn, ObjectIdStr, StrictModel
 from app.modules.users.schemas import PublicUserOut
 
 Radius = Literal[5, 10, 15, 20]
+GameRadius = Literal[5, 10, 15, 20, 30, 50]  # a player looking for a game may look wider than a captain's search
 
 
 class PlayerSearchIn(StrictModel):
@@ -110,13 +111,14 @@ class PlayerSearchOut(BaseModel):
 
 class TeamSearchIn(StrictModel):
     location: GeoPointIn | None = Field(default=None, description="Defaults to your profile location")
-    radius_km: Radius = 10
+    radius_km: GameRadius = 10
     start_at: AwareDatetime | None = Field(default=None, description="Window start (match must start after)")
     end_at: AwareDatetime | None = Field(default=None, description="Window end (match must end before)")
     starts_before: AwareDatetime | None = Field(
         default=None, description="Match must start before this (a day search: games starting that day)"
     )
     use_my_availability: bool = Field(default=False, description="Only matches inside my declared slots")
+    saved_only: bool = Field(default=False, description="Only games I saved")
     role: PlayingRole | None = None
     format: MatchFormat | None = None
     category: MatchCategory | None = None
@@ -156,6 +158,8 @@ class OpportunityOut(BaseModel):
     default_contribution_type: str
     team: TeamBrief
     my_status: str | None
+    venue_name: str | None = Field(default=None, description="The ground's name, as the captain entered it")
+    saved: bool = Field(default=False, description="The player bookmarked this game")
 
 
 class TeamSearchOut(BaseModel):

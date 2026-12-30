@@ -627,6 +627,7 @@ class InvitationService:
                 match_status=match["match_status"],
                 per_head_fee_paise=match.get("per_head_fee_paise", 0),
                 venue_name=venue.get("name"),
+                team_id=str(match["team_id"]) if match.get("team_id") else None,
             ),
             availability_state=availability_state,
             invited_at=inv["invited_at"],

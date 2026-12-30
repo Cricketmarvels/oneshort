@@ -86,6 +86,16 @@ async def available_players(
     )
 
 
+@ready_router.put("/matches/{match_id}/save", status_code=204, summary="Save (bookmark) a game to come back to")
+async def save_match(match_id: str, user: MatchmakerDep, svc: Svc) -> None:
+    await svc.save_match(user, parse_object_id(match_id, field="match", not_found=True), True)
+
+
+@ready_router.delete("/matches/{match_id}/save", status_code=204, summary="Remove a saved game")
+async def unsave_match(match_id: str, user: MatchmakerDep, svc: Svc) -> None:
+    await svc.save_match(user, parse_object_id(match_id, field="match", not_found=True), False)
+
+
 @ready_router.get(
     "/matches/{match_id}/recommended-players",
     response_model=PlayerSearchOut,

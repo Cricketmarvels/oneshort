@@ -220,6 +220,7 @@ export function PlayerDiscoveryRow({ p, first, onOpen, action }: { p: Nearby; fi
           <span className="block truncate text-[0.9375rem] text-[var(--d-ink)]">{roleLine(p)}</span>
           <span className="mt-0.5 flex flex-col gap-0.5 text-[0.8125rem] text-[var(--d-ink-2)]">
             {far ? <span>{far}</span> : null}
+            {p.looking_for_team ? <span>Wants a regular team</span> : null}
             {free ? <span className={cx("inline-flex items-center gap-1.5 font-medium", maybe ? "text-[#895511]" : "text-[#165c32]")}><span aria-hidden className={cx("size-1.5 shrink-0 rounded-full", maybe ? "bg-[#c98a1b]" : "bg-[#1f8a4c]")} />{free}</span> : null}
           </span>
         </span>

@@ -37,3 +37,18 @@ export const SearchIcon = (p: P) => <Svg {...p}><circle cx="11" cy="11" r="6.5" 
 export const MailIcon = (p: P) => <Svg {...p}><rect x="3.5" y="5.5" width="17" height="13" rx="2.5" /><path d="m4.5 7.5 7.5 5.5 7.5-5.5" /></Svg>;
 export const ClockIcon = (p: P) => <Svg {...p}><circle cx="12" cy="12" r="8.5" /><path d="M12 7.500V12l3 2" /></Svg>;
 export const UsersIcon = (p: P) => <Svg {...p}><circle cx="9" cy="8.5" r="3.2" /><path d="M3 19.500c.5-3.3 2.9-5 6-5s5.5 1.7 6 5" /><path d="M15.5 5.600a3.2 3.2 0 0 1 0 5.8" /><path d="M17.5 14.800c2 .600 3.2 2.2 3.5 4.7" /></Svg>;
+/* Player home */
+export const ChevronRightIcon = (p: P) => <Svg {...p}><path d="m9.5 6 6 6-6 6" /></Svg>;
+export const CloseIcon = (p: P) => <Svg {...p}><path d="M6 6l12 12M18 6 6 18" /></Svg>;
+export const MoreIcon = (p: P) => <Svg {...p}><circle cx="5.5" cy="12" r="1.2" /><circle cx="12" cy="12" r="1.2" /><circle cx="18.5" cy="12" r="1.2" /></Svg>;
+export const BookmarkIcon = ({ filled = false, ...p }: P & { filled?: boolean }) => <Svg {...p} fill={filled ? "currentColor" : "none"}><path d="M7 4.500h10a1 1 0 0 1 1 1V20l-6-3.800L6 20V5.500a1 1 0 0 1 1-1Z" /></Svg>;
+export const BoltIcon = (p: P) => <Svg {...p}><path d="M13 3 5.5 13.500H11L10 21l8-11h-5.500Z" /></Svg>;
+/** Three stumps with the bails on: a ground. */
+export const StumpsIcon = (p: P) => <Svg {...p}><path d="M8 7.500V20M12 7.500V20M16 7.500V20" /><path d="M7 5h4.200M12.800 5H17" /><path d="M4.500 20h15" /></Svg>;
+export const TeamIcon = (p: P) => <Svg {...p}><path d="M12 3.500 5.500 6v5.200c0 4 2.700 7.200 6.500 8.600 3.800-1.400 6.500-4.600 6.500-8.600V6Z" /><path d="M12 8v6M9 11h6" /></Svg>;
+export const RadarIcon = (p: P) => <Svg {...p}><circle cx="12" cy="12" r="8.500" /><circle cx="12" cy="12" r="4.200" /><path d="M12 12 18 6" /><circle cx="12" cy="12" r="0.600" fill="currentColor" /></Svg>;
+export const NavigateIcon = (p: P) => <Svg {...p}><path d="M20 4 4.500 10.500l6.300 2.700 2.700 6.300Z" /></Svg>;
+export const RupeeIcon = (p: P) => <Svg {...p}><path d="M7 5h10M7 9.500h10M7 5c5.500 0 6 6.500 0 9l7 6" /></Svg>;
+export const SwapIcon = (p: P) => <Svg {...p}><path d="M4.500 8.500h13" /><path d="m14 5 3.500 3.500L14 12" /><path d="M19.500 15.500h-13" /><path d="M10 12l-3.500 3.500L10 19" /></Svg>;
+export const BadgeCheckIcon = (p: P) => <Svg {...p}><path d="M12 3.200 14.300 5l2.900.200.800 2.800 2.200 1.900-1 2.700 1 2.700-2.200 1.900-.800 2.800-2.900.200-2.300 1.800-2.300-1.800-2.900-.200-.800-2.800L3.800 15.300l1-2.700-1-2.700L6 8l.800-2.800 2.900-.200Z" /><path d="m8.800 12.300 2.300 2.300 4.200-4.400" /></Svg>;
+export const SlidersIcon = (p: P) => <Svg {...p}><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></Svg>;

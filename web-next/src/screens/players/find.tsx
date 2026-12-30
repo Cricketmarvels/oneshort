@@ -366,6 +366,7 @@ function PlayerCard({ p, captain, onInvite }: { p: Nearby; captain: boolean; onI
           {rated ? <RatingPill rating={p.rating!.rating} provisional={p.rating!.provisional} /> : <span className="rounded-full bg-surface-2 px-2.5 py-0.5 text-micro text-ink-2">{p.verified_matches ? "Rating pending" : "New"}</span>}
           {p.free_start_at && p.free_end_at ? <span className="inline-flex items-center gap-1 rounded-full bg-ok-soft px-2.5 py-0.5 text-micro font-semibold text-ok"><Icon name="event_available" size={14} />Free {when(p.free_start_at, { hour: "numeric", minute: "2-digit" })} to {when(p.free_end_at, { hour: "numeric", minute: "2-digit" })}</span>
             : p.available_this_week ? <span className="inline-flex items-center gap-1 rounded-full bg-ok-soft px-2.5 py-0.5 text-micro text-ok"><Icon name="event_available" size={14} />Free this week</span> : null}
+          {p.looking_for_team ? <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-micro font-semibold text-accent-deep">Wants a team</span> : null}
           {p.teams.length ? <span className="truncate text-micro text-ink-2">{p.teams.slice(0, 2).join(", ")}</span> : null}
         </span>
       </span>

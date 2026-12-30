@@ -1,5 +1,5 @@
 /**
- * Player home, under "Games near you": an "Add a profile photo" card (adds the photo right there, then goes away)
+ * Player home, under "Games for you": an "Add a profile photo" card (adds the photo right there, then goes away)
  * and a "Build your player card" card with a progress bar that opens the profile editor.
  * Isolated e2e stack only: E2E_STACK=1 BASE_URL=http://127.0.0.1:4174.
  */
@@ -29,7 +29,7 @@ test("new player adds a photo and is pointed to the rest of the profile", async 
   const later = page.getByRole("button", { name: "Later" });
   if (await later.waitFor({ state: "visible", timeout: 4_000 }).then(() => true, () => false)) await later.click();
 
-  const games = page.getByRole("heading", { name: "Games near you" });
+  const games = page.getByRole("heading", { name: "Games for you" });
   const photo = page.getByLabel("Add a profile photo");
   const profile = page.getByRole("button", { name: "Build your player card" });
   await expect(games).toBeVisible({ timeout: 15_000 });

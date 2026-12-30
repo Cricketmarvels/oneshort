@@ -65,7 +65,7 @@ test("captain logs in, sees the captain hub and the match list", async ({ page }
 
 test("player logs in and sees games near them", async ({ page }) => {
   await emailLogin(page, "Player");
-  await expect(page.getByText("Games near you")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("Games for you")).toBeVisible({ timeout: 15_000 });
   await page.screenshot({ path: "e2e/out/06-player-home.png", fullPage: true });
 });
 

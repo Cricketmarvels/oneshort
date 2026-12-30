@@ -467,3 +467,48 @@ async def test_moving_a_match_hands_the_old_time_back_and_books_the_new_one(clie
         ((16, 19), "booked", False),
         ((19, 20), "available", False),
     ]
+
+
+async def test_saved_games_and_looking_for_a_team(client: httpx.AsyncClient) -> None:
+    cap = await make_player(client, "Home Save Cap 19", "batsman", NOIDA_NEAR)
+    team = await make_team(client, cap, "Home Save XI 19", at=NOIDA_NEAR)
+    match = await make_match(client, cap, team, start=at_ist(95, 9), hours=3, at=NOIDA_NEAR)
+    p = await make_player(client, "Home Save 19", "bowler", NOIDA)
+    other = await make_player(client, "Home Save Other 19", "bowler", NOIDA)
+    window = {"radius_km": 10, "start_at": iso(at_ist(95, 0)), "starts_before": iso(at_ist(96, 0))}
+
+    async def games(u: TestUser, **extra: Any) -> list[dict[str, Any]]:
+        r = await client.post(f"{API}/discovery/teams", headers=u.h, json={**window, **extra})
+        assert r.status_code == 200, r.text
+        return list(r.json()["data"])
+
+    (g,) = await games(p)
+    assert g["saved"] is False and g["venue_name"] == "Jyoti Nivas College Ground"
+    assert await games(p, saved_only=True) == []
+    assert (await client.put(f"{API}/matches/{match['id']}/save", headers=p.h)).status_code == 204
+    assert (await client.put(f"{API}/matches/{match['id']}/save", headers=p.h)).status_code == 204  # twice is fine
+    assert (await games(p))[0]["saved"] is True
+    assert [x["match_id"] for x in await games(p, saved_only=True)] == [match["id"]]
+    assert (await games(other))[0]["saved"] is False  # a bookmark is the player's own
+    m = (await client.get(f"{API}/matches/{match['id']}", headers=cap.h)).json()["data"]
+    assert m["composition"]["vacancies"] == 10  # saving reserves nothing
+    assert (await client.delete(f"{API}/matches/{match['id']}/save", headers=p.h)).status_code == 204
+    assert (await games(p))[0]["saved"] is False
+    assert (await client.put(f"{API}/matches/{'0' * 24}/save", headers=p.h)).status_code == 404
+    assert (await client.put(f"{API}/matches/{match['id']}/save")).status_code == 401
+
+    home = (await client.get(f"{API}/home", headers=p.h)).json()["data"]
+    assert home["looking_for_team"] is False
+    assert (await client.put(f"{API}/players/me/looking-for-team", headers=p.h, json={"on": True})).status_code == 204
+    assert (await client.get(f"{API}/home", headers=p.h)).json()["data"]["looking_for_team"] is True
+    r = await client.get(
+        f"{API}/players/nearby", headers=cap.h, params={"lat": NOIDA[0], "lng": NOIDA[1], "radius_km": 5}
+    )
+    assert r.status_code == 200, r.text
+    rows = {x["user"]["id"]: x for x in r.json()["data"]}
+    assert rows[p.id]["looking_for_team"] is True and rows[other.id]["looking_for_team"] is False
+    assert (await client.put(f"{API}/players/me/looking-for-team", json={"on": True})).status_code == 401
+    prompt = (await client.get(f"{API}/availability/prompt", headers=p.h)).json()["data"]
+    assert prompt["snoozed_until"] is None
+    assert (await client.post(f"{API}/availability/dismiss", headers=p.h, json={"action": "later"})).status_code == 204
+    assert (await client.get(f"{API}/availability/prompt", headers=p.h)).json()["data"]["snoozed_until"] is not None

@@ -49,8 +49,9 @@ test("captain switches Allow players outside your team on and off; the player's 
   const player = await ctx.newPage();
   await logIn(player, p.email);
   await player.goto("/");
-  const teamCard = player.getByText(teamName, { exact: true });
-  await expect(player.getByRole("heading", { name: "Games near you" })).toBeVisible();
+  // the team's own card under "Teams looking for players" (its open game is listed under "Games for you" either way)
+  const teamCard = player.getByRole("article", { name: teamName, exact: true });
+  await expect(player.getByRole("heading", { name: "Games for you" })).toBeVisible();
   await expect(teamCard).toHaveCount(0);
 
   await logIn(page, cap.email);
@@ -71,7 +72,7 @@ test("captain switches Allow players outside your team on and off; the player's 
   await sw.click();
   await expect(sw).toHaveAttribute("aria-checked", "false");
   await player.reload();
-  await expect(player.getByRole("heading", { name: "Games near you" })).toBeVisible();
+  await expect(player.getByRole("heading", { name: "Games for you" })).toBeVisible();
   await expect(teamCard).toHaveCount(0);
   await ctx.close();
 });

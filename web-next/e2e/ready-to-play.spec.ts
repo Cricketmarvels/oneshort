@@ -49,15 +49,13 @@ test("player says when they are free, the captain finds and invites them, and th
   test.setTimeout(120_000);
   const home = spot();
   const player = await newUser(request, "Arnav Ready", "bowler", home);
-  const ask = (await prompt(request, player)).question;
-  test.skip(!ask, "late on a Sunday evening there is nothing to ask until Monday");
-  const day: string = ask.options[0].dates[0];
+  const day: string = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date(Date.now() + 86_400_000)); // tomorrow
 
-  // 1. The card is on the home screen, small, with the server's own question.
+  // 1. The strip is on the home screen, small, asking one question, with a chip for each coming day.
   await logIn(page, player.email);
-  await expect(card(page).getByRole("heading", { name: ask.title })).toBeVisible();
-  await expect(card(page)).toContainText(ask.body);
-  expect((await card(page).boundingBox())!.height).toBeLessThan(260); // a card, not a banner
+  await expect(card(page).getByRole("heading", { name: "When are you playing next?" })).toBeVisible();
+  for (const name of ["Today", "Tomorrow", "Pick dates"]) await expect(card(page).getByRole("button", { name, exact: true })).toHaveCount(1);
+  expect((await card(page).boundingBox())!.height).toBeLessThan(200); // a strip, not a banner
   await expect(page.getByRole("dialog")).toHaveCount(0); // nothing pops up by itself
   await page.screenshot({ path: `${SHOTS}-1-home-card-390.png` });
   await page.setViewportSize({ width: 360, height: 720 });
@@ -65,7 +63,7 @@ test("player says when they are free, the captain finds and invites them, and th
   await page.setViewportSize({ width: 390, height: 844 });
 
   // 2. A chip opens the sheet with that day picked. Nothing is shared yet.
-  await card(page).getByRole("button", { name: ask.options[0].label, exact: true }).click();
+  await card(page).getByRole("button", { name: "Tomorrow", exact: true }).click();
   const sheet = page.getByRole("dialog", { name: "When can you play?" });
   await expect(sheet).toBeVisible();
   await expect(sheet.getByRole("group", { name: "Days" }).locator('[aria-pressed="true"]')).toHaveCount(1);
@@ -203,19 +201,24 @@ test("player says when they are free, the captain finds and invites them, and th
 
 test("'Not this week' is remembered, and the old Set availability screen still works beside it", async ({ page, request }) => {
   const player = await newUser(request, "Dev Later", "batsman", spot());
-  const ask = (await prompt(request, player)).question;
-  test.skip(!ask, "late on a Sunday evening there is nothing to ask until Monday");
   await logIn(page, player.email);
-  await expect(card(page).getByRole("heading", { name: ask.title })).toBeVisible();
-  for (const name of ["Pick another date", "Remind me tomorrow", "Not this week", "Close"]) await expect(card(page).getByRole("button", { name })).toBeVisible();
+  await expect(card(page).getByRole("heading", { name: "When are you playing next?" })).toBeVisible();
+  // the reminder and "not this week" are one tap away, not on the face of the strip
+  await expect(card(page).getByRole("button", { name: "Not this week" })).toHaveCount(0);
+  await card(page).getByRole("button", { name: "More options" }).click();
+  for (const name of ["Remind me tomorrow", "Not this week"]) await expect(card(page).getByRole("button", { name })).toBeVisible();
+  await expect(card(page).getByRole("link", { name: "Availability settings" })).toHaveAttribute("href", "/availability");
+  // the strip is the only availability action on the screen while it is showing
+  await expect(page.getByRole("link", { name: "Set availability" })).toHaveCount(0);
   await card(page).getByRole("button", { name: "Not this week" }).click();
   await expect(card(page)).toHaveCount(0);
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Games near you" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Games for you" })).toBeVisible();
   await expect(card(page)).toHaveCount(0); // stored on the account, not in this browser
   expect((await prompt(request, player)).question).toBeNull();
-  // the existing way in is untouched
-  await expect(page.getByRole("link", { name: "Set availability" }).first()).toHaveAttribute("href", "/availability");
+  // one quiet way back, and the existing screen is untouched
+  await expect(page.getByRole("link", { name: "Set availability" })).toHaveCount(1);
+  await expect(page.getByRole("link", { name: "Set availability" })).toHaveAttribute("href", "/availability");
   await page.goto("/availability");
   await expect(page.getByRole("button", { name: "Share availability" })).toBeVisible();
   await page.getByRole("button", { name: "Add several days" }).click();

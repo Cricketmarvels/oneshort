@@ -11,6 +11,7 @@ import { CaptainDashboard } from "@/components/dashboard/captain";
 import { ArrowIcon, PinIcon } from "@/components/dashboard/icons";
 import { DashHeader, RoleSwitch } from "@/components/dashboard/parts";
 import { PlayerDashboard } from "@/components/dashboard/player";
+import { PlayerHeader } from "@/components/dashboard/player-discover";
 import { InstallCard } from "@/components/install";
 import { Page } from "@/components/motion";
 import { PollSheet } from "@/components/polls";
@@ -31,12 +32,25 @@ export default function HomeScreen() {
   const openPoll = (id: string | null) => setSp((cur) => { const n = new URLSearchParams(cur); if (id) n.set("poll", id); else n.delete("poll"); return n; }, { replace: true });
   // the owner's admin-only login has no player side: its home is the admin page
   if (isAdmin(user) && !user.roles.includes("player")) return <Navigate to="/admin" replace />;
+  const notice = !user.city ? <WherePrompt /> : user.phone_verified ? null : <AddNumberCard />;
+  // The Player side has its own look (.ph): a compact header, green as the action colour. The Captain hub is unchanged.
+  if (shown === "player") {
+    return (
+      <div className="dash ph font-ui">
+        <PlayerHeader />
+        <RoleSwitch value={shown} onChange={pick} />
+        <PlayerDashboard openPoll={openPoll} notice={notice} />
+        <InstallCard />
+        <PollSheet pollId={sp.get("poll")} onClose={() => openPoll(null)} />
+      </div>
+    );
+  }
   return (
     <div className="dash font-ui">
       <DashHeader />
       <RoleSwitch value={shown} onChange={pick} />
-      {!user.city ? <WherePrompt /> : user.phone_verified ? null : <AddNumberCard />}
-      {shown === "player" ? <PlayerDashboard openPoll={openPoll} /> : captain ? <CaptainDashboard openPoll={openPoll} /> : <BecomeCaptain onDone={() => { setAsking(false); setView("captain"); }} onCancel={() => setAsking(false)} />}
+      {notice}
+      {captain ? <CaptainDashboard openPoll={openPoll} /> : <BecomeCaptain onDone={() => { setAsking(false); setView("captain"); }} onCancel={() => setAsking(false)} />}
       <InstallCard /> {/* "Get the app" sits at the bottom of home, after the player's own cards */}
       <PollSheet pollId={sp.get("poll")} onClose={() => openPoll(null)} />
     </div>

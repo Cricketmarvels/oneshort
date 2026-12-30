@@ -21,6 +21,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/matches/{match_id}/save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save (bookmark) a game to come back to */
+        put: operations["save_match_api_v1_matches__match_id__save_put"];
+        post?: never;
+        /** Remove a saved game */
+        delete: operations["unsave_match_api_v1_matches__match_id__save_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/matches/{match_id}/recommended-players": {
         parameters: {
             query?: never;
@@ -1784,6 +1802,23 @@ export interface paths {
         get: operations["get_me_api_v1_players_me_get"];
         /** Create or update my player profile */
         put: operations["put_me_api_v1_players_me_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/players/me/looking-for-team": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Say whether I want a regular team (shown to captains) */
+        put: operations["looking_for_team_api_v1_players_me_looking_for_team_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -6687,6 +6722,11 @@ export interface components {
             spotlight: components["schemas"]["SpotlightOut"] | null;
             /** Managed Team Ids */
             managed_team_ids: string[];
+            /**
+             * Looking For Team
+             * @default false
+             */
+            looking_for_team: boolean;
         };
         /** IncomingRequestOut */
         IncomingRequestOut: {
@@ -7149,6 +7189,11 @@ export interface components {
             /** Lng */
             lng: number;
         };
+        /** LookingForTeamIn */
+        LookingForTeamIn: {
+            /** On */
+            on: boolean;
+        };
         /**
          * ManualDueIn
          * @description An earlier balance kept outside OneShort (e.g. a WhatsApp list): positive = still owes, negative = paid in
@@ -7265,6 +7310,8 @@ export interface components {
             per_head_fee_paise: number;
             /** Venue Name */
             venue_name?: string | null;
+            /** Team Id */
+            team_id?: string | null;
         };
         /**
          * MatchCategory
@@ -7679,6 +7726,12 @@ export interface components {
             whatsapp_url?: string | null;
             /** Teams */
             teams: string[];
+            /**
+             * Looking For Team
+             * @description The player said they want a regular team
+             * @default false
+             */
+            looking_for_team: boolean;
             /**
              * Has Cricheroes
              * @description Player linked a CricHeroes profile (open their OneShort profile to view it)
@@ -8357,6 +8410,17 @@ export interface components {
             team: components["schemas"]["TeamBrief"];
             /** My Status */
             my_status: string | null;
+            /**
+             * Venue Name
+             * @description The ground's name, as the captain entered it
+             */
+            venue_name?: string | null;
+            /**
+             * Saved
+             * @description The player bookmarked this game
+             * @default false
+             */
+            saved: boolean;
         };
         /**
          * OtherDueIn
@@ -9752,6 +9816,11 @@ export interface components {
              * @default 3
              */
             now_hours: number;
+            /**
+             * Snoozed Until
+             * @description The player asked not to be asked until then
+             */
+            snoozed_until?: string | null;
         };
         /** PromptQuestionOut */
         PromptQuestionOut: {
@@ -11454,7 +11523,7 @@ export interface components {
              * @default 10
              * @enum {integer}
              */
-            radius_km: 5 | 10 | 15 | 20;
+            radius_km: 5 | 10 | 15 | 20 | 30 | 50;
             /**
              * Start At
              * @description Window start (match must start after)
@@ -11476,6 +11545,12 @@ export interface components {
              * @default false
              */
             use_my_availability: boolean;
+            /**
+             * Saved Only
+             * @description Only games I saved
+             * @default false
+             */
+            saved_only: boolean;
             role?: components["schemas"]["PlayingRole"] | null;
             format?: components["schemas"]["MatchFormat"] | null;
             category?: components["schemas"]["MatchCategory"] | null;
@@ -12109,6 +12184,172 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PlayerSearchOut"];
                 };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    save_match_api_v1_matches__match_id__save_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                match_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    unsave_match_api_v1_matches__match_id__save_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                match_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Bad request */
             400: {
@@ -21828,6 +22069,91 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Envelope_PlayerSelfOut_"];
                 };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    looking_for_team_api_v1_players_me_looking_for_team_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LookingForTeamIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Bad request */
             400: {

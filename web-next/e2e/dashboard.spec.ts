@@ -1,6 +1,6 @@
 /**
- * The Captain hub and Player home ("Premium Sports Editorial"). One photo card for the next match or game, then
- * compact cards. Squad numbers, fees and names come from the server; unknown figures are never guessed; opening
+ * The Captain hub ("Premium Sports Editorial": one photo card for the next match, then compact cards) and the
+ * Player home (the discovery layout; its own journeys are in player-home.spec.ts). Squad numbers, fees and names come from the server; unknown figures are never guessed; opening
  * home changes nothing on the server. Synthetic accounts and intercepted replies only.
  * Candidate screenshots go to e2e/out/dashboard/ (never over an approved baseline).
  * Isolated e2e stack only: E2E_STACK=1 BASE_URL=http://127.0.0.1:4174.
@@ -162,22 +162,26 @@ test("fees that fail to load say so, and are not shown as zero or as collected",
   await expect(page.locator("main")).not.toContainText(/All fees paid|₹0/);
 });
 
-test("Player home: no games nearby, set availability, all fees paid, player tabs", async ({ page, request }) => {
+test("Player home: nothing nearby and nothing owed shows no fees row, one availability action, player tabs", async ({ page, request }) => {
   const p = await newUser(request, "Meera Player");
   await patch(page, "/discovery/teams", () => []);   // other tests' open games must not land nearby
   const writes: string[] = [];
-  page.on("request", (r) => { if (r.method() !== "GET" && /\/api\/v1\/(invitations|matches|settlements|availability|one-short|payments|captains)/.test(r.url())) writes.push(`${r.method()} ${r.url()}`); });
+  page.on("request", (r) => { if (r.method() !== "GET" && /\/api\/v1\/(invitations|matches|settlements|availability|one-short|payments|captains|teams|players)/.test(r.url())) writes.push(`${r.method()} ${r.url()}`); });
   await signIn(page, p.email);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Hi, Meera");
   await expect(page.getByRole("heading", { level: 1 })).not.toContainText(/rated|\/ 10/);
   await expect(tab(page, "Player")).toHaveAttribute("aria-selected", "true");
-  const near = page.getByRole("region", { name: "Games near you" });
-  await expect(near).toContainText("No open games in Noida");
-  await expect(near).toContainText("Let captains know when you can play.");
-  await expect(near.getByRole("link", { name: "Set availability" })).toHaveAttribute("href", "/availability");
-  const mine = page.getByRole("region", { name: "Your fees" });
-  await expect(mine).toContainText("All fees paid");
-  await expect(mine.getByRole("link", { name: /My fees/ })).toBeVisible();
+  const games = page.getByRole("region", { name: "Games for you" });
+  await expect(games).toContainText("No open games near Noida yet");
+  await expect(games.getByRole("button", { name: "Search up to 50 km" })).toBeVisible();
+  await expect(games.getByRole("link", { name: "Explore teams" })).toHaveAttribute("href", "/teams?tab=nearby");
+  // availability is asked once, in its own strip, and nowhere else on the screen
+  await expect(page.getByRole("region", { name: "Availability" }).getByRole("heading", { name: "When are you playing next?" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Set availability|Update availability/ })).toHaveCount(0);
+  // nothing owed: no fees row and no "All fees paid" on home
+  await expect(page.getByRole("heading", { name: "Your cricket profile" })).toBeVisible();
+  await expect(page.locator("main")).not.toContainText(/All fees paid|outstanding/);
+  await expect(page.getByRole("region", { name: "Your fees" })).toHaveCount(0);
   // no captain controls on the player side
   await expect(page.locator("main")).not.toContainText(/Find players|Create match|Share invite|Match fees|needed/);
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveText([/Home/, /Matches/, /Leaderboard/, /Money/, /Me/]);
@@ -196,11 +200,14 @@ test("Player home: what is owed is the server's figure; availability shows once 
   await signIn(page, p.email);
   const mine = page.getByRole("region", { name: "Your fees" });
   await expect(page.locator("main")).not.toContainText("All fees paid");   // not guessed while the figure is on its way
-  await expect(mine).toContainText("₹1,23,45,678", { timeout: 15_000 });
-  const near = page.getByRole("region", { name: "Games near you" });
-  await expect(near).toContainText(/Available \w+ morning/);
-  await expect(near).toContainText("6:00 AM – 11:00 AM · Within 10 km");
-  await expect(near.getByRole("link", { name: "Update availability" })).toBeVisible();
+  await expect(mine).toContainText("₹1,23,45,678 outstanding", { timeout: 15_000 });
+  await expect(mine.getByRole("link", { name: /My fees/ })).toHaveAttribute("href", "/payments");
+  const strip = page.getByRole("region", { name: "Availability" });
+  await expect(strip).toContainText("You're available to play");
+  await expect(strip).toContainText("6 AM–11 AM");
+  await expect(strip).toContainText("Within 10 km");
+  await expect(strip.getByRole("button", { name: "Edit" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Set availability|Update availability/ })).toHaveCount(0);
   await fits(page);
 });
 
@@ -216,7 +223,7 @@ test("Player home: an invitation comes first, with Accept and Decline, and accep
   const accept = main.getByRole("button", { name: "Accept invitation" });
   await expect(accept).toBeVisible({ timeout: 15_000 });
   await expect(main.getByRole("button", { name: "Decline" })).toBeVisible();
-  const order = await main.evaluate((el) => { const t = el.textContent ?? ""; return [t.indexOf("Accept invitation"), t.indexOf("Games near you")]; });
+  const order = await main.evaluate((el) => { const t = el.textContent ?? ""; return [t.indexOf("Accept invitation"), t.indexOf("Games for you")]; });
   expect(order[0]).toBeGreaterThan(-1);
   expect(order[0]).toBeLessThan(order[1]);
   const sent = page.waitForResponse((r) => r.request().method() === "POST" && /\/invitations\/[^/]+\/accept$/.test(r.url()));

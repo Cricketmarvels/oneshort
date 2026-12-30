@@ -214,3 +214,4 @@ class PromptOut(BaseModel):
     defaults: PromptDefaultsOut | None = None
     timezone: str = "Asia/Kolkata"
     now_hours: int = 3
+    snoozed_until: datetime | None = Field(default=None, description="The player asked not to be asked until then")

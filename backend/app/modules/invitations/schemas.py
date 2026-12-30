@@ -76,6 +76,7 @@ class MatchBriefOut(BaseModel):
     match_status: str
     per_head_fee_paise: int
     venue_name: str | None = None
+    team_id: str | None = None
 
 
 class InvitationOut(BaseModel):

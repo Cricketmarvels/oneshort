@@ -446,6 +446,7 @@ class NearbyPlayerOut(BaseModel):
         "contact and has a number",
     )
     teams: list[str]
+    looking_for_team: bool = Field(default=False, description="The player said they want a regular team")
     has_cricheroes: bool = Field(
         default=False, description="Player linked a CricHeroes profile (open their OneShort profile to view it)"
     )

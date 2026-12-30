@@ -7,7 +7,7 @@
  */
 import type { S } from "@cm/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 
 import { readLocation } from "@/components/account-bits";
@@ -60,7 +60,7 @@ const chip = (on: boolean, extra?: string) => cx("inline-flex min-h-11 shrink-0 
 /* ------------------------------------------------------------------ the sheet */
 
 type Where = { kind: "profile" } | { kind: "here"; lat: number; lng: number } | { kind: "place"; area: HomeArea };
-export type SheetStart = { dates: string[]; bands?: string[] };
+export type SheetStart = { dates: string[]; bands?: string[]; now?: boolean };
 
 export function AvailabilitySheet({ open, onClose, start, defaults }: { open: boolean; onClose: () => void; start: SheetStart; defaults: Prompt["defaults"] }) {
   const qc = useQueryClient();
@@ -94,7 +94,7 @@ export function AvailabilitySheet({ open, onClose, start, defaults }: { open: bo
     const known = (defaults?.bands ?? []).filter((b): b is Band => BANDS.some((x) => x.key === b));
     const first = (start.bands?.filter((b): b is Band => BANDS.some((x) => x.key === b)) ?? []);
     setDates([...start.dates].sort()); setSame(true); setAll(first.length ? first : known); setEach({});
-    setCustom({ on: false, from: 7, to: 10 }); setNow(false); setDone(null); setMore(false); setWhere({ kind: "profile" }); setWhereNote(null); setPlacing(false);
+    setCustom({ on: false, from: 7, to: 10 }); setNow(!!start.now); setDone(null); setMore(false); setWhere({ kind: "profile" }); setWhereNote(null); setPlacing(false);
     const d = defaults?.max_travel_km ?? 10;
     setKm(d); setKmCustom(!TRAVEL.includes(d));
     const p = defaults?.prefs;
@@ -284,20 +284,49 @@ export function AvailabilitySheet({ open, onClose, start, defaults }: { open: bo
   );
 }
 
-/* ------------------------------------------------------------------ player home card */
+/* ------------------------------------------------------------------ player home strip */
 
-export function ReadyToPlayCard() {
+const WEEKDAY = (iso: string) => new Intl.DateTimeFormat("en-IN", { weekday: "long", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
+/** Today, tomorrow and the coming Saturday and Sunday, without repeating a day. */
+function dayChips(): Array<{ date: string; label: string; name: string }> {
+  const out = [{ date: dayIn(0), label: "Today", name: "Today" }, { date: dayIn(1), label: "Tomorrow", name: "Tomorrow" }];
+  for (let i = 2; i < 9 && out.length < 4; i++) {
+    const d = dayIn(i); const w = WEEKDAY(d);
+    if (w === "Saturday" || w === "Sunday") out.push({ date: d, label: `${w.slice(0, 3)} ${Number(d.slice(8))}`, name: w });
+  }
+  return out;
+}
+
+/** What the home screen needs to know about the strip, so nothing below it repeats the availability action. */
+export function useAvailabilityPrompt() {
   const on = useReadyToPlay();
-  const qc = useQueryClient();
   const q = useQuery({ queryKey: ["availability", "prompt"], enabled: on, queryFn: () => api<Prompt>("/availability/prompt", { query: { tz: TZ } }) });
+  const p = q.data;
+  const active = p?.active ?? [];
+  const released = p?.question?.kind === "released";
+  // shown: the player is sharing time, was handed time back, or has not asked us to stop asking
+  const shown = on && !!p?.enabled && (active.length > 0 || released || (p?.paused ?? []).length > 0 || !p?.snoozed_until);
+  return { on, q, shown, pending: on && q.isPending, active };
+}
+
+/**
+ * "When are you playing next?" One compact strip on the Player home: day chips that open the sheet (nothing is
+ * shared until the player presses "I'm available" there), or a one-look summary once time is shared. Reminders and
+ * "not this week" sit behind the More button.
+ */
+export function AvailabilityStrip() {
+  const { on, q } = useAvailabilityPrompt();
+  const qc = useQueryClient();
   const [sheet, setSheet] = useState<SheetStart | null>(null);
+  const [more, setMore] = useState(false);
   const refresh = () => { for (const k of ["availability", "dashboard", "discovery"]) void qc.invalidateQueries({ queryKey: [k] }); };
   const dismiss = useMutation({
-    mutationFn: (action: "not_this_week" | "later" | "close") => api("/availability/dismiss", { method: "POST", body: { action, prompt_key: q.data?.question?.key ?? null, timezone: TZ } }),
+    mutationFn: (action: "not_this_week" | "later") => api("/availability/dismiss", { method: "POST", body: { action, prompt_key: q.data?.question?.key ?? null, timezone: TZ } }),
     onSuccess: refresh,
   });
   const pause = useMutation({ mutationFn: (body: { paused: boolean; ids?: string[] }) => api("/availability/pause", { method: "POST", body }), onSuccess: refresh });
   const drop = useMutation({ mutationFn: async (ids: string[]) => { for (const id of ids) await api(`/availability/${id}`, { method: "DELETE" }); }, onSuccess: refresh });
+  const chips = useMemo(() => dayChips(), []);
   const raw = q.data;
   if (!on || !raw?.enabled) return null;
   const p = { ...raw, active: raw.active ?? [], paused: raw.paused ?? [] };
@@ -305,8 +334,12 @@ export function ReadyToPlayCard() {
   const busy = dismiss.isPending || pause.isPending || drop.isPending;
   const failed = dismiss.isError || pause.isError || drop.isError;
   const sheetEl = <AvailabilitySheet open={!!sheet} onClose={() => setSheet(null)} start={sheet ?? { dates: [] }} defaults={p.defaults} />;
+  // Every state returns through frame(): the sheet keeps one place in the tree, so its "You're available" page is
+  // still there when the strip behind it changes from the question to the summary.
+  const frame = (strip: ReactNode) => <>{strip}{sheetEl}</>;
   const wrap = "d-card relative mt-4 px-4 py-3.5";
-  const error = failed ? <p role="alert" className="mt-2 text-[0.9375rem] text-bad">That didn&apos;t go through. Try again.</p> : null;
+  const error = failed ? <p role="alert" className="mt-2 text-[0.875rem] text-bad">That didn&apos;t go through. Try again.</p> : null;
+  const quiet = "d-link d-press !min-h-11 !text-[0.875rem]";
 
   // A match was called off: the time came back switched off. Ask; never assume.
   if (ask?.kind === "released") {
@@ -314,13 +347,13 @@ export function ReadyToPlayCard() {
     const back = p.paused.filter((s) => s.released);
     // only ever the handed-back slots: an empty list would mean "everything", including time the player switched off
     const ids = (back.some((s) => slotDay(s) === day) ? back.filter((s) => slotDay(s) === day) : back).map((s) => s.id);
-    if (!ids.length) return null;
-    return (
+    if (!ids.length) return frame(null);
+    return frame(
       <section aria-label="Availability" className={wrap}>
-        <h2 className="d-serif text-[1.25rem] font-semibold leading-tight">{ask.title}</h2>
+        <h2 className="text-[1.0625rem] font-bold leading-tight tracking-[-0.02em]">{ask.title}</h2>
         <p className="d-sub mt-1">{ask.body}</p>
         <div className="mt-3 grid grid-cols-2 gap-2.5">
-          <button type="button" disabled={busy} onClick={() => pause.mutate({ paused: false, ids })} className="d-btn d-press !min-h-[46px]">Yes, I&apos;m free</button>
+          <button type="button" disabled={busy} onClick={() => pause.mutate({ paused: false, ids })} className="d-btn d-press">Yes, I&apos;m free</button>
           <button type="button" disabled={busy} onClick={() => drop.mutate(ids)} className="d-btn-2 d-press">No</button>
         </div>
         {error}
@@ -331,55 +364,67 @@ export function ReadyToPlayCard() {
   if (p.active.length) {
     const n = p.matching_matches;
     const first = p.active[0]!;
-    return (
+    return frame(
       <section aria-label="Availability" className={wrap}>
-        <p className="flex items-center gap-2 text-[0.8125rem] font-semibold uppercase tracking-[0.12em] text-[var(--d-green)]"><span aria-hidden className="size-2 rounded-full bg-[var(--d-green)]" />You&apos;re available to play</p>
-        <ul className="mt-1.5">
-          {p.active.slice(0, 2).map((s) => <li key={s.id} className="truncate text-[1.0625rem] font-semibold">{slotLine(s)}</li>)}
+        <p className="flex items-center gap-2 text-[0.8125rem] font-semibold text-[var(--d-green)]"><span aria-hidden className="size-2 rounded-full bg-[#1f9d61]" />You&apos;re available to play</p>
+        <ul className="mt-1">
+          {p.active.slice(0, 2).map((s) => <li key={s.id} className="truncate text-[1.0625rem] font-bold tracking-[-0.02em]">{slotLine(s)}</li>)}
         </ul>
-        <p className="d-sub mt-0.5">{[p.active.length > 2 ? `+${p.active.length - 2} more` : null, `Within ${first.max_travel_km} km`, first.location_label].filter(Boolean).join(" · ")}</p>
-        {n ? <p className="mt-2 text-[0.9688rem]"><span className="font-semibold">{plural(n, "open game")}</span> near you {n === 1 ? "fits" : "fit"} your times. <Link to="/quick-match" className="font-semibold text-[var(--d-action)] underline underline-offset-4">Explore matches</Link></p> : null}
-        <div className="-mb-1.5 mt-1.5 flex flex-wrap gap-x-5">
-          <button type="button" onClick={() => setSheet({ dates: [slotDay(first)], bands: first.bands })} className="d-link d-press !text-[0.9375rem]">Edit</button>
-          <button type="button" onClick={() => setSheet({ dates: [] })} className="d-link d-press !text-[0.9375rem]">Add another date</button>
-          <button type="button" disabled={busy} onClick={() => pause.mutate({ paused: true })} className="d-link d-press !text-[0.9375rem] !text-[var(--d-ink-2)]">Turn off</button>
+        <p className="d-sub mt-0.5 truncate">{[p.active.length > 2 ? `+${p.active.length - 2} more` : null, `Within ${first.max_travel_km} km`, first.location_label].filter(Boolean).join(" · ")}</p>
+        {n ? <p className="mt-2 text-[0.9375rem]"><span className="font-semibold">{plural(n, "open game")}</span> near you {n === 1 ? "fits" : "fit"} your times. <Link to="/quick-match" className="font-semibold text-[var(--d-action)] underline underline-offset-4">Explore matches</Link></p> : null}
+        <div className="-mb-2 mt-1 flex flex-wrap gap-x-5">
+          <button type="button" onClick={() => setSheet({ dates: [slotDay(first)], bands: first.bands })} className={quiet}>Edit</button>
+          <button type="button" onClick={() => setSheet({ dates: [] })} className={quiet}>Add another date</button>
+          <button type="button" disabled={busy} onClick={() => pause.mutate({ paused: true })} className={cx(quiet, "!text-[var(--d-ink-2)]")}>Turn off</button>
         </div>
-        {error}{sheetEl}
-      </section>
-    );
-  }
-
-  if (ask) {
-    return (
-      <section aria-label="Availability" className={wrap}>
-        <button type="button" aria-label="Close" disabled={busy} onClick={() => dismiss.mutate("close")} className="d-press absolute right-1 top-1 grid size-11 place-items-center text-[var(--d-ink-2)]"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg></button>
-        <h2 className="d-serif pr-9 text-[1.25rem] font-semibold leading-tight">{ask.title}</h2>
-        <p className="d-sub mt-1">{ask.body}</p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {ask.options.map((o) => (
-            <button key={o.key} type="button" onClick={() => setSheet({ dates: o.dates })} className="d-press inline-flex min-h-11 items-center rounded-full border border-[var(--d-bronze-line)] bg-white px-4 text-[0.9688rem] font-semibold text-[var(--d-action)]">{o.label}</button>
-          ))}
-        </div>
-        <div className="-mb-1.5 mt-1.5 flex flex-wrap gap-x-5">
-          <button type="button" onClick={() => setSheet({ dates: [] })} className="d-link d-press !text-[0.9375rem]">Pick another date</button>
-          <button type="button" disabled={busy} onClick={() => dismiss.mutate("later")} className="d-link d-press !text-[0.9375rem] !text-[var(--d-ink-2)]">Remind me tomorrow</button>
-          <button type="button" disabled={busy} onClick={() => dismiss.mutate("not_this_week")} className="d-link d-press !text-[0.9375rem] !text-[var(--d-ink-2)]">Not this week</button>
-        </div>
-        {error}{sheetEl}
+        {error}
       </section>
     );
   }
 
   if (p.paused.length) {
-    return (
-      <section aria-label="Availability" className={cx(wrap, "flex items-center gap-3 !py-2")}>
-        <p className="min-w-0 flex-1 truncate text-[1rem] font-semibold">Your availability is off</p>
+    return frame(
+      <section aria-label="Availability" className={cx(wrap, "flex items-center gap-3 !py-1.5")}>
+        <p className="min-w-0 flex-1 truncate text-[0.9375rem] font-semibold">Your availability is off</p>
         <button type="button" disabled={busy} onClick={() => pause.mutate({ paused: false })} className="d-link d-press">Turn on</button>
         {error}
       </section>
     );
   }
-  return null;
+
+  if (p.snoozed_until) return frame(null); // "not this week" or "remind me tomorrow": respected until then
+  const h = hourNow();
+  return frame(
+    <section aria-label="Availability" className={wrap}>
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-[1.0625rem] font-bold leading-tight tracking-[-0.02em]">When are you playing next?</h2>
+          {/* a real count from the server when teams nearby are short; otherwise one plain line */}
+          <p className="d-sub mt-0.5">{ask?.kind === "demand" ? ask.title : "Pick a day. Captains nearby see who is free."}</p>
+        </div>
+        <button type="button" aria-label="More options" aria-expanded={more} onClick={() => setMore((v) => !v)} className="d-press -mr-2 -mt-2 grid size-11 shrink-0 place-items-center rounded-full text-[var(--d-ink-2)]">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden><circle cx="5" cy="12" r="1.7" /><circle cx="12" cy="12" r="1.7" /><circle cx="19" cy="12" r="1.7" /></svg>
+        </button>
+      </div>
+      <div role="group" aria-label="Days" className="ph-rail ph-chips !pb-1 !pt-3">
+        {chips.map((c) => <button key={c.date} type="button" aria-label={c.name} onClick={() => setSheet({ dates: [c.date] })} className="ph-chip d-press">{c.label}</button>)}
+        <button type="button" aria-label="Pick dates" onClick={() => setSheet({ dates: [] })} className="ph-chip d-press">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden><rect x="4" y="5.5" width="16" height="14.5" rx="2.5" /><path d="M4 10h16M8.5 3.500v4M15.5 3.500v4" /></svg>Calendar
+        </button>
+        {h >= 5 && h < 21 ? <button type="button" onClick={() => setSheet({ dates: [], now: true })} className="ph-chip d-press">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" aria-hidden><path d="M13 3 5.500 13.500H11L10 21l8-11h-5.500Z" /></svg>Free now
+        </button> : null}
+      </div>
+      {more ? (
+        <div className="-mb-2 mt-1 flex flex-wrap gap-x-5 border-t border-[var(--d-line)] pt-1">
+          <button type="button" disabled={busy} onClick={() => dismiss.mutate("later")} className={cx(quiet, "!text-[var(--d-ink-2)]")}>Remind me tomorrow</button>
+          <button type="button" disabled={busy} onClick={() => dismiss.mutate("not_this_week")} className={cx(quiet, "!text-[var(--d-ink-2)]")}>Not this week</button>
+          <Link to="/availability" className={quiet}>Availability settings</Link>
+        </div>
+      ) : null}
+      {error}
+    </section>
+  );
 }
 
 /* ------------------------------------------------------------------ captain: available players */

@@ -447,12 +447,14 @@ class ReadyService:
         seat = await self.c.mongo["match_rosters"].find_one({"player_id": user.id}, sort=[("joined_at", -1)])
         seen = [ensure_utc(x) for x in ((last or {}).get("created_at"), (seat or {}).get("joined_at")) if x]
         state = await self.state.find_one({"user_id": user.id})
+        snooze = ensure_utc(state["snooze_until"]) if state and state.get("snooze_until") else None
+        out.snoozed_until = snooze if snooze and snooze > now else None
         q = engine.decide(
             engine.Context(
                 now=now,
                 tz=tz,
                 busy_days=busy,
-                snooze_until=ensure_utc(state["snooze_until"]) if state and state.get("snooze_until") else None,
+                snooze_until=snooze,
                 demand=demand,
                 inactive_days=(now - max(seen)).days if seen else None,
                 released=[ensure_utc(d["start_at"]).astimezone(tz).date() for d in paused if d.get("released")],

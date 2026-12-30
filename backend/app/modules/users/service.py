@@ -163,6 +163,8 @@ class UserService:
             )
             await m["skill_votes"].delete_many({"$or": [{"player_id": uid}, {"reviewer_id": uid}]}, session=s)
             await m["availability"].delete_many({"player_id": uid}, session=s)
+            await m["availability_prompts"].delete_many({"user_id": uid}, session=s)
+            await m["saved_matches"].delete_many({"user_id": uid}, session=s)
             await m["invitations"].update_many(
                 {"player_id": uid, "invitation_status": {"$in": [InvitationStatus.PENDING, InvitationStatus.ACCEPTED]}},
                 {
