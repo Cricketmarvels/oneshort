@@ -11,7 +11,7 @@ Pipeline for Find a Player (origin = match venue):
 5. Role and min-rating filters; then the ``Ranker`` orders the eligible set.
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from bson import ObjectId
@@ -19,12 +19,12 @@ from bson import ObjectId
 from app.api.dependencies import CurrentUser, latest_material_version
 from app.common.enums import AvailabilityStatus, MatchStatus
 from app.common.response import PageMeta
-from app.common.types import approx_km, ensure_utc, utcnow
+from app.common.types import GeoPointIn, approx_km, ensure_utc, utcnow
 from app.common.whatsapp_links import wa_link, wa_text
 from app.core.container import Container
-from app.core.exceptions import BusinessRuleViolation, ValidationFailed
+from app.core.exceptions import BusinessRuleViolation, NotFound, ValidationFailed
 from app.modules.availability.overlap import contribution_for, merged_coverage
-from app.modules.discovery.ranking import Candidate, Ranker, RoleMatch, WeightedRanker
+from app.modules.discovery.ranking import Candidate, Ranker, RoleMatch, WeightedRanker, reason_for
 from app.modules.discovery.schemas import (
     OpportunityOut,
     PlayerResultOut,
@@ -105,7 +105,16 @@ class DiscoveryService:
                 "$group": {
                     "_id": "$player_id",
                     "distance_m": {"$min": "$distance_m"},
-                    "slots": {"$push": {"s": "$start_at", "e": "$end_at", "st": "$status", "c": "$contribution"}},
+                    "slots": {
+                        "$push": {
+                            "s": "$start_at",
+                            "e": "$end_at",
+                            "st": "$status",
+                            "c": "$contribution",
+                            "at": {"$ifNull": ["$confirmed_at", "$updated_at"]},
+                            "pf": "$prefs",
+                        }
+                    },
                 }
             },
             {"$limit": self.c.settings.discovery_candidate_cap},
@@ -163,6 +172,10 @@ class DiscoveryService:
                 with_team[r["_id"]] = r["n"]
 
         min_cov = self.c.settings.discovery_partial_overlap_min if req.allow_partial else 0.999
+        if req.any_overlap:
+            min_cov = 0.0  # a day or a week: nobody is free for all of it, any free time in it counts
+        now = utcnow()
+        fresh_span = max(1, self.c.settings.ready_freshness_hours) * 3600
         wanted = {r.value for r in req.roles}
         candidates: list[Candidate] = []
         by_id: dict[str, dict[str, Any]] = {}
@@ -187,6 +200,24 @@ class DiscoveryService:
                 continue
             if req.min_rating and (p.get("average_rating") or 0) < req.min_rating:
                 continue
+            prefs = [s.get("pf") or {} for s in r["slots"]]
+            if req.ball_type and not any(not pf.get("ball_types") or req.ball_type in pf["ball_types"] for pf in prefs):
+                continue
+            if req.standby and not any(pf.get("standby") for pf in prefs):
+                continue
+            if req.pays is not None and (contribution_for(r["slots"], start, end) == "payee") != req.pays:
+                continue
+            if (
+                match is not None
+                and match.get("per_head_fee_paise")
+                and contribution_for(r["slots"], start, end) == "payee"
+            ):
+                caps = [pf["max_fee_paise"] for pf in prefs if pf.get("max_fee_paise") is not None]
+                if caps and len(caps) == len(prefs) and max(caps) < match["per_head_fee_paise"]:
+                    continue  # the player set a fee limit below this match's fee
+            said = [ensure_utc(s["at"]) for s in r["slots"] if s.get("at")]
+            age = (now - max(said)).total_seconds() if said else None
+            r["_age_h"] = None if age is None else age / 3600
             if wanted:
                 fills = (
                     p["primary_role"]
@@ -211,6 +242,7 @@ class DiscoveryService:
                 played_with_team=with_team.get(r["_id"], 0),
                 response_rate=(stats.get("invitations_responded", 0) / received) if received else None,
                 tentative=all(s["st"] == "tentative" for s in r["slots"]),
+                freshness=None if age is None else max(0.0, 1.0 - age / fresh_span),
             )
             candidates.append(cand)
             by_id[cand.player_id] = r
@@ -222,6 +254,8 @@ class DiscoveryService:
         for s in page:
             r = by_id[s.candidate.player_id]
             p = r["p"]
+            inside = sorted((max(ensure_utc(x["s"]), start), min(ensure_utc(x["e"]), end)) for x in r["slots"])
+            km = approx_km(s.candidate.distance_m)
             data.append(
                 PlayerResultOut(
                     player=public_user({**r["u"], "_id": r["_id"]}),
@@ -245,6 +279,18 @@ class DiscoveryService:
                     score_breakdown=s.factors,
                     # WhatsApp contact is a captain tool: players said yes to captains, not to everyone.
                     whatsapp_url=self._whatsapp(r["u"], user, match, start, end) if manager else None,
+                    reason=reason_for(
+                        s.candidate,
+                        role=matched.get(s.candidate.player_id),
+                        km=km,
+                        whole_match=None if req.any_overlap else s.candidate.coverage >= 0.999,
+                        shared_hours=r.get("_age_h"),
+                    ),
+                    available_from=inside[0][0],
+                    available_to=inside[0][1],
+                    available_now=any(a <= now < b for a, b in inside),
+                    standby=any((x.get("pf") or {}).get("standby") for x in r["slots"]),
+                    ball_types=sorted({b for x in r["slots"] for b in (x.get("pf") or {}).get("ball_types") or []}),
                 )
             )
         return PlayerSearchOut(
@@ -261,6 +307,67 @@ class DiscoveryService:
                 role_supply=supply,
             ),
         )
+
+    async def available_players(
+        self,
+        user: CurrentUser,
+        *,
+        match_id: str | None,
+        start_at: datetime | None,
+        end_at: datetime | None,
+        lat: float | None,
+        lng: float | None,
+        radius_km: int,
+        role: str | None,
+        ball_type: str | None,
+        pays: bool | None,
+        standby: bool,
+        page: int,
+        page_size: int,
+    ) -> PlayerSearchOut:
+        """“Available players near you”: players who said they are free, best fit first.
+
+        With a match it searches from the match ground for the match time. Without one it searches from the
+        captain's own area for the days ahead and lists anyone free at some point in them. Same eligibility rules
+        as Find a Player (radius, the player's own travel limit, visibility, agreement); only the order differs:
+        the READY_W_* weights (role, distance, time, freshness, reliability).
+        """
+        if not self.c.settings.ready_to_play_enabled:
+            raise NotFound("Not available", code="FEATURE_OFF")
+        if radius_km not in self.c.settings.discovery_allowed_radii_km:
+            raise ValidationFailed("Unsupported radius")
+        common: dict[str, Any] = {
+            "radius_km": radius_km,
+            "roles": [role] if role else [],
+            "ball_type": ball_type,
+            "pays": pays,
+            "standby": standby,
+            "page": page,
+            "page_size": page_size,
+        }
+        if match_id:
+            req = PlayerSearchIn(match_id=match_id, allow_partial=True, **common)
+        else:
+            now = utcnow()
+            start = max(now, start_at) if start_at else now
+            end = end_at or start + timedelta(days=7)
+            if end <= start or end - start > timedelta(days=31):
+                raise ValidationFailed("Choose a time range of up to a month")
+            if lat is not None and lng is not None:
+                origin = GeoPointIn(lat=lat, lng=lng)
+            else:
+                from app.modules.availability.city_points import home_point_from_city
+
+                prof = await self.c.mongo["player_profiles"].find_one(
+                    {"user_id": user.id}, {"home_location": 1, "city": 1}
+                )
+                point = (prof or {}).get("home_location") or await home_point_from_city(self.c, user.id, prof)
+                if not point:
+                    raise ValidationFailed("Share your location or pick an area to search", code="LOCATION_REQUIRED")
+                origin = GeoPointIn(lat=point["coordinates"][1], lng=point["coordinates"][0])
+            req = PlayerSearchIn(start_at=start, end_at=end, location=origin, any_overlap=True, **common)
+        ready = DiscoveryService(self.c, WeightedRanker(self.c.settings.ready_weights, name="ready-v1"))
+        return await ready.find_players(user, req)
 
     def _whatsapp(
         self, u: dict[str, Any], captain: CurrentUser, match: dict[str, Any] | None, start: datetime, end: datetime

@@ -33,6 +33,7 @@ def settings() -> Settings:
         scheduler_enabled=False,
         one_short_enabled=True,  # "One Short?" is off by default; its tests switch it on (and off again)
         one_short_dispatch_enabled=True,
+        ready_to_play_enabled=True,  # "Ready to play?": the whole suite runs with it on; its own tests also cover off
         rate_limit_auth_per_minute=100_000,
         rate_limit_default_per_minute=100_000,
         otp_resend_cooldown_seconds=0,

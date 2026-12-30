@@ -36,16 +36,28 @@ Code: `backend/app/modules/auth/phone_confirm.py`, `backend/app/modules/whatsapp
 
 | Template | Used for | Category | Status |
 |---|---|---|---|
-| `oneshort_squad_confirmed` | Captain puts you in the squad | Utility | Pending |
-| `oneshort_match_reminder` | Day before the match | Utility | Pending |
-| `oneshort_match_starting` | About an hour before, with the ground location | Utility | Pending |
-| `oneshort_match_cancelled` | Match called off | Utility | Pending |
-| `oneshort_match_rescheduled` | Match time changed | Utility | Pending |
-| `oneshort_update` | Any other notification | Marketing (Meta's choice) | Pending |
-| `oneshort_match_invite` | Match invitation | Marketing (Meta's choice) | Pending |
+| `oneshort_squad_confirmed` | Captain puts you in the squad | Utility | Approved, on in production |
+| `oneshort_match_reminder` | Day before the match | Utility | Approved, on in production |
+| `oneshort_match_starting` | About an hour before, with the ground location | Utility | Approved, on in production |
+| `oneshort_match_cancelled` | Match called off | Utility | Approved, on in production |
+| `oneshort_match_rescheduled` | Match time changed | Utility | Approved, on in production |
+| `oneshort_update` | Any other notification | Marketing (Meta's choice) | Approved, not switched on |
+| `oneshort_match_invite` | Match invitation | Marketing (Meta's choice) | Approved, not switched on |
+| `oneshort_fee_reminder` | Match fee reminder | Utility | Approved, on in production |
+| `oneshort_request_reply` | Match request accepted / declined | Utility | Submitted 25 Dec 2026 |
+| `oneshort_place_cancelled` | Invitation cancelled, dropped from the squad | Utility | Submitted 25 Dec 2026 |
+| `oneshort_match_update` | Captain's update to the squad | Utility | Submitted 25 Dec 2026 |
+| `oneshort_challenge_update` | Team challenge sent / accepted / countered / declined | Utility | Submitted 25 Dec 2026 |
+| `oneshort_result_update` | Result submitted / disputed | Utility | Submitted 25 Dec 2026 |
+| `oneshort_new_message` | New chat message | Utility | Submitted 25 Dec 2026 |
+| `oneshort_team_invitation` | Team invitation | Marketing | Submitted 25 Dec 2026 |
+
+`challenge_confirmed` and `result_confirmed` go to every team member, so they never use the challenge and result
+templates above ("because you manage a team"); they need a template of their own.
 
 Each per-type template takes three values: the match title, a detail line, and a link (the match page, or the
-ground on Google Maps for the hour-before one). They are defined and submitted by
+ground on Google Maps for the hour-before one). Request replies, cancelled places, chat, team invitations,
+challenges and results use the notification's headline instead of the match title and link to their own page. They are defined and submitted by
 `backend/scripts/whatsapp_meta_setup.py` (`status`, `create-templates [names]`, `test <number>`).
 
 **When Meta approves them**, set this on the site and redeploy:

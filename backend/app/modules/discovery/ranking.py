@@ -11,7 +11,7 @@ invitation-accept outcomes) can replace ``WeightedRanker`` without API changes.
 from dataclasses import dataclass, field
 from typing import Literal, Protocol
 
-from app.core.config import RankingWeights
+from pydantic_settings import BaseSettings
 
 RoleMatch = Literal["primary", "secondary", "any", "none"]
 
@@ -20,6 +20,7 @@ RATING_PRIOR = 3.5  # stars
 RATING_PRIOR_WEIGHT = 3  # pseudo-reviews
 PARTICIPATION_SATURATION = 20  # matches
 NEUTRAL_RESPONSE_RATE = 0.5
+NEUTRAL_FRESHNESS = 0.5  # a slot with no known age is neither fresh nor stale
 
 
 @dataclass(frozen=True)
@@ -36,6 +37,7 @@ class Candidate:
     played_with_team: int = 0
     response_rate: float | None = None
     tentative: bool = False
+    freshness: float | None = None  # 1.0 = said so just now, 0.0 = said so long ago; None = not known
 
 
 @dataclass(frozen=True)
@@ -69,13 +71,16 @@ def factor_values(c: Candidate) -> dict[str, float]:
         "reliability": max(0.0, min(1.0, c.reliability / 100)),
         "participation": participation,
         "response_rate": c.response_rate if c.response_rate is not None else NEUTRAL_RESPONSE_RATE,
+        "freshness": c.freshness if c.freshness is not None else NEUTRAL_FRESHNESS,
     }
 
 
 class WeightedRanker:
     name = "weighted-v1"
 
-    def __init__(self, weights: RankingWeights) -> None:
+    def __init__(self, weights: BaseSettings, name: str | None = None) -> None:
+        if name:
+            self.name = name
         raw = weights.model_dump()
         total = sum(v for v in raw.values() if v > 0) or 1.0
         self.weights = {k: max(0.0, v) / total for k, v in raw.items()}
@@ -85,7 +90,37 @@ class WeightedRanker:
         for c in candidates:
             f = factor_values(c)
             score = sum(self.weights[k] * f[k] for k in self.weights)
-            scored.append(Scored(c, round(score * 100, 2), {k: round(v, 3) for k, v in f.items()}))
+            # the breakdown lists exactly the parts this ranker weighs
+            scored.append(Scored(c, round(score * 100, 2), {k: round(f[k], 3) for k in self.weights}))
         # Deterministic tie-breaks: closer first, then id.
         scored.sort(key=lambda s: (-s.score, s.candidate.distance_m, s.candidate.player_id))
         return scored
+
+
+ROLE_WORDS = {"batsman": "batter", "bowler": "bowler", "wicketkeeper": "wicketkeeper", "all_rounder": "all-rounder"}
+
+
+def reason_for(
+    c: Candidate, *, role: str | None, km: float, whole_match: bool | None, shared_hours: float | None
+) -> str:
+    """Why this player is on the list, in plain words, from the same facts the score uses. Nothing is implied
+    that the data does not say: a new player is called new, not reliable."""
+    parts: list[str] = []
+    word = ROLE_WORDS.get(role or "", None)
+    if word and c.role_match == "primary":
+        parts.append(f"Plays as {word}")
+    elif word and c.role_match == "secondary":
+        parts.append(f"Can also play as {word}")
+    parts.append(f"about {km:g} km away")
+    if whole_match is True:
+        parts.append("free for the whole match")
+    elif whole_match is False:
+        parts.append("free for part of the match")
+    if shared_hours is not None and shared_hours < 24:
+        parts.append("said so today")
+    if c.matches_played == 0:
+        parts.append("new to OneShort")
+    elif c.reliability >= 85 and c.matches_played >= 3:
+        parts.append("turns up reliably")
+    text = " · ".join(parts)
+    return text[:1].upper() + text[1:]

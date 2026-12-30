@@ -14,6 +14,7 @@ import { useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
 import { CheckIcon, MailIcon } from "@/components/dashboard/icons";
+import { AvailablePlayers } from "@/components/ready-to-play";
 import { ChevronRightIcon, CircleCheckIcon, CopyIcon, MessageIcon } from "@/components/fees/art";
 import { type Match, STATUS_LABEL, TRANSITION_LABEL, isOpen, isOver } from "@/components/match-bits";
 import { ArrowUpRightIcon, CalendarPlusIcon, CircleXIcon, LinkIcon, LockIcon, MoreIcon, QuestionIcon, ShareOutIcon, UserSearchIcon } from "@/components/matches/art";
@@ -260,6 +261,7 @@ export default function MatchDetailScreen() {
               : canFill ? <Link to={`/match/${m.id}/players`} className="d-btn d-press"><UserSearchIcon size={22} />{c.vacancies === 1 ? "Find the last player" : "Find players"}</Link>
               : <Link to={`/match/${m.id}/requests`} className="d-btn-2 d-press">Manage squad</Link>
           ) : null}
+          {manager && !over && canFill ? <AvailablePlayers compact match={{ id: m.id, title: m.title }} seeAll={`/match/${m.id}/players?way=browse`} /> : null}
           {m.viewer_relation === "roster" && canFill ? (
             <>
               <Link to={`/match/${m.id}/find`} className="d-btn d-press"><UserSearchIcon size={22} />{c.vacancies === 1 ? "Find the last player" : "Find players"}</Link>

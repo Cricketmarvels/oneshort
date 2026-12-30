@@ -20,6 +20,7 @@ from app.common.response import PageParams
 from app.common.types import ensure_utc, utcnow
 from app.core.container import Container
 from app.core.exceptions import BusinessRuleViolation, Forbidden, NotFound, ValidationFailed
+from app.modules.availability.booking import safe_book, safe_release
 from app.modules.matches import lifecycle
 from app.modules.matches.schemas import (
     CompleteIn,
@@ -337,6 +338,8 @@ class MatchService:
 
         match_id = await self.c.mongo.transaction(txn)
         match, team = await self.access.load(match_id)
+        if data.captain_plays:
+            await safe_book(self.c, user.id, match)
         return await self.access.to_out(match, team, user)
 
     # ------------------------------------------------------------------ read
@@ -469,6 +472,11 @@ class MatchService:
             new_value=fields,
             request_id=user.request_id,
         )
+        if rescheduled:  # the old time is handed back (switched off); the new time is booked for everyone in the squad
+            await safe_release(self.c, match_id)
+            moved = {**match, **fields}
+            for pid in await self._participants(match_id, include_pending=False):
+                await safe_book(self.c, pid, moved)
         if rescheduled and data.notify_squad:
             people = [p for p in await self._participants(match_id, include_pending=False) if p != user.id]
             tz = match.get("timezone", "Asia/Kolkata")
@@ -636,6 +644,7 @@ class MatchService:
             )
 
         await self.c.mongo.transaction(txn)
+        await safe_release(self.c, match_id)  # handed back switched off: each player is asked, never assumed free
         await self.c.notifications.notify(
             people,
             NotificationType.MATCH_CANCELLED,

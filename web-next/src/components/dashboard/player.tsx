@@ -15,6 +15,7 @@ import { Item, Page, Reveal, Stagger } from "@/components/motion";
 import { useOneShort } from "@/components/one-short";
 import { PollPrompts } from "@/components/polls";
 import { PhotoPrompt, ProfilePrompt } from "@/components/profile-prompts";
+import { ReadyToPlayCard } from "@/components/ready-to-play";
 import { Avatar, Skeleton } from "@/components/ui";
 import { api, mediaUrl } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -181,6 +182,7 @@ export function PlayerDashboard({ openPoll }: { openPoll: (id: string) => void }
       <Greeting name={h?.greeting_name ?? user.full_name} />
       {invitations.slice(0, 2).map((i) => <InvitationCard key={i.id} inv={i} />)}
       {heroPending ? <HeroSkeleton /> : matchFirst ? <NextGameCard m={nextMatch} /> : fixture ? <NextFixtureCard f={fixture} /> : null}
+      <ReadyToPlayCard />
       <JoinRequestCards />
       <section aria-labelledby="near-title">
         <div className="mb-2 mt-6 flex items-baseline justify-between gap-3"><h2 id="near-title" className="d-h2">Games near you</h2>{nearby.length ? <TextAction to="/quick-match">View all</TextAction> : null}</div>

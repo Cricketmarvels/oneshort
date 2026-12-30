@@ -48,3 +48,34 @@ def contribution_for(slots: list[dict[str, Any]], match_start: datetime, match_e
         if intervals_overlap(ensure_utc(s["s"]), ensure_utc(s["e"]), match_start, match_end):
             return "non_payee"
     return "payee"
+
+
+Span = tuple[datetime, datetime]
+
+
+def merge_spans(spans: list[Span]) -> list[Span]:
+    """Join spans that touch or overlap; the result is sorted and has no two spans touching."""
+    out: list[Span] = []
+    for s, e in sorted(x for x in spans if x[1] > x[0]):
+        if out and s <= out[-1][1]:
+            out[-1] = (out[-1][0], max(out[-1][1], e))
+        else:
+            out.append((s, e))
+    return out
+
+
+def subtract_spans(span: Span, busy: list[Span], min_seconds: float = 0) -> list[Span]:
+    """What is left of ``span`` once every ``busy`` span is cut out. Pieces shorter than ``min_seconds`` are dropped."""
+    pieces: list[Span] = []
+    cursor, end = span
+    for b_start, b_end in merge_spans(busy):
+        if b_end <= cursor or b_start >= end:
+            continue
+        if b_start > cursor:
+            pieces.append((cursor, b_start))
+        cursor = max(cursor, b_end)
+        if cursor >= end:
+            break
+    if cursor < end:
+        pieces.append((cursor, end))
+    return [(s, e) for s, e in pieces if (e - s).total_seconds() >= max(min_seconds, 1)]

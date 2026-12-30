@@ -15,6 +15,7 @@ from app.modules.communities.router import router as communities_router
 from app.modules.competition.router import router as competition_router
 from app.modules.cricheroes.router import router as cricheroes_router
 from app.modules.dashboard.router import router as dashboard_router
+from app.modules.discovery.router import ready_router as discovery_ready_router
 from app.modules.discovery.router import router as discovery_router
 from app.modules.invitations.inbox import router as requests_inbox_router
 from app.modules.invitations.router import router as invitations_router
@@ -45,6 +46,7 @@ from app.modules.whatsapp.router import router as whatsapp_router
 
 api_router = APIRouter()
 for r in (
+    discovery_ready_router,  # fixed paths under /players and /matches: must come before the {id} routes
     auth_router,
     users_router,
     agreements_router,

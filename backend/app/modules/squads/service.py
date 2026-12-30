@@ -22,6 +22,7 @@ from app.common.types import ObjectIdStr, StrictModel, ensure_utc, utcnow
 from app.common.validators import ShortText
 from app.core.container import Container
 from app.core.exceptions import BusinessRuleViolation, Forbidden, NotFound
+from app.modules.availability.booking import safe_release
 from app.modules.availability.service import AvailabilityService
 from app.modules.invitations.schemas import CreateInvitationsIn, InvitationResultItem, InviteItem
 from app.modules.invitations.service import InvitationService
@@ -262,6 +263,7 @@ class SquadService:
             )
 
         await self.c.mongo.transaction(txn)
+        await safe_release(self.c, match["_id"], [player_id])  # their time comes back switched off
         if status == RosterStatus.WITHDRAWN:
             await self.c.mongo["player_profiles"].update_one(
                 {"user_id": player_id}, {"$inc": {"stats.late_withdrawals": 1 if late else 0}}

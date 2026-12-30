@@ -41,6 +41,7 @@ const target = (n: N) => {
   if (n.type === "chat_message" && d.invitation_id) return `/chat/${d.invitation_id}`;
   if (n.type === "team_poll" && d.poll_id) return `/poll/${d.poll_id}`;
   if (n.type === "one_short_invite" && d.invitation_id) return `/one-short/invite/${d.invitation_id}`;   // review screen; opening never accepts
+  if (n.type === "player_available" && d.match_id) return `/match/${d.match_id}/players?way=browse`;   // the list of free players for that match
   if (n.type.startsWith("one_short") && d.match_id) return `/match/${d.match_id}/players?way=one-short`;
   if (FEE.test(n.type) && (d.ledger || d.match_id)) return `/fee?ledger=${d.ledger || d.match_id}`;
   if (d.match_id) return `/match/${d.match_id}`;

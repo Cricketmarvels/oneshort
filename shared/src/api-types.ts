@@ -4,6 +4,40 @@
  */
 
 export interface paths {
+    "/api/v1/players/available": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Available players near you: who said they are free, best fit first, each with the reason */
+        get: operations["available_players_api_v1_players_available_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/matches/{match_id}/recommended-players": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Players free for this match near its ground, best fit first */
+        get: operations["recommended_players_api_v1_matches__match_id__recommended_players_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/register": {
         parameters: {
             query?: never;
@@ -2368,6 +2402,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/availability/prompt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Home card: the "Ready to play?" question, if any */
+        get: operations["prompt_api_v1_availability_prompt_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/availability/days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** I'm available: several days at once, each with its own times (replaces those days) */
+        post: operations["publish_api_v1_availability_days_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/availability/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Switch my availability off or back on */
+        post: operations["pause_api_v1_availability_pause_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/availability/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Don't ask me for now (remembered on every device) */
+        post: operations["dismiss_api_v1_availability_dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/availability": {
         parameters: {
             query?: never;
@@ -2417,7 +2519,8 @@ export interface paths {
         delete: operations["delete_api_v1_availability__availability_id__delete"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** Update a slot */
+        patch: operations["update_api_v1_availability__availability_id__patch"];
         trace?: never;
     };
     "/api/v1/discovery/players": {
@@ -4492,6 +4595,12 @@ export interface components {
              */
             one_short_dispatch: boolean;
             /**
+             * Ready To Play
+             * @description "Ready to play?" availability card and captain list are on
+             * @default false
+             */
+            ready_to_play: boolean;
+            /**
              * Tester Signup Prefix
              * @description Test mode: sign up with a number starting with this; the code shows on screen
              */
@@ -4593,6 +4702,31 @@ export interface components {
             note: string | null;
             /** Visibility */
             visibility: string;
+            /**
+             * Bands
+             * @description The time bands the player picked, if any
+             */
+            bands?: string[];
+            prefs?: components["schemas"]["SlotPrefs"] | null;
+            /**
+             * Booked Match Id
+             * @description status=booked: the match holding this time
+             */
+            booked_match_id?: string | null;
+            /**
+             * Released
+             * @description Handed back from a called-off match; off until switched on
+             * @default false
+             */
+            released: boolean;
+            /**
+             * Urgent
+             * @description Shared as "free right now"
+             * @default false
+             */
+            urgent: boolean;
+            /** Updated At */
+            updated_at?: string | null;
         };
         /** AvailabilitySlot */
         AvailabilitySlot: {
@@ -4611,7 +4745,7 @@ export interface components {
          * AvailabilityStatus
          * @enum {string}
          */
-        AvailabilityStatus: "available" | "unavailable" | "tentative";
+        AvailabilityStatus: "available" | "unavailable" | "tentative" | "paused" | "booked";
         /** AvailabilityUpdateIn */
         AvailabilityUpdateIn: {
             /** Start At */
@@ -4629,6 +4763,7 @@ export interface components {
             max_travel_km?: number | null;
             /** Note */
             note?: string | null;
+            prefs?: components["schemas"]["SlotPrefs"] | null;
         };
         /** AwaitingResultOut */
         AwaitingResultOut: {
@@ -5736,6 +5871,31 @@ export interface components {
             /** Count */
             count: number;
         };
+        /** DayIn */
+        DayIn: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Bands */
+            bands?: ("early_morning" | "morning" | "afternoon" | "evening" | "night" | "anytime")[];
+            /** Custom */
+            custom?: components["schemas"]["DayWindowIn"][];
+        };
+        /** DayWindowIn */
+        DayWindowIn: {
+            /**
+             * Start
+             * @description Local time, HH:MM
+             */
+            start: string;
+            /**
+             * End
+             * @description Local time, HH:MM; 24:00 = midnight
+             */
+            end: string;
+        };
         /** DeleteAccountIn */
         DeleteAccountIn: {
             /**
@@ -5784,6 +5944,21 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** DismissIn */
+        DismissIn: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "not_this_week" | "later" | "close";
+            /** Prompt Key */
+            prompt_key?: string | null;
+            /**
+             * Timezone
+             * @default Asia/Kolkata
+             */
+            timezone: string;
         };
         /**
          * EmailRegisterIn
@@ -5956,6 +6131,8 @@ export interface components {
         Envelope_PresenceStats_: unknown;
         Envelope_PrivacyRequestOut_: unknown;
         Envelope_ProfileOut_: unknown;
+        Envelope_PromptOut_: unknown;
+        Envelope_PublishOut_: unknown;
         Envelope_RacketProfileOut_: unknown;
         Envelope_RatingCardOut_: unknown;
         Envelope_RatingOut_: unknown;
@@ -7631,7 +7808,7 @@ export interface components {
          * NotificationType
          * @enum {string}
          */
-        NotificationType: "player_invitation" | "one_short_invite" | "one_short_filled" | "one_short_update" | "teammate_invited" | "team_invitation" | "join_request" | "squad_joined" | "invitation_accepted" | "invitation_rejected" | "invitation_cancelled" | "match_confirmed" | "match_reminder" | "match_starting" | "match_cancelled" | "match_rescheduled" | "match_update" | "player_replaced" | "player_withdrew" | "settlement_created" | "payment_marked_paid" | "payment_claimed" | "payment_status_changed" | "payment_reminder" | "payment_dispute" | "fee_discussion" | "rating_received" | "rating_request" | "report_update" | "team_membership" | "team_role" | "team_poll" | "moderation" | "team_challenge" | "challenge_accepted" | "challenge_counter" | "challenge_confirmed" | "challenge_rejected" | "challenge_cancelled" | "result_submitted" | "result_confirmed" | "result_disputed" | "rating_updated" | "chat_message" | "community_announcement" | "community_join_request" | "community_membership";
+        NotificationType: "player_invitation" | "one_short_invite" | "one_short_filled" | "one_short_update" | "player_available" | "teammate_invited" | "team_invitation" | "join_request" | "squad_joined" | "invitation_accepted" | "invitation_rejected" | "invitation_cancelled" | "match_confirmed" | "match_reminder" | "match_starting" | "match_cancelled" | "match_rescheduled" | "match_update" | "player_replaced" | "player_withdrew" | "settlement_created" | "payment_marked_paid" | "payment_claimed" | "payment_status_changed" | "payment_reminder" | "payment_dispute" | "fee_discussion" | "rating_received" | "rating_request" | "report_update" | "team_membership" | "team_role" | "team_poll" | "moderation" | "team_challenge" | "challenge_accepted" | "challenge_counter" | "challenge_confirmed" | "challenge_rejected" | "challenge_cancelled" | "result_submitted" | "result_confirmed" | "result_disputed" | "rating_updated" | "chat_message" | "community_announcement" | "community_join_request" | "community_membership";
         /** NotifySquadIn */
         NotifySquadIn: {
             /**
@@ -8255,6 +8432,16 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+        };
+        /** PauseIn */
+        PauseIn: {
+            /** Paused */
+            paused: boolean;
+            /**
+             * Ids
+             * @description Only these slots; empty = all upcoming
+             */
+            ids?: string[];
         };
         /**
          * PaymentMethod
@@ -8941,6 +9128,35 @@ export interface components {
              * @description wa.me link, only if the player said yes to WhatsApp contact and has a number
              */
             whatsapp_url?: string | null;
+            /**
+             * Reason
+             * @description Why this player is listed, in plain words
+             */
+            reason?: string | null;
+            /**
+             * Available From
+             * @description Start of the player's free time in the window
+             */
+            available_from?: string | null;
+            /** Available To */
+            available_to?: string | null;
+            /**
+             * Available Now
+             * @description Free at this moment
+             * @default false
+             */
+            available_now: boolean;
+            /**
+             * Standby
+             * @description Said they are happy to be called as a stand-by
+             * @default false
+             */
+            standby: boolean;
+            /**
+             * Ball Types
+             * @description Ball types the player asked for; empty = any
+             */
+            ball_types?: string[];
         };
         /** PlayerSearchIn */
         PlayerSearchIn: {
@@ -8984,6 +9200,28 @@ export interface components {
              * @default false
              */
             allow_partial: boolean;
+            /**
+             * Any Overlap
+             * @description Anyone free at some point in the window (a day or a week)
+             * @default false
+             */
+            any_overlap: boolean;
+            /**
+             * Ball Type
+             * @description Skip players who said no to it
+             */
+            ball_type?: ("leather" | "tennis") | null;
+            /**
+             * Pays
+             * @description True: only players paying their share; False: playing free
+             */
+            pays?: boolean | null;
+            /**
+             * Standby
+             * @description Only players who said they are happy to be a stand-by
+             * @default false
+             */
+            standby: boolean;
             /**
              * Page
              * @default 1
@@ -9463,6 +9701,76 @@ export interface components {
              */
             member_since: string;
         };
+        /**
+         * PromptDefaultsOut
+         * @description What the player chose last time, to fill the sheet (and to offer the one-tap "same as last time").
+         */
+        PromptDefaultsOut: {
+            /** Bands */
+            bands: string[];
+            /** Max Travel Km */
+            max_travel_km: number;
+            contribution: components["schemas"]["ContributionType"];
+            /** Location Label */
+            location_label: string | null;
+            prefs: components["schemas"]["SlotPrefs"] | null;
+        };
+        /** PromptOptionOut */
+        PromptOptionOut: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Dates */
+            dates: string[];
+        };
+        /** PromptOut */
+        PromptOut: {
+            /** Enabled */
+            enabled: boolean;
+            question?: components["schemas"]["PromptQuestionOut"] | null;
+            /**
+             * Active
+             * @description Upcoming slots captains can see
+             */
+            active?: components["schemas"]["AvailabilityOut"][];
+            /** Paused */
+            paused?: components["schemas"]["AvailabilityOut"][];
+            /**
+             * Matching Matches
+             * @description Open games nearby inside the active slots
+             */
+            matching_matches?: number | null;
+            defaults?: components["schemas"]["PromptDefaultsOut"] | null;
+            /**
+             * Timezone
+             * @default Asia/Kolkata
+             */
+            timezone: string;
+            /**
+             * Now Hours
+             * @default 3
+             */
+            now_hours: number;
+        };
+        /** PromptQuestionOut */
+        PromptQuestionOut: {
+            /** Key */
+            key: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "released" | "demand" | "weekend" | "day";
+            /** Title */
+            title: string;
+            /** Body */
+            body: string;
+            /** Options */
+            options: components["schemas"]["PromptOptionOut"][];
+            /** Demand Count */
+            demand_count: number | null;
+        };
         /** ProposalEntry */
         ProposalEntry: {
             /** By Team Id */
@@ -9535,6 +9843,57 @@ export interface components {
             profile_image: string | null;
             /** City */
             city: string | null;
+        };
+        /**
+         * PublishIn
+         * @description "I'm available": one or more days, each with its own times. Replaces what the player had on those days.
+         */
+        PublishIn: {
+            /**
+             * Confirm
+             * @description The player pressed the button. Nothing is published without it.
+             * @constant
+             */
+            confirm: true;
+            /**
+             * Timezone
+             * @default Asia/Kolkata
+             */
+            timezone: string;
+            /** Days */
+            days?: components["schemas"]["DayIn"][];
+            /**
+             * Now
+             * @description Free right now, for the next few hours
+             * @default false
+             */
+            now: boolean;
+            /** @default payee */
+            contribution: components["schemas"]["ContributionType"];
+            location?: components["schemas"]["GeoPointIn"] | null;
+            /** Location Label */
+            location_label?: string | null;
+            /**
+             * Max Travel Km
+             * @default 10
+             */
+            max_travel_km: number;
+            prefs?: components["schemas"]["SlotPrefs"];
+        };
+        /** PublishOut */
+        PublishOut: {
+            /** Slots */
+            slots: components["schemas"]["AvailabilityOut"][];
+            /**
+             * Skipped
+             * @description Why a chosen time was left out, in plain words
+             */
+            skipped?: string[];
+            /**
+             * Matching Matches
+             * @description Open games nearby inside these times; None = n/a
+             */
+            matching_matches?: number | null;
         };
         /** PushSubscriptionIn */
         PushSubscriptionIn: {
@@ -10525,6 +10884,33 @@ export interface components {
             bowling?: number | null;
             /** Fielding */
             fielding?: number | null;
+        };
+        /**
+         * SlotPrefs
+         * @description Optional detail a player adds to a slot. Empty lists mean "no preference".
+         */
+        SlotPrefs: {
+            /** Roles */
+            roles?: components["schemas"]["PlayingRole"][];
+            /** Ball Types */
+            ball_types?: ("leather" | "tennis")[];
+            /** Formats */
+            formats?: components["schemas"]["MatchFormat"][];
+            /** Max Fee Paise */
+            max_fee_paise?: number | null;
+            /** Grounds */
+            grounds?: string[];
+            /**
+             * Open To New Team
+             * @default true
+             */
+            open_to_new_team: boolean;
+            /**
+             * Standby
+             * @description Happy to be called as a stand-by if someone drops out
+             * @default false
+             */
+            standby: boolean;
         };
         /**
          * SpendOut
@@ -11692,6 +12078,194 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    available_players_api_v1_players_available_get: {
+        parameters: {
+            query?: {
+                match_id?: string | null;
+                start_at?: string | null;
+                end_at?: string | null;
+                lat?: number | null;
+                lng?: number | null;
+                /** @description One of the allowed search distances (5, 10, 15 or 20 km) */
+                radius_km?: number;
+                role?: components["schemas"]["PlayingRole"] | null;
+                ball_type?: ("leather" | "tennis") | null;
+                pays?: boolean | null;
+                standby?: boolean;
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayerSearchOut"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    recommended_players_api_v1_matches__match_id__recommended_players_get: {
+        parameters: {
+            query?: {
+                /** @description One of the allowed search distances (5, 10, 15 or 20 km) */
+                radius_km?: number;
+                role?: components["schemas"]["PlayingRole"] | null;
+                ball_type?: ("leather" | "tennis") | null;
+                page_size?: number;
+            };
+            header?: never;
+            path: {
+                match_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayerSearchOut"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     register_api_v1_auth_register_post: {
         parameters: {
             query?: never;
@@ -25071,6 +25645,350 @@ export interface operations {
             };
         };
     };
+    prompt_api_v1_availability_prompt_get: {
+        parameters: {
+            query?: {
+                tz?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_PromptOut_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    publish_api_v1_availability_days_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_PublishOut_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    pause_api_v1_availability_pause_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PauseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_list_AvailabilityOut__"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    dismiss_api_v1_availability_dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DismissIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     create_api_v1_availability_post: {
         parameters: {
             query?: never;
@@ -25351,6 +26269,95 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    update_api_v1_availability__availability_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                availability_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AvailabilityUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_AvailabilityOut_"];
+                };
             };
             /** @description Bad request */
             400: {

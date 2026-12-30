@@ -184,7 +184,10 @@ INDEXES: dict[str, list[IndexModel]] = {
             [("player_id", ASCENDING), ("start_at", ASCENDING), ("end_at", ASCENDING)], unique=True, name="uniq_slot"
         ),
         IndexModel([("end_at", ASCENDING)]),  # nightly cleanup of old slots
+        IndexModel([("booked_match_id", ASCENDING)], sparse=True),  # hand slots back when a match is called off
     ],
+    # "Ready to play?" home card: one row per player with when they asked not to be asked again.
+    "availability_prompts": [IndexModel([("user_id", ASCENDING)], unique=True)],
     "app_opens": [
         IndexModel([("at", DESCENDING)]),  # admin feed, stats windows
         IndexModel([("device_id", ASCENDING), ("at", DESCENDING)]),  # per-device dedupe
@@ -375,7 +378,7 @@ VALIDATORS: dict[str, dict[str, Any]] = {
             "bsonType": "object",
             "required": ["player_id", "start_at", "end_at", "status", "location"],
             "properties": {
-                "status": {"enum": ["available", "unavailable", "tentative"]},
+                "status": {"enum": ["available", "unavailable", "tentative", "paused", "booked"]},
                 "location": {
                     "bsonType": "object",
                     "required": ["type", "coordinates"],

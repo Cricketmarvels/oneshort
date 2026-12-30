@@ -9,6 +9,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 
+import { AvailablePlayers } from "@/components/ready-to-play";
 import { JoinRequestCards } from "@/components/join-requests";
 import { type Match } from "@/components/match-bits";
 import { useToast } from "@/components/misc-bits";
@@ -189,6 +190,7 @@ export function CaptainDashboard({ openPoll }: { openPoll: (id: string) => void 
   // the hub is about the matches this captain runs; ones they only play in are on the Player side
   const run = ((d?.upcoming_matches ?? []) as Match[]).filter((m) => m.viewer_relation === "manager");
   const next = run[0];
+  const short = run.find((m) => (m.composition?.vacancies ?? 0) > 0);   // the soonest match of mine still missing someone
   const dues = useQuery({ queryKey: ["fees-to-collect"], queryFn: () => api<Due[]>("/settlements/collect") });
   const toSplit = dues.data?.find((f) => f.stage !== "collecting");
   return (
@@ -203,6 +205,7 @@ export function CaptainDashboard({ openPoll }: { openPoll: (id: string) => void 
       {d === undefined ? (q.isError ? <LoadError what="your matches" onRetry={() => void q.refetch()} /> : <HeroSkeleton />)
         : next ? <NextMatchCard m={next} others={run.slice(1)} /> : <NoMatchCard toSplit={toSplit} />}
       <JoinRequestCards />
+      <AvailablePlayers compact match={short ? { id: short.id, title: short.title } : null} seeAll={short ? `/match/${short.id}/players?way=browse` : "/find-players?way=browse"} />
       <FeesCard dues={{ data: dues.data, isPending: dues.isPending, isError: dues.isError, refetch: () => void dues.refetch() }} />
       <CaptainPollCard onOpen={openPoll} />
       <OtherMatches matches={run.slice(1)} />

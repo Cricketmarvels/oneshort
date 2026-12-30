@@ -34,6 +34,10 @@ class PlayerSearchIn(StrictModel):
     min_rating: float | None = Field(default=None, ge=1, le=5)
     include_tentative: bool = True
     allow_partial: bool = False
+    any_overlap: bool = Field(default=False, description="Anyone free at some point in the window (a day or a week)")
+    ball_type: Literal["leather", "tennis"] | None = Field(default=None, description="Skip players who said no to it")
+    pays: bool | None = Field(default=None, description="True: only players paying their share; False: playing free")
+    standby: bool = Field(default=False, description="Only players who said they are happy to be a stand-by")
     page: int = Field(default=1, ge=1, le=100)
     page_size: int = Field(default=20, ge=1, le=50)
 
@@ -81,6 +85,12 @@ class PlayerResultOut(BaseModel):
     whatsapp_url: str | None = Field(
         default=None, description="wa.me link, only if the player said yes to WhatsApp contact and has a number"
     )
+    reason: str | None = Field(default=None, description="Why this player is listed, in plain words")
+    available_from: datetime | None = Field(default=None, description="Start of the player's free time in the window")
+    available_to: datetime | None = None
+    available_now: bool = Field(default=False, description="Free at this moment")
+    standby: bool = Field(default=False, description="Said they are happy to be called as a stand-by")
+    ball_types: list[str] = Field(default_factory=list, description="Ball types the player asked for; empty = any")
 
 
 class PlayerSearchMeta(PageMeta):

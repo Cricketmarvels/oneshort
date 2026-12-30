@@ -42,6 +42,12 @@ def to_out(d: dict[str, Any]) -> AvailabilityOut:
         max_travel_km=d["max_travel_km"],
         note=d.get("note"),
         visibility=d.get("visibility", "discoverable"),
+        bands=d.get("bands") or [],
+        prefs=d.get("prefs"),
+        booked_match_id=str(d["booked_match_id"]) if d.get("booked_match_id") else None,
+        released=bool(d.get("released")),
+        urgent=bool(d.get("urgent")),
+        updated_at=d.get("updated_at"),
     )
 
 
@@ -60,6 +66,19 @@ class AvailabilityService:
     async def _city_location(self, user_id: ObjectId, prof: dict[str, Any]) -> dict[str, Any] | None:
         return await home_point_from_city(self.c, user_id, prof)
 
+    async def resolve_location(self, user_id: ObjectId, prof: dict[str, Any], given: Any | None) -> dict[str, Any]:
+        """The point a slot is searched from: the one sent, else the profile's, else the city centre."""
+        if given is not None:
+            return dict(given.to_geojson())
+        if prof.get("home_location"):
+            return dict(prof["home_location"])
+        fallback = await self._city_location(user_id, prof)
+        if fallback is None:
+            raise ValidationFailed(
+                "Share your location or choose a preferred location for this slot", code="LOCATION_REQUIRED"
+            )
+        return fallback
+
     async def _conflict(
         self, player_id: ObjectId, start: datetime, end: datetime, exclude: ObjectId | None, s: AsyncClientSession
     ) -> dict[str, Any] | None:
@@ -70,17 +89,7 @@ class AvailabilityService:
 
     async def create(self, user: CurrentUser, data: AvailabilityIn) -> list[AvailabilityOut]:
         prof = await self._profile(user.id)
-        if data.location is not None:
-            location = data.location.to_geojson()
-        elif prof.get("home_location"):
-            location = prof["home_location"]
-        else:
-            fallback = await self._city_location(user.id, prof)
-            if fallback is None:
-                raise ValidationFailed(
-                    "Share your location or choose a preferred location for this slot", code="LOCATION_REQUIRED"
-                )
-            location = fallback
+        location = await self.resolve_location(user.id, prof, data.location)
         now = utcnow()
         base = {
             "player_id": user.id,
@@ -142,7 +151,13 @@ class AvailabilityService:
         current = await self.col.find_one({"_id": slot_id, "player_id": user.id})
         if not current:
             raise NotFound("Availability slot not found")
+        if current["status"] == AvailabilityStatus.BOOKED:
+            raise BusinessRuleViolation(
+                "You have a match at this time. Leave the match to free it.", code="SLOT_BOOKED"
+            )
         fields = data.model_dump(exclude_unset=True, mode="json", exclude={"location", "start_at", "end_at"})
+        if current["status"] == AvailabilityStatus.PAUSED and "status" in fields:
+            fields["status_before"] = fields.pop("status")  # stays off; takes effect when switched back on
         start = data.start_at or ensure_utc(current["start_at"])
         end = data.end_at or ensure_utc(current["end_at"])
         if end <= start:
@@ -177,8 +192,17 @@ class AvailabilityService:
         """
         from app.modules.availability.overlap import merged_coverage
 
+        # paused and booked slots say nothing either way: only what the player declared counts here
         slots = [
-            d async for d in self.col.find({"player_id": player_id, "start_at": {"$lt": end}, "end_at": {"$gt": start}})
+            d
+            async for d in self.col.find(
+                {
+                    "player_id": player_id,
+                    "start_at": {"$lt": end},
+                    "end_at": {"$gt": start},
+                    "status": {"$nin": [AvailabilityStatus.PAUSED.value, AvailabilityStatus.BOOKED.value]},
+                }
+            )
         ]
         if not slots:
             return {"state": "unknown", "coverage": 0.0}

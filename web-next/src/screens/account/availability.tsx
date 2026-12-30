@@ -11,6 +11,7 @@ import { Link } from "react-router";
 
 import { Notice, Section, StickyAction, readLocation } from "@/components/account-bits";
 import { DayStrip, istDay, istHour } from "@/components/day-strip";
+import { AvailabilitySheet, type SheetStart, useReadyToPlay } from "@/components/ready-to-play";
 import { Header } from "@/components/shell";
 import { Button, Card, Empty, Icon, Segmented, Skeleton, cx } from "@/components/ui";
 import { ApiError, api, errorText } from "@/lib/api";
@@ -94,6 +95,16 @@ export default function Availability() {
     onError: (e) => setMsg({ ok: false, text: `Couldn't remove it. ${errorText(e)}` }),
   });
 
+  const ready = useReadyToPlay();
+  const [sheet, setSheet] = useState<SheetStart | null>(null);
+  const pause = useMutation({
+    mutationFn: (paused: boolean) => api("/availability/pause", { method: "POST", body: { paused } }),
+    onSuccess: (_r, paused) => { setMsg({ ok: true, text: paused ? "Switched off. Captains can't find you until you switch it back on." : "Switched back on." }); void mine.refetch(); },
+    onError: (e) => setMsg({ ok: false, text: `Couldn't change that. ${errorText(e)}` }),
+  });
+  const live = (mine.data ?? []).some((a) => a.status === "available" || a.status === "tentative");
+  const off = (mine.data ?? []).some((a) => a.status === "paused");
+  const dayOf = (a: Slot) => new Intl.DateTimeFormat("en-CA", { timeZone: a.timezone }).format(new Date(a.start_at));
   const upcoming = [...(mine.data ?? [])].sort((a, b) => a.start_at.localeCompare(b.start_at)); // the API only returns slots that haven't ended
 
   return (
@@ -141,6 +152,13 @@ export default function Availability() {
         </StickyAction>
 
         <Section kicker="Shared" title={upcoming.length ? `Your slots · ${upcoming.length}` : "Your slots"}>
+          {ready ? (
+            <div className="mb-3 flex flex-wrap gap-2">
+              <Button variant="secondary" icon="date_range" onClick={() => setSheet({ dates: [] })}>Add several days</Button>
+              {live ? <Button variant="secondary" loading={pause.isPending} onClick={() => pause.mutate(true)}>Switch off for now</Button> : null}
+              {off ? <Button variant="secondary" loading={pause.isPending} onClick={() => pause.mutate(false)}>Switch back on</Button> : null}
+            </div>
+          ) : null}
           {mine.isPending ? <div className="space-y-3"><Skeleton className="h-20" /><Skeleton className="h-20" /></div> : mine.isError ? (
             <Notice tone="bad" role="alert">{errorText(mine.error)} <button type="button" className="underline" onClick={() => void mine.refetch()}>Try again</button></Notice>
           ) : !upcoming.length ? (
@@ -150,7 +168,7 @@ export default function Availability() {
               <AnimatePresence initial={false}>
                 {upcoming.map((a) => (
                   <motion.li key={a.id} layout initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: -24 }}>
-                    <SlotRow slot={a} removing={remove.isPending && remove.variables === a.id} onRemove={() => remove.mutate(a.id)} />
+                    <SlotRow slot={a} removing={remove.isPending && remove.variables === a.id} onRemove={() => remove.mutate(a.id)} onEdit={ready && a.status !== "booked" && a.status !== "unavailable" ? () => setSheet({ dates: [dayOf(a)], bands: a.bands }) : undefined} />
                   </motion.li>
                 ))}
               </AnimatePresence>
@@ -158,13 +176,17 @@ export default function Availability() {
           )}
         </Section>
       </div>
+      {ready ? <AvailabilitySheet open={!!sheet} onClose={() => { setSheet(null); void mine.refetch(); }} start={sheet ?? { dates: [] }} defaults={null} /> : null}
     </div>
   );
 }
 
-function SlotRow({ slot, onRemove, removing }: { slot: Slot; onRemove: () => void; removing: boolean }) {
-  const busy = slot.status === "unavailable";
-  const tag = busy ? { l: "Not free", c: "bg-surface-2 text-ink-2" } : slot.status === "tentative" ? { l: "Maybe", c: "bg-warn-soft text-warn" } : { l: "Available", c: "bg-ok-soft text-ok" };
+function SlotRow({ slot, onRemove, removing, onEdit }: { slot: Slot; onRemove: () => void; removing: boolean; onEdit?: () => void }) {
+  const booked = slot.status === "booked";
+  const busy = slot.status === "unavailable" || slot.status === "paused";
+  const tag = booked ? { l: "Match booked", c: "bg-accent-soft text-accent-deep" }
+    : slot.status === "paused" ? { l: slot.released ? "Off · match called off" : "Switched off", c: "bg-surface-2 text-ink-2" }
+    : busy ? { l: "Not free", c: "bg-surface-2 text-ink-2" } : slot.status === "tentative" ? { l: "Maybe", c: "bg-warn-soft text-warn" } : { l: "Available", c: "bg-ok-soft text-ok" };
   return (
     <Card className={cx("flex items-center gap-3 p-4", busy && "opacity-75")}>
       <div className="min-w-0 flex-1 space-y-1">
@@ -172,13 +194,15 @@ function SlotRow({ slot, onRemove, removing }: { slot: Slot; onRemove: () => voi
         <div className="text-small text-ink-2 tabular">{timeRange(slot.start_at, slot.end_at, slot.timezone)}</div>
         <div className="flex flex-wrap gap-1.5">
           <span className={cx("rounded-full px-2.5 py-0.5 text-micro font-semibold", tag.c)}>{tag.l}</span>
-          {busy ? null : <span className={cx("rounded-full px-2.5 py-0.5 text-micro font-semibold", slot.contribution === "non_payee" ? "bg-dot-soft text-dot" : "bg-accent-soft text-accent-deep")}>{slot.contribution === "non_payee" ? "Plays free" : "Pays share"}</span>}
+          {busy || booked ? null : <span className={cx("rounded-full px-2.5 py-0.5 text-micro font-semibold", slot.contribution === "non_payee" ? "bg-dot-soft text-dot" : "bg-accent-soft text-accent-deep")}>{slot.contribution === "non_payee" ? "Plays free" : "Pays share"}</span>}
         </div>
       </div>
-      <button type="button" aria-label="Remove this slot" disabled={removing} onClick={onRemove}
+      {booked && slot.booked_match_id ? <Link to={`/match/${slot.booked_match_id}`} className="shrink-0 text-small font-semibold text-accent underline">View match</Link> : null}
+      {onEdit ? <button type="button" aria-label="Edit this day" onClick={onEdit} className="grid size-11 shrink-0 place-items-center rounded-full bg-surface-2 text-ink-2 hover:text-accent"><Icon name="edit" size={20} /></button> : null}
+      {booked ? null : <button type="button" aria-label="Remove this slot" disabled={removing} onClick={onRemove}
         className="grid size-11 shrink-0 place-items-center rounded-full bg-surface-2 text-ink-2 hover:text-bad disabled:opacity-50">
         {removing ? <span className="size-4 rounded-full border-2 border-current border-r-transparent animate-spin" /> : <Icon name="delete" size={20} />}
-      </button>
+      </button>}
     </Card>
   );
 }

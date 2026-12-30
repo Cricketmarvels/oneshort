@@ -133,6 +133,7 @@ async def options(c: ContainerDep) -> Envelope[AuthOptionsOut]:
             beta_sport=c.settings.oneshort_beta_sport,
             one_short=c.settings.one_short_enabled,
             one_short_dispatch=c.settings.one_short_enabled and c.settings.one_short_dispatch_enabled,
+            ready_to_play=c.settings.ready_to_play_enabled,
             google=c.google.configured,
         )
     )

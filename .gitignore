@@ -28,4 +28,6 @@ web-next/test-results/
 web-next/e2e-uat/baselines/
 # reel working files (the finished reels are in marketing/)
 marketing/captain-reel/out/
+marketing/oneshort-voice-recruitment-reel/out/
+marketing/oneshort-voice-recruitment-reel/audio/
 marketing/*.wav

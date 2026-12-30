@@ -26,6 +26,18 @@ class RankingWeights(BaseSettings):
     response_rate: float = 0.07
 
 
+class ReadyWeights(BaseSettings):
+    """Weights for ranking players who said they are free ("Ready to play?"). Normalised at runtime."""
+
+    model_config = SettingsConfigDict(env_prefix="READY_W_", extra="ignore")
+
+    role: float = 0.30
+    proximity: float = 0.25
+    availability: float = 0.20  # how much of the match time the player is free for
+    freshness: float = 0.15  # how recently the player said so
+    reliability: float = 0.10
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
@@ -104,7 +116,7 @@ class Settings(BaseSettings):
     whatsapp_meta_notify_template: str | None = None  # notification template: {{1}} title, {{2}} body, {{3}} link
     whatsapp_meta_otp_template: str | None = None  # authentication template: {{1}} code (+ copy-code button)
     # Utility templates for single notification types, as JSON: {"match_reminder": "oneshort_match_reminder", ...}.
-    # Each takes {{1}} match title, {{2}} detail, {{3}} link to the match. A type without one uses the notify template.
+    # Each takes {{1}} match title or headline, {{2}} detail, {{3}} link. A type without one uses the notify template.
     whatsapp_meta_type_templates: dict[str, str] = Field(default_factory=dict)
     whatsapp_meta_language: str = "en"
     whatsapp_meta_api_version: str = "v25.0"  # Graph API version (v25.0 supported until July 2028)
@@ -137,6 +149,22 @@ class Settings(BaseSettings):
     discovery_allowed_radii_km: list[int] = Field(default_factory=lambda: [5, 10, 15, 20])
     discovery_partial_overlap_min: float = 0.5
     ranking: RankingWeights = Field(default_factory=RankingWeights)
+
+    # "Ready to play?": the home card that asks a player when they are free, and the captain's list of players who
+    # said yes. Off by default: with it off the card, the new endpoints and the slot booking all stay out of the way.
+    ready_to_play_enabled: bool = False
+    ready_weights: ReadyWeights = Field(default_factory=ReadyWeights)
+    ready_freshness_hours: int = 72  # a slot shared this long ago scores 0 for freshness
+    ready_same_day_cutoff_hour: int = 19  # after this local hour the card stops asking about today
+    ready_inactive_days: int = 21  # no slot and no match for this long: the card says "it's been a while"
+    ready_later_hours: int = 24  # "Ask me later"
+    ready_close_hours: int = 72  # the close icon
+    ready_now_hours: int = 3  # "Free right now" lasts this long, then is gone
+    ready_min_piece_minutes: int = 60  # a leftover piece of a slot shorter than this is dropped
+    # Tell captains with an open place nearby that a player just said they are free. Separate switch, off by default.
+    ready_notify_captains: bool = False
+    ready_notify_max_matches: int = 3  # at most this many captains per player announcement
+    ready_notify_daily_cap: int = 3  # at most this many such notices per captain per day
 
     # "One Short?" (Find Player): the captain states a need once and the app invites ranked players in batches.
     # ONE_SHORT_ENABLED shows the option and allows the read-only preview. ONE_SHORT_DISPATCH_ENABLED is the

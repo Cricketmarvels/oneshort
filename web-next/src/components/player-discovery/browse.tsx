@@ -7,6 +7,7 @@
 import type { S } from "@cm/shared";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { AvailablePlayers } from "@/components/ready-to-play";
 import { Link, useNavigate, useNavigationType, useSearchParams } from "react-router";
 
 import { CalendarIcon, CheckIcon, ChevronDownIcon, PinIcon, PlusIcon } from "@/components/dashboard/icons";
@@ -123,6 +124,7 @@ export function BrowsePlayers({ match, matches, captain, onPickMatch, onCreateMa
 
   return (
     <div className="flex flex-col gap-4">
+      {captain ? <AvailablePlayers match={match ? { id: match.id, title: match.title } : null} /> : null}
       <section aria-label="Date and place" className="d-card">
         <button type="button" aria-haspopup="dialog" aria-label={`Date: ${dayName(day)}. Change`} onClick={() => setSheet("day")} className="flex min-h-14 w-full items-center gap-3 px-4 text-left">
           <CalendarIcon size={22} className="shrink-0" /><span className="min-w-0 flex-1 truncate text-[1.0625rem] font-medium">{dayLabel(day, { weekday: "short", day: "numeric", month: "short" })}{day === istDay(0) ? " · Today" : day === istDay(1) ? " · Tomorrow" : ""}</span><ChevronDownIcon size={18} className="shrink-0" />

@@ -6,6 +6,460 @@
     "version": "1.0.0"
   },
   "paths": {
+    "/api/v1/players/available": {
+      "get": {
+        "tags": [
+          "Discovery"
+        ],
+        "summary": "Available players near you: who said they are free, best fit first, each with the reason",
+        "operationId": "available_players_api_v1_players_available_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "match_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 24
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Match Id"
+            }
+          },
+          {
+            "name": "start_at",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start At"
+            }
+          },
+          {
+            "name": "end_at",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End At"
+            }
+          },
+          {
+            "name": "lat",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 90,
+                  "minimum": -90
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lat"
+            }
+          },
+          {
+            "name": "lng",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 180,
+                  "minimum": -180
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lng"
+            }
+          },
+          {
+            "name": "radius_km",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "description": "One of the allowed search distances (5, 10, 15 or 20 km)",
+              "default": 10,
+              "title": "Radius Km"
+            },
+            "description": "One of the allowed search distances (5, 10, 15 or 20 km)"
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/PlayingRole"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Role"
+            }
+          },
+          {
+            "name": "ball_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "leather",
+                    "tennis"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ball Type"
+            }
+          },
+          {
+            "name": "pays",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pays"
+            }
+          },
+          {
+            "name": "standby",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Standby"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 20,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerSearchOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden / agreement required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation or business rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/matches/{match_id}/recommended-players": {
+      "get": {
+        "tags": [
+          "Discovery"
+        ],
+        "summary": "Players free for this match near its ground, best fit first",
+        "operationId": "recommended_players_api_v1_matches__match_id__recommended_players_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "match_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Match Id"
+            }
+          },
+          {
+            "name": "radius_km",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "description": "One of the allowed search distances (5, 10, 15 or 20 km)",
+              "default": 10,
+              "title": "Radius Km"
+            },
+            "description": "One of the allowed search distances (5, 10, 15 or 20 km)"
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/PlayingRole"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Role"
+            }
+          },
+          {
+            "name": "ball_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "leather",
+                    "tennis"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ball Type"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 10,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerSearchOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden / agreement required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation or business rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/register": {
       "post": {
         "tags": [
@@ -17755,6 +18209,432 @@
         }
       }
     },
+    "/api/v1/availability/prompt": {
+      "get": {
+        "tags": [
+          "Availability"
+        ],
+        "summary": "Home card: the \"Ready to play?\" question, if any",
+        "operationId": "prompt_api_v1_availability_prompt_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tz",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tz"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_PromptOut_"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden / agreement required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation or business rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/availability/days": {
+      "post": {
+        "tags": [
+          "Availability"
+        ],
+        "summary": "I'm available: several days at once, each with its own times (replaces those days)",
+        "operationId": "publish_api_v1_availability_days_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_PublishOut_"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden / agreement required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation or business rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/availability/pause": {
+      "post": {
+        "tags": [
+          "Availability"
+        ],
+        "summary": "Switch my availability off or back on",
+        "operationId": "pause_api_v1_availability_pause_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PauseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_list_AvailabilityOut__"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden / agreement required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation or business rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/availability/dismiss": {
+      "post": {
+        "tags": [
+          "Availability"
+        ],
+        "summary": "Don't ask me for now (remembered on every device)",
+        "operationId": "dismiss_api_v1_availability_dismiss_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DismissIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden / agreement required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation or business rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/availability": {
       "post": {
         "tags": [
@@ -18010,6 +18890,121 @@
         ],
         "summary": "Update a slot",
         "operationId": "update_api_v1_availability__availability_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "availability_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Availability Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AvailabilityUpdateIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_AvailabilityOut_"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden / agreement required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation or business rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Availability"
+        ],
+        "summary": "Update a slot",
+        "operationId": "update_api_v1_availability__availability_id__patch",
         "security": [
           {
             "HTTPBearer": []
@@ -31193,6 +32188,12 @@
             "description": "\"One Short?\" may send invitations",
             "default": false
           },
+          "ready_to_play": {
+            "type": "boolean",
+            "title": "Ready To Play",
+            "description": "\"Ready to play?\" availability card and captain list are on",
+            "default": false
+          },
           "tester_signup_prefix": {
             "anyOf": [
               {
@@ -31422,6 +32423,60 @@
           "visibility": {
             "type": "string",
             "title": "Visibility"
+          },
+          "bands": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Bands",
+            "description": "The time bands the player picked, if any"
+          },
+          "prefs": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SlotPrefs"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "booked_match_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Booked Match Id",
+            "description": "status=booked: the match holding this time"
+          },
+          "released": {
+            "type": "boolean",
+            "title": "Released",
+            "description": "Handed back from a called-off match; off until switched on",
+            "default": false
+          },
+          "urgent": {
+            "type": "boolean",
+            "title": "Urgent",
+            "description": "Shared as \"free right now\"",
+            "default": false
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
           }
         },
         "type": "object",
@@ -31467,7 +32522,9 @@
         "enum": [
           "available",
           "unavailable",
-          "tentative"
+          "tentative",
+          "paused",
+          "booked"
         ],
         "title": "AvailabilityStatus"
       },
@@ -31574,6 +32631,16 @@
               }
             ],
             "title": "Note"
+          },
+          "prefs": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SlotPrefs"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -34967,6 +36034,68 @@
         ],
         "title": "DayCount"
       },
+      "DayIn": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "bands": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "early_morning",
+                "morning",
+                "afternoon",
+                "evening",
+                "night",
+                "anytime"
+              ]
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Bands"
+          },
+          "custom": {
+            "items": {
+              "$ref": "#/components/schemas/DayWindowIn"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "title": "Custom"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "date"
+        ],
+        "title": "DayIn"
+      },
+      "DayWindowIn": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "Start",
+            "description": "Local time, HH:MM"
+          },
+          "end": {
+            "type": "string",
+            "pattern": "^(([01]\\d|2[0-3]):[0-5]\\d|24:00)$",
+            "title": "End",
+            "description": "Local time, HH:MM; 24:00 = midnight"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "DayWindowIn"
+      },
       "DeleteAccountIn": {
         "properties": {
           "confirm": {
@@ -35091,6 +36220,42 @@
           "created_at"
         ],
         "title": "DiscussionOut"
+      },
+      "DismissIn": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "not_this_week",
+              "later",
+              "close"
+            ],
+            "title": "Action"
+          },
+          "prompt_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Key"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone",
+            "default": "Asia/Kolkata"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "action"
+        ],
+        "title": "DismissIn"
       },
       "EmailRegisterIn": {
         "properties": {
@@ -35411,6 +36576,8 @@
       "Envelope_PresenceStats_": {},
       "Envelope_PrivacyRequestOut_": {},
       "Envelope_ProfileOut_": {},
+      "Envelope_PromptOut_": {},
+      "Envelope_PublishOut_": {},
       "Envelope_RacketProfileOut_": {},
       "Envelope_RatingCardOut_": {},
       "Envelope_RatingOut_": {},
@@ -39892,6 +41059,7 @@
           "one_short_invite",
           "one_short_filled",
           "one_short_update",
+          "player_available",
           "teammate_invited",
           "team_invitation",
           "join_request",
@@ -41793,6 +42961,29 @@
           "password"
         ],
         "title": "PasswordLoginIn"
+      },
+      "PauseIn": {
+        "properties": {
+          "paused": {
+            "type": "boolean",
+            "title": "Paused"
+          },
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Ids",
+            "description": "Only these slots; empty = all upcoming"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "paused"
+        ],
+        "title": "PauseIn"
       },
       "PaymentMethod": {
         "type": "string",
@@ -43877,6 +45068,63 @@
             ],
             "title": "Whatsapp Url",
             "description": "wa.me link, only if the player said yes to WhatsApp contact and has a number"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Why this player is listed, in plain words"
+          },
+          "available_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Available From",
+            "description": "Start of the player's free time in the window"
+          },
+          "available_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Available To"
+          },
+          "available_now": {
+            "type": "boolean",
+            "title": "Available Now",
+            "description": "Free at this moment",
+            "default": false
+          },
+          "standby": {
+            "type": "boolean",
+            "title": "Standby",
+            "description": "Said they are happy to be called as a stand-by",
+            "default": false
+          },
+          "ball_types": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ball Types",
+            "description": "Ball types the player asked for; empty = any"
           }
         },
         "type": "object",
@@ -44014,6 +45262,46 @@
           "allow_partial": {
             "type": "boolean",
             "title": "Allow Partial",
+            "default": false
+          },
+          "any_overlap": {
+            "type": "boolean",
+            "title": "Any Overlap",
+            "description": "Anyone free at some point in the window (a day or a week)",
+            "default": false
+          },
+          "ball_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "leather",
+                  "tennis"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ball Type",
+            "description": "Skip players who said no to it"
+          },
+          "pays": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pays",
+            "description": "True: only players paying their share; False: playing free"
+          },
+          "standby": {
+            "type": "boolean",
+            "title": "Standby",
+            "description": "Only players who said they are happy to be a stand-by",
             "default": false
           },
           "page": {
@@ -45382,6 +46670,206 @@
         ],
         "title": "ProfileUser"
       },
+      "PromptDefaultsOut": {
+        "properties": {
+          "bands": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Bands"
+          },
+          "max_travel_km": {
+            "type": "integer",
+            "title": "Max Travel Km"
+          },
+          "contribution": {
+            "$ref": "#/components/schemas/ContributionType"
+          },
+          "location_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Label"
+          },
+          "prefs": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SlotPrefs"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "bands",
+          "max_travel_km",
+          "contribution",
+          "location_label",
+          "prefs"
+        ],
+        "title": "PromptDefaultsOut",
+        "description": "What the player chose last time, to fill the sheet (and to offer the one-tap \"same as last time\")."
+      },
+      "PromptOptionOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "dates": {
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "type": "array",
+            "title": "Dates"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "dates"
+        ],
+        "title": "PromptOptionOut"
+      },
+      "PromptOut": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PromptQuestionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "active": {
+            "items": {
+              "$ref": "#/components/schemas/AvailabilityOut"
+            },
+            "type": "array",
+            "title": "Active",
+            "description": "Upcoming slots captains can see"
+          },
+          "paused": {
+            "items": {
+              "$ref": "#/components/schemas/AvailabilityOut"
+            },
+            "type": "array",
+            "title": "Paused"
+          },
+          "matching_matches": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matching Matches",
+            "description": "Open games nearby inside the active slots"
+          },
+          "defaults": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PromptDefaultsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone",
+            "default": "Asia/Kolkata"
+          },
+          "now_hours": {
+            "type": "integer",
+            "title": "Now Hours",
+            "default": 3
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "title": "PromptOut"
+      },
+      "PromptQuestionOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "released",
+              "demand",
+              "weekend",
+              "day"
+            ],
+            "title": "Kind"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/PromptOptionOut"
+            },
+            "type": "array",
+            "title": "Options"
+          },
+          "demand_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Demand Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "kind",
+          "title",
+          "body",
+          "options",
+          "demand_count"
+        ],
+        "title": "PromptQuestionOut"
+      },
       "ProposalEntry": {
         "properties": {
           "by_team_id": {
@@ -45601,6 +47089,114 @@
         ],
         "title": "PublicUserOut",
         "description": "What other users may see. No contact details, no location."
+      },
+      "PublishIn": {
+        "properties": {
+          "confirm": {
+            "type": "boolean",
+            "const": true,
+            "title": "Confirm",
+            "description": "The player pressed the button. Nothing is published without it."
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone",
+            "default": "Asia/Kolkata"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/DayIn"
+            },
+            "type": "array",
+            "maxItems": 14,
+            "title": "Days"
+          },
+          "now": {
+            "type": "boolean",
+            "title": "Now",
+            "description": "Free right now, for the next few hours",
+            "default": false
+          },
+          "contribution": {
+            "$ref": "#/components/schemas/ContributionType",
+            "default": "payee"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GeoPointIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "location_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Label"
+          },
+          "max_travel_km": {
+            "type": "integer",
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Max Travel Km",
+            "default": 10
+          },
+          "prefs": {
+            "$ref": "#/components/schemas/SlotPrefs"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "confirm"
+        ],
+        "title": "PublishIn",
+        "description": "\"I'm available\": one or more days, each with its own times. Replaces what the player had on those days."
+      },
+      "PublishOut": {
+        "properties": {
+          "slots": {
+            "items": {
+              "$ref": "#/components/schemas/AvailabilityOut"
+            },
+            "type": "array",
+            "title": "Slots"
+          },
+          "skipped": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Skipped",
+            "description": "Why a chosen time was left out, in plain words"
+          },
+          "matching_matches": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matching Matches",
+            "description": "Open games nearby inside these times; None = n/a"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slots"
+        ],
+        "title": "PublishOut"
       },
       "PushSubscriptionIn": {
         "properties": {
@@ -48324,6 +49920,75 @@
         "type": "object",
         "title": "SkillVoteIn",
         "description": "Leave out what you haven't seen."
+      },
+      "SlotPrefs": {
+        "properties": {
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/PlayingRole"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "title": "Roles"
+          },
+          "ball_types": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "leather",
+                "tennis"
+              ]
+            },
+            "type": "array",
+            "maxItems": 2,
+            "title": "Ball Types"
+          },
+          "formats": {
+            "items": {
+              "$ref": "#/components/schemas/MatchFormat"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "title": "Formats"
+          },
+          "max_fee_paise": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Fee Paise"
+          },
+          "grounds": {
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Grounds"
+          },
+          "open_to_new_team": {
+            "type": "boolean",
+            "title": "Open To New Team",
+            "default": true
+          },
+          "standby": {
+            "type": "boolean",
+            "title": "Standby",
+            "description": "Happy to be called as a stand-by if someone drops out",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SlotPrefs",
+        "description": "Optional detail a player adds to a slot. Empty lists mean \"no preference\"."
       },
       "SpendOut": {
         "properties": {

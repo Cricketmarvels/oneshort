@@ -42,6 +42,7 @@ from app.common.types import approx_km, ensure_utc
 from app.core.container import Container
 from app.core.exceptions import BusinessRuleViolation, Conflict, NotFound, ValidationFailed
 from app.core.logging import get_logger
+from app.modules.availability.booking import safe_book
 from app.modules.availability.overlap import merged_coverage
 from app.modules.matches import lifecycle
 from app.modules.matches.service import MatchAccess, per_head_fee
@@ -1448,6 +1449,7 @@ class OneShortService:
             if not match:
                 outcome["squad_full"] = True
                 raise SpotGone("This spot has been filled")
+            outcome["match"] = match
             # one player's competing acceptances queue up here, so the second sees the first one's seat
             await self.c.mongo["player_profiles"].update_one({"user_id": user.id}, {"$inc": {"_lock": 1}}, session=sess)
             if await self._double_booked(match, user.id, sess):
@@ -1584,6 +1586,7 @@ class OneShortService:
 
         try:
             await self.c.mongo.transaction(txn)
+            await safe_book(self.c, user.id, outcome["match"])  # the place is theirs: that time is no longer advertised
         except SpotGone:
             fresh = await self._own_invite(user, invitation_id)
             if fresh["invitation_status"] == S.CONFIRMED.value:

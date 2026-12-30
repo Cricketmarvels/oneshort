@@ -31,6 +31,7 @@ from app.common.response import PageParams
 from app.common.types import ensure_utc, utcnow
 from app.core.container import Container
 from app.core.exceptions import AppError, BusinessRuleViolation, Conflict, Forbidden, NotFound
+from app.modules.availability.booking import safe_book
 from app.modules.availability.service import AvailabilityService
 from app.modules.invitations import state_machine as sm
 from app.modules.invitations.schemas import (
@@ -558,6 +559,7 @@ class InvitationService:
             )
 
         await self.c.mongo.transaction(txn)
+        await safe_book(self.c, inv["player_id"], match)  # only a confirmed place books time; an invitation never does
         await self.c.notifications.notify(
             [inv["player_id"]],
             NotificationType.MATCH_CONFIRMED,

@@ -122,6 +122,7 @@ class AuthOptionsOut(BaseModel):
     beta_sport: str | None = Field(default=None, description="Set during a single-sport beta: the only sport offered")
     one_short: bool = Field(default=False, description='Find Player offers "One Short?" (preview and review)')
     one_short_dispatch: bool = Field(default=False, description='"One Short?" may send invitations')
+    ready_to_play: bool = Field(default=False, description='"Ready to play?" availability card and captain list are on')
     tester_signup_prefix: str | None = Field(
         default=None, description="Test mode: sign up with a number starting with this; the code shows on screen"
     )

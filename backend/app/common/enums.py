@@ -73,6 +73,10 @@ class AvailabilityStatus(StrEnum):
     AVAILABLE = "available"
     UNAVAILABLE = "unavailable"
     TENTATIVE = "tentative"
+    # Set by the app, never by the form. A paused or booked slot keeps its time range (so nothing else can be put on
+    # top of it) but no search returns it: every search asks for "available" or "tentative" by name.
+    PAUSED = "paused"  # the player switched their availability off for now
+    BOOKED = "booked"  # the player holds a confirmed place in a match at this time
 
 
 class Visibility(StrEnum):
@@ -215,6 +219,7 @@ class NotificationType(StrEnum):
     ONE_SHORT_INVITE = "one_short_invite"  # "One Short?" asked this player; accepting takes the place at once
     ONE_SHORT_FILLED = "one_short_filled"  # to the captain: a player took the place
     ONE_SHORT_UPDATE = "one_short_update"  # to the captain: search ran out of time, or could look wider
+    PLAYER_AVAILABLE = "player_available"  # to a captain with an open place: a player nearby said they are free
     TEAMMATE_INVITED = "teammate_invited"  # a squad player invited someone to the match
     TEAM_INVITATION = "team_invitation"
     JOIN_REQUEST = "join_request"

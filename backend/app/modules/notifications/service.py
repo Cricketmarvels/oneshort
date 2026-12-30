@@ -46,6 +46,26 @@ WHATSAPP_TYPES = {
     NotificationType.CHAT_MESSAGE,
 }
 
+#: Types whose own template opens with the notification's title ("Arjun Rao accepted") rather than the match title,
+#: with the page each one links to: (key in the notification's data, page in the app).
+#: challenge_confirmed and result_confirmed are left out on purpose: they go to every team member, and the approved
+#: wording says "because you manage a team". They need their own template first.
+_HEADLINE_PAGES: dict[NotificationType, tuple[str, str]] = {
+    NotificationType.INVITATION_ACCEPTED: ("match_id", "match"),
+    NotificationType.INVITATION_REJECTED: ("match_id", "match"),
+    NotificationType.INVITATION_CANCELLED: ("match_id", "match"),
+    NotificationType.CHAT_MESSAGE: ("invitation_id", "chat"),
+    NotificationType.TEAM_INVITATION: ("team_id", "team"),
+    NotificationType.TEAM_CHALLENGE: ("challenge_id", "challenge"),
+    NotificationType.CHALLENGE_ACCEPTED: ("challenge_id", "challenge"),
+    NotificationType.CHALLENGE_COUNTER: ("challenge_id", "challenge"),
+    NotificationType.CHALLENGE_REJECTED: ("challenge_id", "challenge"),
+    NotificationType.RESULT_SUBMITTED: ("fixture_id", "fixture"),
+    NotificationType.RESULT_DISPUTED: ("fixture_id", "fixture"),
+}
+#: Sent to whole teams: always the general message, even if a template is set for them by mistake.
+_NO_OWN_TEMPLATE = {NotificationType.CHALLENGE_CONFIRMED, NotificationType.RESULT_CONFIRMED}
+
 
 def _one_line(text: str) -> str:
     """Template variables may not hold line breaks, tabs or runs of spaces (Meta rejects the message)."""
@@ -134,20 +154,14 @@ class NotificationService:
     ) -> None:
         """Opt-in WhatsApp copy. Logs only counts — never numbers or message text.
 
-        A match notification whose type has its own approved template goes out as that template
-        (match title, detail, link to the match); everything else uses the general notify template."""
+        A notification whose type has its own approved template goes out as that template
+        (headline, detail, link to the right page); everything else uses the general notify template."""
         text = f"OneShort · {title}\n{body}" + (f"\nOpen OneShort: {self.link}" if self.link else "")
         kind, params = "notify", [title, body, self.link or "OneShort app"]
-        own = f"notify:{ntype.value}"
         try:
-            if own in getattr(self.whatsapp, "kinds", ()) and ObjectId.is_valid(str(data.get("match_id") or "")):
-                match = await self.mongo["matches"].find_one({"_id": ObjectId(str(data["match_id"]))}, {"title": 1})
-                if match:
-                    # a notification may bring its own link (the ground on the map); otherwise the match page
-                    link = str(data.get("map_url") or "") or (
-                        f"{self.link}/match/{data['match_id']}" if self.link else "OneShort app"
-                    )
-                    kind, params = own, [_one_line(match.get("title") or "your match"), _one_line(body), link]
+            own = await self._own_template_params(title, body, ntype, data)
+            if own:
+                kind, params = f"notify:{ntype.value}", own
             results = await asyncio.wait_for(
                 asyncio.gather(*(self.whatsapp.send(n, text, params, kind) for n in numbers)),
                 timeout=15,
@@ -155,6 +169,26 @@ class NotificationService:
             log.info("notification.whatsapp", sent=sum(r == "sent" for r in results), total=len(results))
         except Exception as exc:  # noqa: BLE001
             log.warning("notification.whatsapp_failed", error=type(exc).__name__)
+
+    async def _own_template_params(
+        self, title: str, body: str, ntype: NotificationType, data: dict[str, Any]
+    ) -> list[str] | None:
+        """The three values for this type's own template, or None when the general message should go out."""
+        if f"notify:{ntype.value}" not in getattr(self.whatsapp, "kinds", ()) or ntype in _NO_OWN_TEMPLATE:
+            return None
+        key, page = _HEADLINE_PAGES.get(ntype, ("match_id", "match"))
+        ref = str(data.get(key) or "")
+        if not ObjectId.is_valid(ref):
+            return None
+        headline = title
+        if ntype not in _HEADLINE_PAGES:
+            match = await self.mongo["matches"].find_one({"_id": ObjectId(ref)}, {"title": 1})
+            if not match:
+                return None
+            headline = match.get("title") or "your match"
+        # a notification may bring its own link (the ground on the map); otherwise its page in the app
+        link = str(data.get("map_url") or "") or (f"{self.link}/{page}/{ref}" if self.link else "OneShort app")
+        return [_one_line(headline), _one_line(body), link]
 
     async def emit(self, user_ids: list[ObjectId], event: str, payload: dict[str, Any]) -> None:
         """Real-time state-change event without a persisted notification."""
