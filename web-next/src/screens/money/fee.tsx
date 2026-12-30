@@ -120,6 +120,7 @@ function FeesHome({ info, ledger, dash, draft, expensesTotal, me, onEdit, onPaym
   const s = dash?.summary;
   const [more, setMore] = useState(false);
   const [message, setMessage] = useState(false);
+  const [unpaid, setUnpaid] = useState(false);
   const [about, setAbout] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const mine = dash?.records.find((r) => r.player.id === me);
@@ -185,12 +186,15 @@ function FeesHome({ info, ledger, dash, draft, expensesTotal, me, onEdit, onPaym
       <div className="d-card divide-y divide-[var(--d-line)]">
         <ActionRow icon={<SlidersIcon size={24} />} label={s ? "Edit player shares" : "Add match costs and players"} onClick={() => onEdit(1)} />
         {shareId ? <ActionRow icon={<MessageIcon size={24} />} label="Preview WhatsApp message" onClick={() => setMessage(true)} /> : null}
+        {dash && s && s.unpaid_count > 0 ? <ActionRow icon={<MessageIcon size={24} />} label="Share unpaid list on WhatsApp" onClick={() => setUnpaid(true)} /> : null}
       </div>
       {s ? <button type="button" className="d-btn d-press d-serif !text-[1.1875rem]" onClick={onPayments}>View payments<ArrowIcon size={22} /></button> : null}
       <p className="d-sub text-center">Players pay you directly by UPI or cash. <button type="button" aria-expanded={about} onClick={() => setAbout((v) => !v)} className="font-semibold text-[var(--d-action)] underline underline-offset-2">How it works</button></p>
       {about ? <Notice>OneShort records payment updates. It does not process or verify payments. You mark a player as paid after the money reaches you. Never share a UPI PIN.</Notice> : null}
       {shareId ? <MessageSheet open={message} onClose={() => setMessage(false)} title="Preview WhatsApp message" path={`/settlements/${shareId}/share`} queryKey={["fee", ledger, "share", shareId, dash?.records.map((r) => `${r.status}${r.credited_paise}`).join() ?? "draft"]}
         note={s ? "For your team group: who has paid and who hasn't. It lists every player's amount, so share it only with your team." : "This is the draft. Players have not been told yet."} /> : null}
+      {dash && s && s.unpaid_count > 0 ? <MessageSheet open={unpaid} onClose={() => setUnpaid(false)} title="Unpaid players only" path={`/settlements/${dash.settlement.id}/share/unpaid`}
+        queryKey={["fee", ledger, "unpaid", dash.settlement.id, dash.records.map((r) => `${r.status}${r.balance_paise}${r.paid_claim_at ?? ""}`).join()]} note="Only the players who have not paid yet, with what each still owes. Nobody who has paid is named. Share on WhatsApp opens WhatsApp for you to send it yourself." /> : null}
     </>
   );
 }
@@ -226,6 +230,7 @@ function Payments({ dash, ledger, me, onChange }: { dash: Dashboard; ledger: str
   const [freeing, setFreeing] = useState<Rec | null>(null);
   const [history, setHistory] = useState<string | null>(null);
   const [reminding, setReminding] = useState(false);
+  const [unpaidList, setUnpaidList] = useState(false);
   const [upi, setUpi] = useState(false);
   const [flash, setFlash] = useState<{ text: string; tone: "ok" | "bad" } | null>(null);
   const done = async (text: string) => { setPaying(null); setFixing(null); setFreeing(null); setReminding(false); await onChange(); setFlash({ text, tone: "ok" }); };
@@ -299,6 +304,7 @@ function Payments({ dash, ledger, me, onChange }: { dash: Dashboard; ledger: str
       )}
       <UpiRow has={!!dash.settlement.upi_id} onOpen={() => setUpi(true)} />
       {s.unpaid_count > 0 ? <RemindButton count={s.remindable_count} pausedUntil={s.remind_next_at} onClick={() => { setFlash(null); setReminding(true); }} /> : null}
+      {s.unpaid_count > 0 ? <button type="button" className="d-btn-2 d-press" onClick={() => { setFlash(null); setUnpaidList(true); }}><MessageIcon size={20} />Share unpaid list on WhatsApp</button> : null}
       {s.unpaid_count > 0 && s.remindable_count === 0 && !s.remind_next_at ? <p className="d-sub text-center">Nobody to remind in the app: the players left are guests or waiting for you to confirm.</p> : null}
       <p className="d-sub text-center">Only mark a payment after you receive it.</p>
 
@@ -306,6 +312,8 @@ function Payments({ dash, ledger, me, onChange }: { dash: Dashboard; ledger: str
       <CorrectPaymentSheet r={fixing} settlementId={sid} onClose={() => setFixing(null)} onDone={(m) => void done(m)} onStale={onChange} />
       <ReminderSheet open={reminding} onClose={() => setReminding(false)} settlementId={sid} records={dash.records} summary={s} onDone={(m) => void done(m)} />
       <UpiSheet open={upi} onClose={() => setUpi(false)} current={dash.settlement.upi_id} onSaved={() => void onChange()} />
+      <MessageSheet open={unpaidList} onClose={() => setUnpaidList(false)} title="Unpaid players only" path={`/settlements/${sid}/share/unpaid`}
+        queryKey={["fee", ledger, "unpaid", sid, dash.records.map((r) => `${r.status}${r.balance_paise}${r.paid_claim_at ?? ""}`).join()]} note="Only the players who have not paid yet, with what each still owes. Nobody who has paid is named. Share on WhatsApp opens WhatsApp for you to send it yourself." />
       <MessageSheet open={!!message} onClose={() => setMessage(null)} title="Preview WhatsApp message" path={`/settlements/${sid}/payments/${message?.player.id}/message`}
         queryKey={["fee", ledger, "message", message?.id, message?.balance_paise]} note={`Only for ${message?.player.full_name ?? "this player"}: their own amount. Share on WhatsApp opens WhatsApp for you to send it yourself.`} />
       <Sheet open={!!freeing} onClose={() => setFreeing(null)} title={freeing ? `No fee for ${freeing.player.full_name}?` : undefined}>

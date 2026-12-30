@@ -26,7 +26,15 @@ from app.core.exceptions import BusinessRuleViolation, Conflict, Forbidden, NotF
 from app.modules.matches.service import match_when
 from app.modules.settlements import money
 from app.modules.settlements.context import FeeAccess
-from app.modules.settlements.message import FeeLine, FeeMessage, OtherDue, compose
+from app.modules.settlements.message import (
+    FeeLine,
+    FeeMessage,
+    OtherDue,
+    UnpaidLine,
+    UnpaidMessage,
+    compose,
+    compose_unpaid,
+)
 from app.modules.settlements.schemas import (
     CaptainDashboardOut,
     CarriedDueOut,
@@ -858,6 +866,42 @@ class PaymentService:
                 revised_reason=st.revision_reason,
                 link=f"{base}/fee?ledger={st.match_id}",
                 others=[OtherDue(name=o.name, amount_paise=o.amount_paise, note=o.note) for o in st.other_dues],
+            )
+        )
+        return ShareOut(text=text, whatsapp_url=f"https://wa.me/?text={quote(text)}")
+
+    async def unpaid_summary(self, user: CurrentUser, settlement_id: ObjectId) -> ShareOut:
+        """Only the players who have not paid yet, as one plain WhatsApp-ready message for the team group.
+        Captain only, and only for fees already shared with players: a draft has nobody "unpaid" yet."""
+        doc = await self.c.mongo["settlements"].find_one({"_id": settlement_id})
+        if not doc:
+            raise NotFound("Settlement not found")
+        match, team = await self.access.load(doc["match_id"])
+        if not can_manage_match(match, team, user.id):
+            if doc["settlement_status"] == SettlementStatus.DRAFT:
+                raise NotFound("Settlement not found")
+            raise Forbidden("Only the captain can open the group message", code="FEES_PRIVATE")
+        if doc["settlement_status"] != SettlementStatus.PUBLISHED:
+            raise Conflict("Share the fees with players first", code="FEES_NOT_SHARED")
+        dash = await self.captain_dashboard(user, settlement_id)
+        owing = [r for r in dash.records if r.balance_paise > 0 and r.status in (P.PENDING, P.DISPUTED)]
+        if not owing:
+            raise Conflict("Everyone has paid", code="NOTHING_UNPAID")
+        when = match_when(match["start_at"], match.get("timezone", "Asia/Kolkata")) if match.get("start_at") else None
+        text = compose_unpaid(
+            UnpaidMessage(
+                title=match.get("title", "Match"),
+                when=when,
+                lines=[
+                    UnpaidLine(
+                        name=r.player.full_name,
+                        balance_paise=r.balance_paise,
+                        received_paise=max(0, r.amount_paise - r.balance_paise),
+                        says_paid=r.paid_claim_at is not None,
+                    )
+                    for r in owing
+                ],
+                upi_id=dash.settlement.upi_id,
             )
         )
         return ShareOut(text=text, whatsapp_url=f"https://wa.me/?text={quote(text)}")

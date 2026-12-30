@@ -173,3 +173,43 @@ def compose(m: FeeMessage) -> str:
     if m.link:
         out += ["", f"🔗 Track it on OneShort: {m.link}"]
     return "\n".join(out)
+
+
+@dataclass(frozen=True)
+class UnpaidLine:
+    name: str
+    balance_paise: int  # what is still to pay
+    received_paise: int = 0  # part of the fee already received
+    says_paid: bool = False  # told the captain they paid; the captain has not confirmed it yet
+
+
+@dataclass(frozen=True)
+class UnpaidMessage:
+    title: str
+    when: str | None
+    lines: list[UnpaidLine]
+    upi_id: str | None = None
+
+
+def compose_unpaid(m: UnpaidMessage) -> str:
+    """Only the players who still owe something, for the team group.
+
+    Kept plain on purpose: no emoji, no expenses and nobody who has paid. One bold heading, the names in
+    alphabetical order with what each still owes, the total, and where to pay.
+    """
+    out = ["*Match fee: payment pending*", m.title + (f", {m.when}" if m.when else ""), ""]
+    out.append(f"Yet to pay ({len(m.lines)}):")
+    for i, line in enumerate(sorted(m.lines, key=lambda x: x.name.casefold()), 1):
+        notes = []
+        if line.received_paise > 0:
+            notes.append(f"{rupees(line.received_paise)} received")
+        if line.says_paid:
+            notes.append("says paid, to be confirmed")
+        out.append(f"{i}. {line.name}: {rupees(line.balance_paise)}" + (f" ({'; '.join(notes)})" if notes else ""))
+    if len(m.lines) > 1:
+        out += ["", f"*Total pending: {rupees(sum(line.balance_paise for line in m.lines))}*"]
+    out.append("")
+    if m.upi_id:
+        out.append(f"UPI ID: {m.upi_id}")
+    out.append("Please pay and reply here once done. Thank you.")
+    return "\n".join(out)

@@ -46,3 +46,42 @@ def test_pending_list_typed_into_instructions_reads_one_per_line_and_others_are_
     assert "UPI ID: *captain@ybl*\n1. Ajay Sinha - 600\n2. Ayush Boss -  950\n3. Shanky - 1360" in text
     assert "📒 *Still pending, not playing this match (₹600)*\n• Ajay Sinha: ₹600 · Previous dues" in text
     assert "💚 *Advance held, not playing this match*\n• Mohit: ₹200 in advance" in text
+
+
+def test_the_unpaid_only_message_is_plain_and_lists_only_who_still_owes() -> None:
+    from app.modules.settlements.message import UnpaidLine, UnpaidMessage, compose_unpaid
+
+    text = compose_unpaid(
+        UnpaidMessage(
+            title="Sunday T20",
+            when="Sun 3 Jan, 7:00 AM",
+            lines=[
+                UnpaidLine(name="Zed Player", balance_paise=35000),
+                UnpaidLine(name="amit Player", balance_paise=20000, received_paise=15000),
+                UnpaidLine(name="Bala Player", balance_paise=35050, says_paid=True),
+            ],
+            upi_id="skipper@okaxis",
+        )
+    )
+    assert text == "\n".join(
+        [
+            "*Match fee: payment pending*",
+            "Sunday T20, Sun 3 Jan, 7:00 AM",
+            "",
+            "Yet to pay (3):",
+            "1. amit Player: ₹200 (₹150 received)",
+            "2. Bala Player: ₹350.50 (says paid, to be confirmed)",
+            "3. Zed Player: ₹350",
+            "",
+            "*Total pending: ₹900.50*",
+            "",
+            "UPI ID: skipper@okaxis",
+            "Please pay and reply here once done. Thank you.",
+        ]
+    )
+    # one player, no UPI ID saved: no total line, no empty UPI line
+    one = compose_unpaid(UnpaidMessage(title="Friday game", when=None, lines=[UnpaidLine("Solo Player", 12000)]))
+    assert (
+        one
+        == "*Match fee: payment pending*\nFriday game\n\nYet to pay (1):\n1. Solo Player: ₹120\n\nPlease pay and reply here once done. Thank you."
+    )

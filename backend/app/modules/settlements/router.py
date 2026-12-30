@@ -277,6 +277,15 @@ async def share(settlement_id: str, user: UserDep, svc: Pay) -> Envelope[ShareOu
 
 
 @router.get(
+    "/settlements/{settlement_id}/share/unpaid",
+    response_model=Envelope[ShareOut],
+    summary="Only the players who have not paid: text + WhatsApp share link (captain)",
+)
+async def share_unpaid(settlement_id: str, user: UserDep, svc: Pay) -> Envelope[ShareOut]:
+    return ok(await svc.unpaid_summary(user, _id(settlement_id, "settlement")))
+
+
+@router.get(
     "/payments/{record_id}/discussion", response_model=Envelope[list[DiscussionOut]], summary="Fee discussion thread"
 )
 async def get_discussion(record_id: str, user: UserDep, svc: Pay) -> Envelope[list[DiscussionOut]]:

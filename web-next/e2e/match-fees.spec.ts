@@ -209,6 +209,60 @@ test("reminders: confirmation first, paid and waiting players left out, then pau
   await expect(page.getByRole("dialog", { name: "Your UPI ID" })).toContainText("feecaptain@okaxis");
 });
 
+test("Share unpaid list on WhatsApp: only the players who still owe, in plain words", async ({ page, request }) => {
+  const s = await sharedMatch(request);
+  const [asha, bina, chirag] = s.players as [U, U, U];
+  // Chirag has paid. Bina says she has paid, which the captain has not confirmed yet.
+  expect((await request.post(`${API}/settlements/${s.sid}/payments/${chirag.id}/mark-paid`, { headers: s.cap.h, data: {} })).ok()).toBe(true);
+  expect((await request.post(`${API}/settlements/${s.sid}/payments/me/paid`, { headers: bina.h, data: { method: "upi" } })).ok()).toBe(true);
+
+  await logIn(page, s.cap);
+  await page.goto(`/fee?ledger=${s.id}`);
+  await page.getByRole("button", { name: "Share unpaid list on WhatsApp" }).click();
+  const sheet = page.getByRole("dialog", { name: "Unpaid players only" });
+  await expect(sheet).toContainText("Match fee: payment pending");
+  await expect(sheet).toContainText("Yet to pay (4):");
+  await expect(sheet).toContainText(`${asha.name}: ₹1,000`);                       // her share plus her earlier dues
+  await expect(sheet).toContainText(`${bina.name}: ₹600 (says paid, to be confirmed)`);
+  await expect(sheet).toContainText("Gopal Guest: ₹600");
+  await expect(sheet).toContainText("Total pending: ₹2,800");
+  await expect(sheet).toContainText("UPI ID: feecaptain@okaxis");
+  await expect(sheet).toContainText("Please pay and reply here once done. Thank you.");
+  await expect(sheet).not.toContainText(chirag.name);                                 // paid: not named at all
+  await expect(sheet).not.toContainText("Expenses");
+  await expect(sheet).toContainText("Nobody who has paid is named.");
+  await expect(sheet.getByRole("button", { name: "Copy" })).toBeVisible();
+  // the WhatsApp button opens WhatsApp with exactly this text; the app itself sends nothing
+  await page.evaluate(() => { (window as unknown as { opened: string[] }).opened = []; window.open = (u) => { (window as unknown as { opened: string[] }).opened.push(String(u)); return null; }; });
+  await sheet.getByRole("button", { name: "WhatsApp" }).click();
+  const opened = await page.evaluate(() => (window as unknown as { opened: string[] }).opened);
+  expect(opened).toHaveLength(1);
+  expect(opened[0]).toMatch(/^https:\/\/wa\.me\/\?text=/);
+  const sent = decodeURIComponent(opened[0]!.split("text=")[1]!);
+  expect(sent.startsWith("*Match fee: payment pending*")).toBe(true);
+  expect(sent).not.toContain(chirag.name);
+  expect(sent).not.toMatch(/\p{Extended_Pictographic}/u);                            // sober: no emoji
+  await fits(page);
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: "e2e/out/fee-unpaid-message.png" });
+
+  // the same message from Player payments
+  await page.goto(`/fee?ledger=${s.id}&view=payments`);
+  await page.getByRole("button", { name: "Share unpaid list on WhatsApp" }).click();
+  await expect(page.getByRole("dialog", { name: "Unpaid players only" })).toContainText(`${asha.name}: ₹1,000`);
+
+  // once everyone has paid, there is nothing to share and the option is gone from both screens
+  const left = (await s.dash()).records.filter((r) => r.balance_paise > 0);
+  for (const r of left) expect((await request.post(`${API}/settlements/${s.sid}/payments/${r.player.id}/mark-paid`, { headers: s.cap.h, data: {} })).ok()).toBe(true);
+  await page.goto(`/fee?ledger=${s.id}`);
+  await expect(page.getByTestId("fee-summary")).toContainText("All fees collected");
+  await expect(page.getByRole("button", { name: "Share unpaid list on WhatsApp" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Preview WhatsApp message" })).toBeVisible();   // the full message stays
+  await page.goto(`/fee?ledger=${s.id}&view=payments`);
+  await expect(page.getByRole("tab", { name: /^Paid/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Share unpaid list on WhatsApp" })).toHaveCount(0);
+});
+
 test("a player sees only their own fee, on screen and in what the server sends", async ({ page, request }) => {
   const s = await sharedMatch(request);
   const [asha, bina] = s.players as [U, U, U];

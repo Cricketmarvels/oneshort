@@ -557,3 +557,66 @@ async def test_status_quo_drops_the_revision_and_restores_the_shared_split(clien
     assert (await client.post(f"{API}/matches/{mid}/settlements/status-quo", headers=captain.h)).status_code == 200
     # a player cannot do it
     assert (await client.post(f"{API}/matches/{mid}/settlements/status-quo", headers=a.h)).status_code == 403
+
+
+async def test_unpaid_only_whatsapp_message_lists_just_the_players_who_still_owe(client: httpx.AsyncClient) -> None:
+    captain, match, players = await _squad(client, 63, 3)
+    mid = match["id"]
+    # before the fees are shared there is nobody "unpaid": no message, and players never see a draft
+    r = await client.post(
+        f"{API}/matches/{mid}/expenses",
+        headers=captain.h,
+        json={"label": "Ground", "category": "ground", "amount_paise": 120000},
+    )
+    assert r.status_code == 201
+    body = {"payment_instructions": "UPI to skipper@okaxis", "upi_id": "skipper@okaxis"}
+    draft = (await client.post(f"{API}/matches/{mid}/settlements", headers=captain.h, json=body)).json()["data"]
+    r = await client.get(f"{API}/settlements/{draft['id']}/share/unpaid", headers=captain.h)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "FEES_NOT_SHARED"
+    assert (await client.get(f"{API}/settlements/{draft['id']}/share/unpaid", headers=players[0].h)).status_code == 404
+
+    st = (await client.post(f"{API}/settlements/{draft['id']}/publish", headers=captain.h)).json()["data"]
+    url = f"{API}/settlements/{st['id']}/share/unpaid"
+    # it names who owes what: the captain's to share, not a player's to fetch
+    assert (await client.get(url, headers=players[0].h)).status_code == 403
+    assert (await client.get(url)).status_code == 401
+
+    out = (await client.get(url, headers=captain.h)).json()["data"]
+    text = out["text"]
+    assert out["whatsapp_url"].startswith("https://wa.me/?text=")
+    lines = text.split("\n")
+    assert lines[0] == "*Match fee: payment pending*" and lines[1].startswith(match["title"])
+    assert "Yet to pay (4):" in lines and "*Total pending: ₹1,200*" in lines
+    assert "UPI ID: skipper@okaxis" in lines and lines[-1] == "Please pay and reply here once done. Thank you."
+    # sober: plain text only, no emoji, no expenses, no link
+    assert all(ord(ch) < 0x2000 or ch == "₹" for ch in text), text
+    assert "Ground" not in text and "http" not in text
+    # alphabetical, each with what they still owe
+    names = [ln.split(". ", 1)[1].split(":")[0] for ln in lines if ln[:1].isdigit()]
+    assert names == sorted(names, key=str.casefold) and len(names) == 4
+    assert f"{players[0].name}: ₹300" in text
+
+    # one pays in full, one pays part, one says they have paid
+    pay = f"{API}/settlements/{st['id']}/payments"
+    assert (await client.post(f"{pay}/{players[0].id}/mark-paid", headers=captain.h, json={})).status_code == 200
+    r = await client.post(f"{pay}/{players[1].id}/mark-paid", headers=captain.h, json={"amount_paise": 10000})
+    assert r.status_code == 200, r.text
+    r = await client.post(f"{pay}/me/paid", headers=players[2].h, json={"method": "upi"})
+    assert r.status_code == 200, r.text
+    text = (await client.get(url, headers=captain.h)).json()["data"]["text"]
+    assert players[0].name not in text  # paid: not in the message at all
+    assert "Yet to pay (3):" in text and "*Total pending: ₹800*" in text
+    assert f"{players[1].name}: ₹200 (₹100 received)" in text
+    assert f"{players[2].name}: ₹300 (says paid, to be confirmed)" in text
+    assert f"{captain.name}: ₹300" in text
+
+    # the full group message is unchanged and still lists everyone
+    full = (await client.get(f"{API}/settlements/{st['id']}/share", headers=captain.h)).json()["data"]["text"]
+    assert players[0].name in full and "✅ *Paid* (1)" in full
+
+    # once everyone has paid there is nothing to send
+    for who in (players[1], players[2], captain):
+        r = await client.post(f"{pay}/{who.id}/mark-paid", headers=captain.h, json={})
+        assert r.status_code == 200, r.text
+    r = await client.get(url, headers=captain.h)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "NOTHING_UNPAID"
