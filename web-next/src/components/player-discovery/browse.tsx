@@ -6,24 +6,31 @@
  */
 import type { S } from "@cm/shared";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { AvailablePlayers } from "@/components/ready-to-play";
 import { Link, useNavigate, useNavigationType, useSearchParams } from "react-router";
 
 import { CalendarIcon, CheckIcon, ChevronDownIcon, PinIcon, PlusIcon } from "@/components/dashboard/icons";
 import { DayStrip, dayLabel, dayName, istDay } from "@/components/day-strip";
+import { useDetents } from "@/components/fx/detents";
+import { Handoff } from "@/components/fx/handoff";
+import { TabPill } from "@/components/fx/pill";
+import { ProgressButton } from "@/components/fx/progress-button";
 import { PlayerAvatar } from "@/components/leaderboard/parts";
 import { CITIES, useLocation } from "@/components/misc-bits";
 import { Sheet } from "@/components/money-bits";
 import { CricketSearchIllustration, ROLE_ART, TeamIcon } from "@/components/player-discovery/art";
 import { WhatsAppIcon, useVoice } from "@/components/player-discovery/voice";
-import { DiscoveryErrorState, DiscoverySkeleton, Notice, OptionSheet, RADII, groundName, matchDay, matchLongWhen, spotsLeft, type Km, type Match } from "@/components/player-discovery/parts";
+import { DiscoveryErrorState, DiscoverySkeleton, Notice, OptionSheet, PlayerRowsSkeleton, RADII, groundName, matchDay, matchLongWhen, spotsLeft, type Km, type Match } from "@/components/player-discovery/parts";
 import { areaLabel, PlaceSearch } from "@/components/place-search";
 import { styleLabel } from "@/components/player-bits";
 import { cx } from "@/components/ui";
 import { api, errorCode, errorText } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { fmtRating, when } from "@/lib/format";
+import { useFx } from "@/lib/motion-trial";
+import { claimMorph, startMorph } from "@/lib/photo-morph";
+import { preloadProfileScreen } from "@/screens/profile/preload";
 
 type Nearby = S<"NearbyPlayerOut">;
 type Invitation = S<"InvitationOut">;
@@ -97,6 +104,9 @@ export function BrowsePlayers({ match, matches, captain, onPickMatch, onCreateMa
   });
   const voice = useVoice((said) => { setHeardNote(null); reading.mutate(said); });
   const [invite, setInvite] = useState<Nearby | null>(null);
+  // motion trial, shared photo: have the profile screen's code ready, so a tapped photograph has somewhere to land
+  const photoFx = useFx("photo");
+  useEffect(() => { if (photoFx) void preloadProfileScreen(); }, [photoFx]);
   const res = useQuery({
     queryKey: ["players", "browse", day, role, km, sort, point?.lat ?? null, point?.lng ?? null, captain && match ? match.id : null],
     queryFn: ({ signal }) => api<Nearby[]>("/players/nearby", { signal, query: { role: role || undefined, radius_km: km, sort, available_on: day, lat: point?.lat, lng: point?.lng, for_match: captain && match ? match.id : undefined } }),
@@ -149,34 +159,37 @@ export function BrowsePlayers({ match, matches, captain, onPickMatch, onCreateMa
         <button type="button" aria-haspopup="dialog" aria-label={`Sort: ${sort === "rating" ? "Top rated" : "Nearest"}. Change`} onClick={() => setSheet("sort")} className="inline-flex min-h-11 shrink-0 items-center gap-1 text-[1rem] font-semibold text-[var(--d-action)]">{sort === "rating" ? "Top rated" : "Nearest"}<ChevronDownIcon size={18} /></button>
       </div>
 
-      {res.isPending ? <DiscoverySkeleton />
-        : noPlace ? <DiscoveryErrorState title="Where should we look?" body="Choose a place to search from, or add your home area to your profile."><button type="button" className="d-btn !w-auto px-5" onClick={() => setSheet("place")}>Choose a place</button></DiscoveryErrorState>
+      {noPlace ? <DiscoveryErrorState title="Where should we look?" body="Choose a place to search from, or add your home area to your profile."><button type="button" className="d-btn !w-auto px-5" onClick={() => setSheet("place")}>Choose a place</button></DiscoveryErrorState>
         : res.isError ? <DiscoveryErrorState title="We couldn't load players" body={errorCode(res.error)?.startsWith("NETWORK") ? "You're offline. Check your connection and try again." : errorText(res.error)} onRetry={() => void res.refetch()} />
-        : list.length === 0 ? (
-          <PlayerDiscoveryEmptyState
-            title={role ? `No ${roleMany} available nearby` : "No players found"}
-            body={role ? `No ${roleMany} have marked themselves available within ${km} km for ${dayWord(day)}. Try a wider search or choose another day.` : `No one has marked themselves available within ${km} km for this date.`}
-            primary={km < widest ? { label: `Search within ${widest} km`, onClick: () => set("km", String(widest)) } : { label: "Choose another date", onClick: () => setSheet("day") }}
-            links={[
-              ...(km < widest ? [{ label: "Choose another date", onClick: () => setSheet("day") }] : []),
-              ...(role ? [{ label: "Show all roles", onClick: () => set("role", null) }] : []),
-              ...(km >= widest ? [{ label: "Change location", onClick: () => setSheet("place") }] : []),
-            ]} />
-        ) : (
-          <ul aria-label="Available players" className={cx("d-card overflow-hidden", res.isPlaceholderData && "opacity-60 transition-opacity")}>
-            {list.map((p, i) => (
-              <PlayerDiscoveryRow key={p.user.id} p={p} first={i === 0} onOpen={() => nav(`/player/${p.user.id}`)}
-                action={!captain ? null : stateOf(p.user.id) ? <span className="shrink-0 text-[0.875rem] font-semibold text-[var(--d-ink-2)]">{stateOf(p.user.id)}</span>
-                  : <button type="button" aria-label={`Invite ${p.user.full_name}`} onClick={() => setInvite(p)} className="d-btn-2 d-press !min-h-[40px] shrink-0 px-4 !text-[0.9375rem] !text-[var(--d-action)]">Invite</button>} />
-            ))}
-          </ul>
+        : (
+          <Handoff ready={!res.isPending} label="Loading players" before={<DiscoverySkeleton />} skeleton={<PlayerRowsSkeleton action={captain} />}>
+            {list.length === 0 ? (
+              <PlayerDiscoveryEmptyState
+                title={role ? `No ${roleMany} available nearby` : "No players found"}
+                body={role ? `No ${roleMany} have marked themselves available within ${km} km for ${dayWord(day)}. Try a wider search or choose another day.` : `No one has marked themselves available within ${km} km for this date.`}
+                primary={km < widest ? { label: `Search within ${widest} km`, onClick: () => set("km", String(widest)) } : { label: "Choose another date", onClick: () => setSheet("day") }}
+                links={[
+                  ...(km < widest ? [{ label: "Choose another date", onClick: () => setSheet("day") }] : []),
+                  ...(role ? [{ label: "Show all roles", onClick: () => set("role", null) }] : []),
+                  ...(km >= widest ? [{ label: "Change location", onClick: () => setSheet("place") }] : []),
+                ]} />
+            ) : (
+              <ul aria-label="Available players" className={cx("d-card overflow-hidden", res.isPlaceholderData && "opacity-60 transition-opacity")}>
+                {list.map((p, i) => (
+                  <PlayerDiscoveryRow key={p.user.id} p={p} first={i === 0} onOpen={() => nav(`/player/${p.user.id}`)}
+                    action={!captain ? null : stateOf(p.user.id) ? <span className="shrink-0 text-[0.875rem] font-semibold text-[var(--d-ink-2)]">{stateOf(p.user.id)}</span>
+                      : <button type="button" aria-label={`Invite ${p.user.full_name}`} onClick={() => setInvite(p)} className="d-btn-2 d-press !min-h-[40px] shrink-0 px-4 !text-[0.9375rem] !text-[var(--d-action)]">Invite</button>} />
+                ))}
+              </ul>
+            )}
+          </Handoff>
         )}
       {list.length && !res.isError ? <p className="px-0.5 text-[0.8125rem] leading-snug text-[var(--d-ink-2)]">Only players who shared availability for {dayWord(day)} are listed. Distances are approximate.</p> : null}
 
       <DateSheet open={sheet === "day"} onClose={() => setSheet(null)} value={day} matchDay={match ? matchDay(match) : null} onPick={(d) => { set("day", d); setSheet(null); }} />
       <PlaceSheet open={sheet === "place"} onClose={() => setSheet(null)} ground={ground ? groundName(match!) : null} from={from} km={km} myCity={myCity}
         onFrom={(f) => set("from", f === "area" && ground ? "area" : null)} onKm={(k) => set("km", k === 10 ? null : String(k))} />
-      <OptionSheet open={sheet === "sort"} onClose={() => setSheet(null)} title="Sort by" value={sort} options={SORTS} onPick={(v) => set("sort", v === "rating" ? "rating" : null)} />
+      <OptionSheet recede open={sheet === "sort"} onClose={() => setSheet(null)} title="Sort by" value={sort} options={SORTS} onPick={(v) => set("sort", v === "rating" ? "rating" : null)} />
       {captain ? <PlayerInviteSheet player={invite} match={match} matches={matches} onClose={() => setInvite(null)} onPickMatch={onPickMatch} onCreateMatch={onCreateMatch} /> : null}
     </div>
   );
@@ -185,14 +198,16 @@ export function BrowsePlayers({ match, matches, captain, onPickMatch, onCreateMa
 // ------------------------------------------------------------------ role filter
 /** All / Batters / Bowlers / Keepers / All-rounders: five equal cells, icon above the word. */
 export function CricketRoleFilters({ value, onChange }: { value: RoleFilter; onChange: (r: RoleFilter) => void }) {
+  const pill = useFx("tabs");   // motion trial: the green background slides to the chosen role
   return (
-    <div role="radiogroup" aria-label="Playing role" className="grid grid-cols-[0.8fr_1fr_1fr_1fr_1.32fr] overflow-hidden rounded-[14px] border border-[var(--d-line)] bg-white p-1">
+    <div role="radiogroup" aria-label="Playing role" className={cx("grid grid-cols-[0.8fr_1fr_1fr_1fr_1.32fr] overflow-hidden rounded-[14px] border border-[var(--d-line)] bg-white p-1", pill && "fx-pill-host")}>
+      {pill ? <TabPill active={value || "all"} selector='[aria-checked="true"]' className="rounded-[10px]" /> : null}
       {ROLES.map((r, i) => {
         const on = value === r.v;
         const Art = r.v ? ROLE_ART[r.v] : null;
         return (
           <button key={r.v} type="button" role="radio" aria-checked={on} aria-label={r.l} onClick={() => onChange(r.v)}
-            className={cx("relative flex min-h-[62px] min-w-0 flex-col items-center justify-center gap-1 rounded-[10px] px-0.5 transition-colors duration-200 motion-reduce:transition-none", on ? "bg-[var(--d-green)] text-white" : "text-[var(--d-ink)]")}>
+            className={cx("relative flex min-h-[62px] min-w-0 flex-col items-center justify-center gap-1 rounded-[10px] px-0.5 transition-colors duration-200 motion-reduce:transition-none", on ? (pill ? "text-white" : "bg-[var(--d-green)] text-white") : "text-[var(--d-ink)]")}>
             {i > 0 && !on && value !== ROLES[i - 1]!.v ? <span aria-hidden className="absolute -left-px top-3 bottom-3 w-px bg-[var(--d-line)]" /> : null}
             {Art ? <Art size={22} /> : <TeamIcon size={22} />}
             <span className="max-w-full whitespace-nowrap text-[0.8125rem] font-medium leading-none max-[389px]:text-[0.6875rem] max-[339px]:text-[0.625rem]">{r.l}</span>
@@ -209,10 +224,13 @@ export function PlayerDiscoveryRow({ p, first, onOpen, action }: { p: Nearby; fi
   const maybe = p.free_status === "tentative";
   const free = p.free_start_at && p.free_end_at ? `${maybe ? "Maybe free" : "Free"} ${clock(p.free_start_at)} to ${clock(p.free_end_at)}` : null;
   const far = Number.isFinite(p.distance_km) ? `About ${Math.max(0.5, p.distance_km)} km away` : null;
+  // motion trial, shared photo: on the way back from this player's profile, the photograph lands here
+  const open = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => claimMorph(p.user.id, "out", open.current?.querySelector("img") ?? null, { final: true }), [p.user.id]);
   return (
     <li className={cx("px-3.5 py-3", !first && "border-t border-[var(--d-line)]")}>
       <div className="flex items-center gap-3">
-      <button type="button" onClick={onOpen} aria-label={`${p.user.full_name}, ${roleLine(p)}. Open profile`} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+      <button ref={open} type="button" onClick={(e) => { startMorph(p.user.id, e.currentTarget.querySelector("img"), "in"); onOpen(); }} aria-label={`${p.user.full_name}, ${roleLine(p)}. Open profile`} className="flex min-w-0 flex-1 items-center gap-3 text-left">
         <PlayerAvatar src={p.user.profile_image} name={p.user.full_name} size={48} />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2"><span className="truncate text-[1.0625rem] font-semibold">{p.user.full_name}</span>
@@ -261,7 +279,7 @@ function DateSheet({ open, onClose, value, matchDay: md, onPick }: { open: boole
   add(istDay(0), "Today"); add(istDay(1), "Tomorrow");
   for (let i = 0; i < 7; i++) { const d = istDay(i); const wd = dayLabel(d, { weekday: "long" }); if (wd === "Saturday" || wd === "Sunday") add(d, wd); }
   return (
-    <Sheet open={open} onClose={onClose} title="Select date">
+    <Sheet recede open={open} onClose={onClose} title="Select date">
       <div role="radiogroup" aria-label="Date" className="font-ui overflow-hidden rounded-[14px] border border-[var(--d-line)]">
         {quick.map((q, i) => {
           const on = q.d === value;
@@ -294,9 +312,10 @@ function PlaceSheet({ open, onClose, ground, from, km, myCity, onFrom, onKm }: {
     </button>
   );
   const area = from === "area";
-  return (
-    <Sheet open={open} onClose={onClose} title="Where to look">
-      <div className="font-ui max-h-[70dvh] space-y-4 overflow-y-auto pb-1">
+  // motion trial: with "detents" on, this sheet can rest at compact, medium (its usual height) or expanded
+  const det = useDetents(open, onClose);
+  const body = (
+      <>
         <div role="radiogroup" aria-label="Search from" className="space-y-2">
           {ground ? row(from === "ground", "The match ground", ground, () => onFrom("ground")) : null}
           {row(area && loc.source === "default", "Where I play", myCity ?? "Your profile area", () => { loc.reset(); onFrom("area"); })}
@@ -315,7 +334,13 @@ function PlaceSheet({ open, onClose, ground, from, km, myCity, onFrom, onKm }: {
         </div>
         <p className="text-[0.8125rem] leading-snug text-[var(--d-ink-2)]">Distance is approximate, measured from this place to each player's home area or the place they said they are free. Nobody's exact location is shown.</p>
         <button type="button" className="d-btn" onClick={onClose}>Show players</button>
-      </div>
+      </>
+  );
+  return (
+    <Sheet recede open={open} onClose={onClose} title="Where to look" handle={det.on ? det.handle : undefined}>
+      {det.on
+        ? <div ref={det.scroller} className="font-ui overflow-y-auto overscroll-contain"><div ref={det.content} className="space-y-4 pb-1">{body}</div></div>
+        : <div className="font-ui max-h-[70dvh] space-y-4 overflow-y-auto pb-1">{body}</div>}
     </Sheet>
   );
 }
@@ -332,6 +357,8 @@ export function PlayerInviteSheet({ player, match, matches, onClose, onPickMatch
   const [picking, setPicking] = useState(false);
   const [sent, setSent] = useState<{ invitationId: string | null } | null>(null);
   const [fail, setFail] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
+  const progress = useFx("button");   // motion trial: Send invite → Sending… → Invited, in the same button
   const sending = useRef(false);   // two taps in the same instant send one invite
   const open = matches.filter((m) => spotsLeft(m) > 0);
   const send = useMutation({
@@ -341,15 +368,27 @@ export function PlayerInviteSheet({ player, match, matches, onClose, onPickMatch
       if (one?.ok) { setSent({ invitationId: one.invitation_id ?? null }); void qc.invalidateQueries({ queryKey: ["match-invitations", match!.id] }); void qc.invalidateQueries({ queryKey: ["match", match!.id] }); }
       else setFail(one?.message ?? "We couldn't send that invite.");
     },
-    onError: (e) => setFail(INVITE_ERRORS[errorCode(e) ?? ""] ?? errorText(e)),
+    onError: async (e) => {
+      // The request timed out, so we do not know whether the invite went. Ask the server before offering a retry,
+      // so one tap can never become two invites.
+      if (progress && errorCode(e) === "NETWORK_TIMEOUT" && match && player) {
+        setChecking(true);
+        try {
+          const now = await qc.fetchQuery({ queryKey: ["match-invitations", match.id], queryFn: () => api<Invitation[]>(`/matches/${match.id}/invitations`), staleTime: 0 });
+          const went = now.find((x) => x.player.id === player.user.id && x.invitation_status !== "cancelled");
+          if (went) { setSent({ invitationId: went.id }); void qc.invalidateQueries({ queryKey: ["match", match.id] }); return; }
+        } catch { /* still unreachable: say so below and leave the button ready to try again */ } finally { setChecking(false); }
+      }
+      setFail(INVITE_ERRORS[errorCode(e) ?? ""] ?? errorText(e));
+    },
   });
-  useEffect(() => { if (!player) { setPicking(false); setSent(null); setFail(null); send.reset(); } // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!player) { setPicking(false); setSent(null); setFail(null); setChecking(false); send.reset(); } // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [player]);
   const first = player?.user.full_name.split(" ")[0] ?? "";
   const full = !!match && spotsLeft(match) === 0;
   return (
     <Sheet open={!!player} onClose={onClose} title={sent ? "Invite sent" : `Invite ${first} to play?`}>
-      {!player ? null : sent ? (
+      {!player ? null : sent && !progress ? (
         <div className="font-ui flex flex-col items-center gap-3 pb-1 pt-2 text-center">
           <span className="grid size-14 place-items-center rounded-full bg-[#e4f3e7] text-[#165c32]"><CheckIcon size={28} /></span>
           <p className="text-[1rem]" role="status">{first} will see your invite in the app and can accept or decline it.</p>
@@ -358,7 +397,7 @@ export function PlayerInviteSheet({ player, match, matches, onClose, onPickMatch
             <button type="button" className="d-btn !min-h-[46px] flex-1" onClick={onClose}>Done</button>
           </div>
         </div>
-      ) : !match || picking ? (
+      ) : !sent && (!match || picking) ? (
         open.length ? (
           <div className="font-ui">
             <p className="-mt-2 mb-3 text-[0.9375rem] text-[var(--d-ink-2)]">Which match is this for?</p>
@@ -379,20 +418,30 @@ export function PlayerInviteSheet({ player, match, matches, onClose, onPickMatch
             <button type="button" className="d-btn-2 mt-2 px-4" onClick={onCreateMatch}><PlusIcon size={18} />Create match</button>
           </div>
         )
-      ) : (
+      ) : !match ? null : (
         <div className="font-ui">
           <div className="flex items-center gap-3"><PlayerAvatar src={player.user.profile_image} name={player.user.full_name} size={44} /><div className="min-w-0"><p className="truncate text-[1.0625rem] font-semibold">{player.user.full_name}</p><p className="truncate text-[0.875rem] text-[var(--d-ink-2)]">{roleLine(player)}</p></div></div>
           <div className="mt-3 rounded-[14px] border border-[var(--d-line)] p-3.5">
             <p className="d-serif truncate text-[1.1875rem] font-semibold">{match.title}</p>
             <p className="mt-1 text-[0.9375rem]">{matchLongWhen(match)}</p>
             <p className="text-[0.9375rem]">{groundName(match)}</p>
-            {open.length > 1 || full ? <button type="button" className="mt-1 inline-flex min-h-11 items-center text-[0.9375rem] font-semibold text-[var(--d-action)]" onClick={() => setPicking(true)}>Change match</button> : null}
+            {!sent && (open.length > 1 || full) ? <button type="button" className="mt-1 inline-flex min-h-11 items-center text-[0.9375rem] font-semibold text-[var(--d-action)]" onClick={() => setPicking(true)}>Change match</button> : null}
           </div>
-          {full ? <div className="mt-3"><Notice tone="warn">This squad is full. Choose another match to invite {first}.</Notice></div> : null}
-          {fail ? <div className="mt-3"><Notice tone="bad" role="alert">{fail}</Notice></div> : null}
+          {full && !sent ? <div className="mt-3"><Notice tone="warn">This squad is full. Choose another match to invite {first}.</Notice></div> : null}
+          {fail && !sent ? <div className="mt-3"><Notice tone="bad" role="alert">{fail}</Notice></div> : null}
+          {sent ? <p className="mt-3 text-[0.9375rem] leading-snug text-[var(--d-ink-2)]">{first} will see your invite in the app and can accept or decline it.</p> : null}
+          {/* Above the buttons: the sheet grows upward, so the button that was pressed stays exactly where it was. */}
+          {sent?.invitationId ? <Link to={`/chat/${sent.invitationId}`} className="d-btn-2 mt-3 w-full">Message {first}</Link> : null}
           <div className="mt-4 flex gap-2">
-            <button type="button" className="d-btn-2 flex-1" onClick={onClose}>Cancel</button>
-            <button type="button" className="d-btn !min-h-[46px] flex-1" disabled={send.isPending || full} aria-busy={send.isPending} onClick={() => { if (send.isPending || sending.current) return; sending.current = true; setFail(null); send.mutate(undefined, { onSettled: () => { sending.current = false; } }); }}>{send.isPending ? "Sending…" : "Send invite"}</button>
+            <button type="button" className="d-btn-2 flex-1" onClick={onClose}>{sent ? "Done" : "Cancel"}</button>
+            {progress ? (
+              <ProgressButton className="d-btn !min-h-[46px] flex-1" phase={sent ? "done" : send.isPending ? "busy" : "idle"} disabled={full}
+                idle="Send invite" busy={checking ? "Checking…" : "Sending…"} done="Invited"
+                say={sent ? `Invite sent to ${first}` : checking ? "Checking whether the invite went" : `Sending the invite to ${first}`}
+                onClick={() => { if (send.isPending || sending.current) return; sending.current = true; setFail(null); send.mutate(undefined, { onSettled: () => { sending.current = false; } }); }} />
+            ) : (
+              <button type="button" className="d-btn !min-h-[46px] flex-1" disabled={send.isPending || full} aria-busy={send.isPending} onClick={() => { if (send.isPending || sending.current) return; sending.current = true; setFail(null); send.mutate(undefined, { onSettled: () => { sending.current = false; } }); }}>{send.isPending ? "Sending…" : "Send invite"}</button>
+            )}
           </div>
         </div>
       )}

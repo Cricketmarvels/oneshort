@@ -10,6 +10,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 
 import { AvailablePlayers } from "@/components/ready-to-play";
+import { Handoff } from "@/components/fx/handoff";
 import { JoinRequestCards } from "@/components/join-requests";
 import { type Match } from "@/components/match-bits";
 import { useToast } from "@/components/misc-bits";
@@ -24,7 +25,7 @@ import { useAuth } from "@/lib/auth";
 import { plural, rupees } from "@/lib/format";
 
 import { ArrowIcon, CalendarIcon, CheckIcon, MailIcon, PinIcon, SearchIcon, ShareIcon } from "./icons";
-import { dayTime, Greeting, HeroSkeleton, LoadError, MainAction, PhotoTop, SectionTitle, SideAction, SquadProgress, TextAction } from "./parts";
+import { dayTime, Greeting, HeroSkeleton, LoadError, MainAction, NextMatchSkeleton, PhotoTop, SectionTitle, SideAction, SquadProgress, TextAction } from "./parts";
 
 type Dash = S<"DashboardOut">;
 type Due = S<"FeeDueOut">;
@@ -202,8 +203,11 @@ export function CaptainDashboard({ openPoll }: { openPoll: (id: string) => void 
           <MailIcon size={20} className="shrink-0 text-[var(--d-action)]" /><span className="min-w-0 flex-1 truncate text-[0.9688rem] font-semibold">{plural(d.pending_invitations_count, "invite")} waiting</span><ArrowIcon size={18} className="shrink-0 text-[var(--d-action)]" />
         </button>
       ) : null}
-      {d === undefined ? (q.isError ? <LoadError what="your matches" onRetry={() => void q.refetch()} /> : <HeroSkeleton />)
-        : next ? <NextMatchCard m={next} others={run.slice(1)} /> : <NoMatchCard toSplit={toSplit} />}
+      {d === undefined && q.isError ? <LoadError what="your matches" onRetry={() => void q.refetch()} /> : (
+        <Handoff ready={d !== undefined} label="Loading your next match" before={<HeroSkeleton />} skeleton={<NextMatchSkeleton />}>
+          {next ? <NextMatchCard m={next} others={run.slice(1)} /> : <NoMatchCard toSplit={toSplit} />}
+        </Handoff>
+      )}
       <JoinRequestCards />
       <AvailablePlayers compact match={short ? { id: short.id, title: short.title } : null} seeAll={short ? `/match/${short.id}/players?way=browse` : "/find-players?way=browse"} />
       <FeesCard dues={{ data: dues.data, isPending: dues.isPending, isError: dues.isError, refetch: () => void dues.refetch() }} />

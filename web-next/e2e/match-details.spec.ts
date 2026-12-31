@@ -220,7 +220,8 @@ test("captain: manage match keeps every tool, squad full, last player, and fees 
   // calling off asks for a reason first
   await manage.getByRole("button", { name: "Call off this match" }).click();
   const off = page.getByRole("dialog", { name: "Call off the match?" });
-  await expect(off.getByRole("button", { name: "Call it off" })).toBeDisabled();
+  // the plain button, or its hold-to-confirm form where that effect is on: either way nothing happens without a reason
+  await expect(off.getByRole("button", { name: /^(Call it off|Hold to call off)$/ })).toBeDisabled();
   await off.getByRole("button", { name: "Keep match" }).click();
 
   await page.getByRole("tab", { name: "Squad (2)" }).click();

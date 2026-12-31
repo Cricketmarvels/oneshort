@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 
+import { PhotoViewer, type ViewerPhoto } from "@/components/fx/photo-viewer";
 import { Page } from "@/components/motion";
 import { CaptainView } from "@/components/profile/captain";
 import { ProfileAvatar, ProfileCover } from "@/components/profile/cover";
@@ -14,7 +15,8 @@ import { CameraIcon, ChevronIcon } from "@/components/profile/icons";
 import { Identity, ProfileNav, ProfileSkeleton, QuietButton, StatusDot } from "@/components/profile/parts";
 import { PlayerView } from "@/components/profile/player";
 import { Empty } from "@/components/ui";
-import { api, errorCode, errorText } from "@/lib/api";
+import { api, errorCode, errorText, mediaUrl } from "@/lib/api";
+import { useFx } from "@/lib/motion-trial";
 import { CAPTAIN_STATUS, profilePath, resolveView, type Profile, type ProfileView } from "@/lib/profile";
 import { MoreSheet, ReportSheet } from "@/screens/players/detail";
 
@@ -28,6 +30,9 @@ export default function ProfileScreen({ view: asked }: { view: ProfileView }) {
   const setShare = (v: boolean) => { if (v) setShared(true); setShareOpen(v); };
   const [more, setMore] = useState(false);
   const [report, setReport] = useState(false);
+  // motion trial: with "tilt" on, tapping the portrait opens a small photograph viewer (see fx/photo-viewer)
+  const viewerOn = useFx("tilt");
+  const [viewing, setViewing] = useState(false);
   const q = useQuery({
     queryKey: ["profile", id],
     queryFn: () => api<Profile>(`/profiles/${id}`),
@@ -36,7 +41,7 @@ export default function ProfileScreen({ view: asked }: { view: ProfileView }) {
     retry: (n, e) => errorCode(e) !== "NOT_FOUND" && !/NOT_FOUND|MISSING/.test(errorCode(e) ?? "") && n < 2,
   });
 
-  if (q.isPending) return <Page className="profile font-ui"><ProfileNav /><ProfileSkeleton /></Page>;
+  if (q.isPending) return <Page className="profile font-ui"><ProfileNav /><ProfileSkeleton morphId={id} /></Page>;
   if (q.isError) {
     const gone = /NOT_FOUND|MISSING/.test(errorCode(q.error) ?? "");
     return (
@@ -57,6 +62,10 @@ export default function ProfileScreen({ view: asked }: { view: ProfileView }) {
     : p.player ? { label: p.player.availability.label, on: p.player.availability.status === "available" } : null;
   const first = p.user.full_name.split(" ")[0] ?? p.user.full_name;
   const todo = p.is_self && p.completion && p.completion.percent < 100 ? p.completion : null;
+  const portrait = mediaUrl(p.user.profile_image), coverPhoto = mediaUrl(p.user.cover_image);
+  const photos: ViewerPhoto[] = viewerOn && portrait
+    ? [{ src: portrait, alt: `${p.user.full_name}'s photograph`, round: true }, ...(coverPhoto ? [{ src: coverPhoto, alt: `${p.user.full_name}'s cover photograph` }] : [])]
+    : [];
 
   return (
     <Page className="profile font-ui">
@@ -65,7 +74,11 @@ export default function ProfileScreen({ view: asked }: { view: ProfileView }) {
 
       <div className="relative -mt-[54px] flex items-end justify-between gap-3">
         <span className="relative">
-          <ProfileAvatar src={p.user.profile_image} name={p.user.full_name} size={100} />
+          {photos.length ? (
+            <button type="button" aria-label={`View ${first}'s ${photos.length > 1 ? "photographs" : "photograph"}`} aria-haspopup="dialog" onClick={() => setViewing(true)} className="block rounded-full">
+              <ProfileAvatar src={p.user.profile_image} name={p.user.full_name} size={100} morphId={id} />
+            </button>
+          ) : <ProfileAvatar src={p.user.profile_image} name={p.user.full_name} size={100} morphId={id} />}
           {p.is_self ? (
             <button type="button" aria-label="Change your photographs" onClick={() => nav("/profile")} className="p-press absolute -bottom-0.5 -right-0.5 grid size-9 place-items-center rounded-full bg-accent text-on-accent shadow-[0_0_0_3px_var(--bg)]"><CameraIcon size={18} /></button>
           ) : null}
@@ -102,6 +115,7 @@ export default function ProfileScreen({ view: asked }: { view: ProfileView }) {
       {shared ? <Suspense fallback={null}><ShareSheet open={share} p={p} view={view} onClose={() => setShare(false)} /></Suspense> : null}
       {!p.is_self ? <MoreSheet open={more} onClose={() => setMore(false)} id={p.user.id} name={first} onReport={() => { setMore(false); setReport(true); }} /> : null}
       {!p.is_self ? <ReportSheet open={report} onClose={() => setReport(false)} id={p.user.id} name={first} /> : null}
+      {viewing && photos.length ? <PhotoViewer photos={photos} name={p.user.full_name} onClose={() => setViewing(false)} /> : null}
     </Page>
   );
 }

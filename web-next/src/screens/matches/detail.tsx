@@ -10,12 +10,14 @@
  */
 import type { S } from "@cm/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
 import { CheckIcon, MailIcon, UsersIcon } from "@/components/dashboard/icons";
 import { AvailablePlayers } from "@/components/ready-to-play";
 import { ChevronRightIcon, CircleCheckIcon, CopyIcon, MessageIcon } from "@/components/fees/art";
+import { HoldToConfirm } from "@/components/fx/hold";
+import { ProgressButton } from "@/components/fx/progress-button";
 import { type Match, STATUS_LABEL, TRANSITION_LABEL, isOpen, isOver } from "@/components/match-bits";
 import { ArrowUpRightIcon, CalendarPlusIcon, CircleXIcon, LinkIcon, LockIcon, MoreIcon, QuestionIcon, ShareOutIcon, UserSearchIcon } from "@/components/matches/art";
 import {
@@ -27,9 +29,10 @@ import { Page } from "@/components/motion";
 import { useOneShort } from "@/components/one-short";
 import { type PeekPlayer, PlayerPeekSheet } from "@/components/player-peek";
 import { Switch, cx } from "@/components/ui";
-import { API_URL, api, errorText } from "@/lib/api";
+import { API_URL, api, errorCode, errorText } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { when } from "@/lib/format";
+import { useFx } from "@/lib/motion-trial";
 
 type Roster = S<"RosterOut">;
 type Invite = S<"InviteLinkOut">;
@@ -72,10 +75,28 @@ export default function MatchDetailScreen() {
     mutationFn: (note: string | null) => api(`/matches/${id}/join-requests`, { method: "POST", body: note ? { commitment: "tentative", commitment_note: note } : {} }),
     onSuccess: () => done("Request sent. The captain confirms spots and you'll be notified."), onError: fail,
   });
+  // motion trial: "Accept invitation" tells the story of its own request (Accepting… then Accepted)
+  const progress = useFx("button");
+  const answering = useRef(false);   // two taps in the same instant send one answer
+  const [checking, setChecking] = useState(false);
+  const answered = (yes: boolean) => (yes ? "You're in. The captain confirms your spot and you'll be notified." : "Declined. The captain has been told.");
   const answer = useMutation({
     mutationFn: (a: { yes: boolean; note?: string | null }) => api(`/invitations/${m!.my_invitation_id}/${a.yes ? "accept" : "reject"}`, { method: "POST", body: a.yes && a.note ? { commitment: "tentative", commitment_note: a.note } : {} }),
-    onSuccess: (_r, a) => done(a.yes ? "You're in. The captain confirms your spot and you'll be notified." : "Declined. The captain has been told."), onError: fail,
+    onSuccess: (_r, a) => done(answered(a.yes)),
+    onError: async (e, a) => {
+      // The request timed out, so the answer may or may not have reached the server. Look before offering a retry.
+      if (progress && errorCode(e) === "NETWORK_TIMEOUT") {
+        setChecking(true);
+        await qc.refetchQueries({ queryKey: ["match", id] }).catch(() => undefined);
+        setChecking(false);
+        const fresh = qc.getQueryData<Match>(["match", id]);
+        if (fresh?.my_invitation_status && fresh.my_invitation_status !== "pending") { done(answered(a.yes)); return; }
+      }
+      fail(e);
+    },
   });
+  const accepting = answer.isPending && answer.variables?.yes === true;
+  const accepted = answer.isSuccess && answer.variables?.yes === true;
   const takeBack = useMutation({
     mutationFn: () => api(`/invitations/${m!.my_invitation_id}/cancel`, { method: "POST", body: {} }),
     onSuccess: () => done("Request withdrawn."), onError: fail,
@@ -184,10 +205,15 @@ export default function MatchDetailScreen() {
                 <>
                   <div className="flex items-center justify-between gap-3"><h2 className="d-h2">You've been invited</h2><Pill tone="warn">Invited</Pill></div>
                   <p className="d-sub">{m.captain.full_name} asked you to play.</p>
-                  <button type="button" className="d-btn d-press" disabled={answer.isPending} onClick={() => answer.mutate({ yes: true })}><CheckIcon size={22} />Accept invitation</button>
+                  {progress ? (
+                    <ProgressButton className="d-btn d-press" phase={accepting ? "busy" : accepted ? "done" : "idle"} disabled={answer.isPending && !accepting}
+                      idle={<><CheckIcon size={22} />Accept invitation</>} busy={checking ? "Checking…" : "Accepting…"} done="Accepted"
+                      say={accepted ? "Invitation accepted" : checking ? "Checking whether your answer went" : "Accepting the invitation"}
+                      onClick={() => { if (answering.current || answer.isPending) return; answering.current = true; answer.mutate({ yes: true }, { onSettled: () => { answering.current = false; } }); }} />
+                  ) : <button type="button" className="d-btn d-press" disabled={answer.isPending} onClick={() => answer.mutate({ yes: true })}><CheckIcon size={22} />Accept invitation</button>}
                   <div className="grid grid-cols-2 gap-2.5">
-                    <button type="button" className="d-btn-2" disabled={answer.isPending} onClick={() => setSheet("maybe-accept")}>Maybe</button>
-                    <button type="button" className="d-btn-2" disabled={answer.isPending} onClick={() => answer.mutate({ yes: false })}>Decline</button>
+                    <button type="button" className="d-btn-2" disabled={answer.isPending || accepted} onClick={() => setSheet("maybe-accept")}>Maybe</button>
+                    <button type="button" className="d-btn-2" disabled={answer.isPending || accepted} onClick={() => answer.mutate({ yes: false })}>Decline</button>
                   </div>
                 </>
               ) : (
@@ -289,7 +315,7 @@ export default function MatchDetailScreen() {
       <Sheet open={sheet === "share"} onClose={() => setSheet(null)} title="Share match">
         {sheet === "share" ? (manager && open ? <InviteBox matchId={m.id} title={m.title} /> : <ShareBox m={m} />) : null}
       </Sheet>
-      <CallOffSheet open={sheet === "calloff"} onClose={() => setSheet(null)} squad={c.confirmed_total} busy={cancel.isPending} onCancel={(r) => cancel.mutate(r)} />
+      <CallOffSheet open={sheet === "calloff"} onClose={() => setSheet(null)} squad={c.confirmed_total} busy={cancel.isPending} onCancel={(r) => cancel.mutate(r)} what={{ title: m.title, when: `${matchWhen(m).long}, ${matchWhen(m).start}`, where: shortPlace(m.venue) }} />
       <ManagePlayerSheet entry={managing} onClose={() => setManaging(null)} busy={remove.isPending} onRemove={(e) => remove.mutate(e.player.id)}
         onProfile={(e) => { setManaging(null); setPeek({ id: e.player.id, name: e.player.full_name, image: e.player.profile_image, role: e.assigned_role }); }} feeTo={feeTo} />
       <PlayerPeekSheet player={peek} onClose={() => setPeek(null)} />
@@ -385,15 +411,24 @@ function ManagePlayerSheet({ entry, onClose, busy, onRemove, onProfile, feeTo }:
   );
 }
 
-function CallOffSheet({ open, onClose, squad, busy, onCancel }: { open: boolean; onClose: () => void; squad: number; busy: boolean; onCancel: (reason: string) => void }) {
+function CallOffSheet({ open, onClose, squad, busy, onCancel, what }: { open: boolean; onClose: () => void; squad: number; busy: boolean; onCancel: (reason: string) => void; what: { title: string; when: string; where: string | null } }) {
   const [reason, setReason] = useState("");
+  const hold = useFx("hold");   // motion trial: the red button is held for 900 ms; two plain steps stay available
+  // every opening starts at the first step, even one that comes while the sheet is still sliding away
+  const [seen, setSeen] = useState({ open, n: 0 });
+  if (seen.open !== open) setSeen({ open, n: seen.n + (open ? 1 : 0) });
   return (
     <Sheet open={open} onClose={busy ? () => undefined : onClose} title="Call off the match?">
       <div className="dash font-ui flex flex-col gap-3">
+        {hold ? <p data-testid="calloff-what" className="rounded-[12px] border border-[var(--d-line)] px-3.5 py-2.5 text-[1rem]"><span className="block font-semibold">{what.title}</span><span className="block text-[0.9375rem] text-[var(--d-ink-2)]">{[what.when, what.where].filter(Boolean).join(" · ")}</span></p> : null}
         <p className="text-[1rem]">{squad > 0 ? `${squad} ${squad === 1 ? "player" : "players"} will be told, and any shared fees are closed.` : "It disappears from everyone's upcoming matches."} This can't be undone.</p>
         <label className="block"><span className="mb-1.5 block text-[0.9375rem] font-semibold">Reason</span>
           <textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} rows={2} placeholder="e.g. Ground waterlogged" className={noteCls} /></label>
-        <div className="grid grid-cols-2 gap-2.5"><button type="button" className="d-btn-2" disabled={busy} onClick={onClose}>Keep match</button><button type="button" className="d-btn !bg-[#b42318]" disabled={busy || reason.trim().length < 3} onClick={() => onCancel(reason.trim())}>{busy ? "Calling off…" : "Call it off"}</button></div>
+        {hold ? (
+          <HoldToConfirm key={seen.n} action="Call it off" holdLabel="Hold to call off" yesLabel="Yes, call it off" busyLabel="Calling off…" backLabel="Keep match"
+            question={`Call off ${what.title} on ${what.when}?`} busy={busy} disabled={reason.trim().length < 3}
+            onConfirm={() => onCancel(reason.trim())} onBack={onClose} className="d-btn !bg-[#b42318]" secondaryClassName="d-btn-2" />
+        ) : <div className="grid grid-cols-2 gap-2.5"><button type="button" className="d-btn-2" disabled={busy} onClick={onClose}>Keep match</button><button type="button" className="d-btn !bg-[#b42318]" disabled={busy || reason.trim().length < 3} onClick={() => onCancel(reason.trim())}>{busy ? "Calling off…" : "Call it off"}</button></div>}
       </div>
     </Sheet>
   );

@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import { peekReturnTo, setReturnTo, takeReturnTo } from "@/lib/return-to";
 import { Navigate, Outlet, Route, Routes as RRoutes, useLocation, useParams } from "react-router";
 
+import { MotionTrialGate } from "./components/fx/gate";
 import { Routes as Animated } from "./components/motion";
 import { Shell } from "./components/shell";
 import { Spinner } from "./components/ui";
@@ -10,6 +11,7 @@ import { api } from "./lib/api";
 import { isAdmin, useAuth } from "./lib/auth";
 import { rememberInvite, reportOpen, trackTime } from "./lib/presence";
 import { RACKET_ON } from "./lib/sports";
+import { ProfileScreenLazy } from "./screens/profile/lazy";
 
 const S = {
   Opening: lazy(() => import("./screens/opening")),
@@ -31,7 +33,7 @@ const S = {
   Team: lazy(() => import("./screens/teams/detail")),
   NewTeam: lazy(() => import("./screens/teams/new")),
   Players: lazy(() => import("./screens/players/find")),
-  Profile2: lazy(() => import("./screens/profile")),
+  Profile2: ProfileScreenLazy,
   PlayerRating: lazy(() => import("./screens/players/detail")),
   Notifications: lazy(() => import("./screens/notifications")),
   Me: lazy(() => import("./screens/me")),
@@ -72,6 +74,7 @@ const S = {
   Onboarding: lazy(() => import("./screens/onboarding")),
   Create: lazy(() => import("./screens/create")),
   Soon: lazy(() => import("./screens/soon")),
+  MotionTrial: lazy(() => import("./screens/motion-trial")),
 };
 
 function Splash() {
@@ -135,6 +138,7 @@ export default function App() {
   if (!ready) return <Splash />;
   return (
     <Suspense fallback={<Splash />}>
+      <MotionTrialGate />
       <Animated>
         <RRoutes location={loc}>
           <Route path="/i/:token" element={<Invite />} />
@@ -151,6 +155,7 @@ export default function App() {
           <Route path="/register" element={<Gate><S.Register /></Gate>} />
           <Route path="/onboarding" element={<Gate><S.Onboarding /></Gate>} />
           <Route path="/whatsapp-sim" element={<S.WhatsAppSim />} />
+          <Route path="/motion-trial" element={<S.MotionTrial />} />
           <Route element={<Gate><Shell /></Gate>}>
             <Route index element={<S.Home />} />
             <Route path="/matches" element={<S.Matches />} />

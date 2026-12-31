@@ -11,6 +11,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { type ReactNode, useState } from "react";
 import { Link, useNavigate } from "react-router";
 
+import { Block, Handoff, Line } from "@/components/fx/handoff";
 import { type Format, formatLabel } from "@/components/match-bits";
 import { LocationSheet, useSearchFrom, useToast } from "@/components/misc-bits";
 import { styleLabel } from "@/components/player-bits";
@@ -137,13 +138,41 @@ const passes: Record<Filter, (o: Opp) => boolean> = {
 };
 const needsOf = (o: Opp) => Object.entries(o.roles_needed ?? {}).filter(([, n]) => (n as number) > 0).map(([r]) => r);
 
+/** The card's outer shape, shared by the real card and its loading placeholder. */
+const GAME_CARD = "d-card flex w-[84vw] max-w-[318px] flex-col p-3.5";
+
+/** Motion trial: "Games for you" while it loads, laid out as the real thing: the filter chips, then cards with the
+ *  team badge, two lines, day, place, tags and the two buttons. */
+function GamesSkeleton() {
+  return (
+    <div>
+      <div className="ph-rail ph-chips !overflow-hidden !pb-2 !pt-0.5">{[84, 72, 110, 86].map((w, i) => <Block key={i} className="h-10 !rounded-full" style={{ width: w }} />)}</div>
+      <div className="ph-rail !overflow-hidden">
+        {[0, 1].map((i) => (
+          <div key={i} className={GAME_CARD}>
+            <div className="flex items-center gap-3">
+              <Block className="size-[42px] shrink-0 !rounded-xl" />
+              <div className="min-w-0 flex-1"><Line className="text-[0.9688rem] font-bold tracking-[-0.015em]" w="58%" /><Line className="d-sub !text-[0.8125rem]" w="78%" /></div>
+              <span className="-mr-2 -mt-1 size-11 shrink-0" />
+            </div>
+            <Line className="mt-2.5 text-[1.0313rem] font-bold tracking-[-0.02em]" w="52%" />
+            <Line className="d-sub mt-0.5" w="68%" />
+            <div className="mt-2.5 flex flex-wrap gap-1.5">{[44, 104, 112, 96].map((w, j) => <span key={j} className="ph-tag !bg-transparent !p-0"><Block className="!rounded-md" style={{ width: w, height: "1.6875em" }} /></span>)}</div>
+            <div className="mt-3 flex gap-2 pt-0.5"><Block className="min-h-[46px] flex-1 !rounded-xl" /><Block className="min-h-[46px] w-[78px] !rounded-[11px]" /></div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function GameCard({ o, myRole, busy, onJoin, onSave }: { o: Opp; myRole: string | null; busy: boolean; onJoin: () => void; onSave: () => void }) {
   const needs = needsOf(o);
   const mine = !!myRole && needs.includes(myRole);
   const team = o.team?.team_name ?? "Team";
   const asked = o.my_status === "pending" || o.my_status === "accepted";
   return (
-    <article aria-label={`${o.title}, ${team}`} className="d-card flex w-[84vw] max-w-[318px] flex-col p-3.5">
+    <article aria-label={`${o.title}, ${team}`} className={GAME_CARD}>
       <div className="flex items-center gap-3">
         <Avatar src={mediaUrl(o.team?.logo)} name={team} size={42} className="!rounded-xl" />
         <div className="min-w-0 flex-1">
@@ -222,8 +251,8 @@ export function GamesForYou({ myRole, ready, exclude, place }: { myRole: string 
   return (
     <section aria-labelledby="games-title">
       <Heading id="games-title" action={all.length ? <ViewAll to="/quick-match" label="View all games" /> : null}>Games for you</Heading>
-      {games.data === undefined || !ready ? (games.isError ? <LoadError what="games near you" onRetry={() => void games.refetch()} /> : <Skeleton className="h-[212px] !rounded-2xl" />) : (
-        <>
+      {(games.data === undefined || !ready) && games.isError ? <LoadError what="games near you" onRetry={() => void games.refetch()} /> : (
+        <Handoff ready={games.data !== undefined && ready} label="Loading games for you" before={<Skeleton className="h-[212px] !rounded-2xl" />} skeleton={<GamesSkeleton />}>
           {all.length ? (
             <div role="group" aria-label="Show" className="ph-rail ph-chips !pb-2 !pt-0.5">
               {FILTERS.map((f) => <button key={f.key} type="button" aria-pressed={shownFilter === f.key} onClick={() => setFilter(f.key)} className="ph-chip d-press">{f.label}</button>)}
@@ -248,7 +277,7 @@ export function GamesForYou({ myRole, ready, exclude, place }: { myRole: string 
           ) : shownFilter === "weekend" ? <EmptyGames title="Nothing open this weekend yet">{showAll}{teams}</EmptyGames>
             : shownFilter === "nearby" ? <EmptyGames title={`Nothing within ${NEAR_KM} km`} body={`There are open games a little further out, up to ${radius} km.`}>{showAll}</EmptyGames>
             : <EmptyGames title="Nothing starting in the next two days">{showAll}</EmptyGames>}
-        </>
+        </Handoff>
       )}
       {node}
     </section>

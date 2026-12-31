@@ -1,6 +1,8 @@
 import { AnimatePresence, motion, useReducedMotion, type Variants } from "motion/react";
-import type { ReactNode } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import { useLocation } from "react-router";
+
+import { morphing, subscribeMorph } from "@/lib/photo-morph";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -11,8 +13,10 @@ export const stagger = (delay = 0.05): Variants => ({ hidden: {}, show: { transi
 /** Page wrapper: fades/rises in on route change, like a card arriving on the table. */
 export function Page({ children, className }: { children: ReactNode; className?: string }) {
   const reduce = useReducedMotion();
+  // motion trial, shared photo: while a tapped photograph is travelling between two pages, only it moves
+  const still = useSyncExternalStore(subscribeMorph, morphing, () => false) || reduce;
   return (
-    <motion.main initial={reduce ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={reduce ? undefined : { opacity: 0, y: -8 }} transition={{ duration: 0.4, ease: EASE }} className={className}>
+    <motion.main initial={still ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={still ? undefined : { opacity: 0, y: -8 }} transition={{ duration: 0.4, ease: EASE }} className={className}>
       {children}
     </motion.main>
   );

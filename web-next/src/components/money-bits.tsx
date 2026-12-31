@@ -7,6 +7,9 @@ import { formatPaise } from "@cm/shared";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useState, type ReactNode } from "react";
 
+import { Lifted } from "@/components/fx/recede";
+import { useFx } from "@/lib/motion-trial";
+
 import { Button, Icon, Muted, cx } from "./ui";
 
 // ------------------------------------------------------------------ labels
@@ -108,8 +111,11 @@ export function ShareBox({ text, url }: { text: string; url?: string }) {
 
 // ------------------------------------------------------------------ sheet
 /** Bottom sheet: slides up over a veil; closes on the veil, Escape, or the handle. */
-export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title?: string; children: ReactNode }) {
+/** `recede` and `handle` are used by the UAT motion trial only (the page stepping back behind a filter sheet, and a
+ *  sheet with a resize handle). Without the trial they change nothing. */
+export function Sheet({ open, onClose, title, children, recede = false, handle }: { open: boolean; onClose: () => void; title?: string; children: ReactNode; recede?: boolean; handle?: ReactNode }) {
   const reduce = useReducedMotion();
+  const lifted = useFx("recede") && recede;
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
@@ -118,14 +124,14 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
     document.body.style.overflow = "hidden";
     return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = prev; };
   }, [open, onClose]);
-  return (
+  const sheet = (
     <AnimatePresence>
       {open ? (
         <motion.div key="veil" className="fixed inset-0 z-50 flex items-end justify-center veil" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
           <motion.div role="dialog" aria-modal aria-label={title} onClick={(e) => e.stopPropagation()}
             initial={reduce ? false : { y: "100%" }} animate={{ y: 0 }} exit={reduce ? undefined : { y: "100%" }} transition={{ type: "spring", stiffness: 420, damping: 40 }}
             className="w-full max-w-[560px] rounded-t-[28px] bg-surface px-5 pb-[max(env(safe-area-inset-bottom),20px)] pt-3 shadow-card">
-            <button type="button" aria-label="Close" onClick={onClose} className="mx-auto mb-3 block h-1.5 w-12 rounded-full bg-line-strong" />
+            {handle ?? <button type="button" aria-label="Close" onClick={onClose} className="mx-auto mb-3 block h-1.5 w-12 rounded-full bg-line-strong" />}
             {title ? <h3 className="text-title mb-4">{title}</h3> : null}
             {children}
           </motion.div>
@@ -133,6 +139,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
       ) : null}
     </AnimatePresence>
   );
+  return lifted ? <Lifted open={open}>{sheet}</Lifted> : sheet;
 }
 
 /** Ask for one line of text (a reason, a message) in a sheet. */

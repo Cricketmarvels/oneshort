@@ -1,0 +1,89 @@
+/* The UAT motion trial (src/lib/motion-trial.ts). Every rule here is reached only by markup the trial renders,
+   so with the trial off (production) none of it applies. Movement is transforms and opacity only. */
+
+/* 1. Skeleton handoff: the placeholder and the real card share one grid cell, so the swap happens in place. */
+.fx-stack { display: grid; grid-template-columns: minmax(0, 1fr); }
+.fx-stack > * { grid-area: 1 / 1; min-width: 0; }
+.fx-wait { visibility: hidden; }
+.fx-in { animation: fx-in 200ms ease-out both; }
+.fx-out { animation: fx-out 200ms ease-out both; pointer-events: none; }
+@keyframes fx-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fx-out { from { opacity: 1; } to { opacity: 0; } }
+/* a line of placeholder text: the real line's own font size and line height, with a bar drawn inside it */
+.fx-line { position: relative; }
+.fx-line > i { position: absolute; left: 0; top: 50%; height: 0.62em; transform: translateY(-50%); border-radius: 6px; }
+
+/* 2. Tab pill: one background that travels between the tabs. */
+.fx-pill-host { position: relative; isolation: isolate; }
+.fx-pill-host > [role="tab"], .fx-pill-host > [role="radio"] { position: relative; z-index: 1; }
+.fx-pill { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; background: var(--d-green); will-change: transform;
+  transition: transform 300ms cubic-bezier(0.3, 1.18, 0.4, 1), width 300ms cubic-bezier(0.3, 1.18, 0.4, 1), height 300ms cubic-bezier(0.3, 1.18, 0.4, 1); }
+/* a damped spring, sampled: a small overshoot, settled by 300 ms */
+@supports (transition-timing-function: linear(0, 1)) {
+  .fx-pill { transition-timing-function: linear(0, 0.125, 0.364, 0.595, 0.773, 0.892, 0.962, 0.998, 1.012, 1.015, 1.013, 1.009, 1.006, 1.003, 1.002, 1.001, 1); }
+}
+
+/* 3. Button to progress: the same button, three labels in one cell. */
+.fx-pb { position: relative; overflow: hidden; }
+.fx-pb[aria-disabled="true"] { cursor: default; }
+.fx-pb-labels { display: grid; place-items: center; min-width: 0; }
+.fx-pb-labels > span { grid-area: 1 / 1; display: inline-flex; min-width: 0; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; transition: opacity 160ms ease, transform 160ms ease; }
+.fx-pb-labels > span[aria-hidden="true"] { opacity: 0; transform: translateY(5px); pointer-events: none; }
+.fx-pb-bar { position: absolute; left: 0; bottom: 0; height: 3px; width: 38%; border-radius: 3px; background: currentColor; opacity: 0.75; animation: fx-pb-run 1.05s ease-in-out infinite; }
+@keyframes fx-pb-run { from { transform: translateX(-110%); } to { transform: translateX(275%); } }
+.fx-pb-tick { animation: fx-pb-tick 220ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes fx-pb-tick { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+/* 4. Number roll: the number itself is ordinary text; for 200 ms a decoration drawn exactly over it rolls the
+   digits that changed. The decoration is a zero-width box on the same baseline, so nothing shifts when it ends. */
+.fx-roll { white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; }
+.fx-roll-digits { display: inline-block; width: 0; white-space: nowrap; vertical-align: baseline; pointer-events: none; user-select: none; -webkit-user-select: none; opacity: 0; animation: fx-roll-over 200ms steps(1, end) both; }
+.fx-roll-text[data-rolled] { animation: fx-roll-under 200ms steps(1, end) both; }
+@keyframes fx-roll-over { from { opacity: 1; } to { opacity: 0; } }
+@keyframes fx-roll-under { from { opacity: 0; } to { opacity: 1; } }
+.fx-digit { display: inline-block; position: relative; }
+.fx-digit::after { content: attr(data-d); display: inline-block; }
+.fx-digit[data-prev]::after { animation: fx-roll-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.fx-digit[data-prev]::before { content: attr(data-prev); position: absolute; left: 0; top: 0; animation: fx-roll-out 200ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.fx-digit[data-dir="up"] { --fx-from: 70%; --fx-to: -70%; }
+.fx-digit[data-dir="down"] { --fx-from: -70%; --fx-to: 70%; }
+@keyframes fx-roll-in { from { transform: translateY(var(--fx-from)); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+@keyframes fx-roll-out { from { transform: translateY(0); opacity: 1; } to { transform: translateY(var(--fx-to)); opacity: 0; } }
+
+/* 5. Shared photo: the travelling copy of the tapped photograph. */
+.fx-ghost { position: fixed; left: 0; top: 0; z-index: 70; margin: 0; border-radius: 9999px; object-fit: cover; object-position: center; pointer-events: none; transform-origin: 0 0; will-change: transform; background: #efe8de; }
+
+/* 6. Stack recede: the veil keeps its tint but not its blur while the page behind is scaled. A blur over a layer
+   that is moving has to be redrawn every frame (slow on modest phones), and it would hide the step back itself. */
+[data-fx-lifted="recede"] .veil { backdrop-filter: none; }
+
+/* 7. Detents: the sheet's handle becomes its size control. */
+.fx-handle { position: relative; display: block; margin: 0 auto 12px; height: 6px; width: 48px; border-radius: 9999px; background: var(--line-strong); touch-action: none; cursor: grab; }
+.fx-handle::before { content: ""; position: absolute; left: -110px; right: -110px; top: -14px; bottom: -22px; }
+.fx-handle:active { cursor: grabbing; }
+.fx-handle:focus-visible { outline: 2px solid var(--accent); outline-offset: 6px; }
+.fx-detent-dots { display: flex; justify-content: center; gap: 5px; margin: -6px 0 8px; }
+.fx-detent-dots > i { height: 4px; width: 4px; border-radius: 9999px; background: var(--line-strong); transition: background-color 160ms, transform 160ms; }
+.fx-detent-dots > i[data-on] { background: var(--accent); transform: scale(1.35); }
+
+/* 8. Velocity tilt: the photograph viewer. */
+.fx-viewer { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: rgb(22 18 15 / 0.94); animation: fx-in 180ms ease-out both; }
+.fx-viewer-stage { display: grid; height: 100%; width: 100%; place-items: center; overflow: hidden; touch-action: pan-y pinch-zoom; }
+.fx-viewer-photo { max-height: 78dvh; max-width: min(92vw, 560px); border-radius: 18px; object-fit: contain; user-select: none; -webkit-user-drag: none; -webkit-touch-callout: none; will-change: transform; cursor: grab; animation: fx-viewer-in 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.fx-viewer-photo[data-round] { width: min(78vw, 360px); height: min(78vw, 360px); border-radius: 9999px; object-fit: cover; }
+@keyframes fx-viewer-in { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: scale(1); } }
+.fx-viewer-btn { position: absolute; display: grid; height: 44px; width: 44px; place-items: center; border-radius: 9999px; background: rgb(255 255 255 / 0.14); color: #fff; }
+.fx-viewer-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* 9. Hold to confirm: the fill inside the button. */
+.fx-hold { position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.fx-hold > .fx-hold-fill { position: absolute; inset: 0; transform: scaleX(0); transform-origin: 0 50%; background: rgb(0 0 0 / 0.28); transition: transform 150ms ease-out; }
+.fx-hold[data-holding] > .fx-hold-fill { transform: scaleX(1); transition: transform 900ms linear; }
+.fx-hold > span { position: relative; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-pb-bar { animation: none; width: 100%; opacity: 0.4; }
+  .fx-roll-digits { display: none; }
+  .fx-roll-text[data-rolled] { animation: none; }
+  .fx-viewer, .fx-viewer-photo { animation: none; }
+}

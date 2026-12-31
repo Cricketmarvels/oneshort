@@ -8,6 +8,8 @@ import { type ReactNode, useState } from "react";
 import { Link, useNavigate } from "react-router";
 
 import { Wordmark } from "@/components/brand";
+import { Block, Line } from "@/components/fx/handoff";
+import { Roll } from "@/components/fx/roll";
 import { LocationSheet, useSearchFrom } from "@/components/misc-bits";
 import { Skeleton, cx } from "@/components/ui";
 import { mediaUrl } from "@/lib/api";
@@ -129,7 +131,7 @@ export function SquadProgress({ confirmed, capacity, closed = false }: { confirm
         <div className="h-full rounded-full bg-[var(--d-green)] transition-[width] duration-300 ease-out motion-reduce:transition-none" style={{ width: `${(100 * got) / cap}%` }} />
       </div>
       <div className="mt-2 flex items-baseline justify-between gap-3 text-[0.9375rem]">
-        <span className="text-[var(--d-ink-2)]">{got} of {cap} confirmed</span>
+        <span className="text-[var(--d-ink-2)]"><Roll value={got} /> of {cap} confirmed</span>
         <span className={cx("font-medium", left === 0 ? "text-[var(--d-green)]" : "text-[var(--d-action)]")}>{note}</span>
       </div>
     </div>
@@ -185,6 +187,23 @@ export function HeroSkeleton() {
     <div className="d-card mt-4 overflow-hidden" aria-busy="true" aria-label="Loading your next match">
       <Skeleton className="aspect-[3/1] w-full !rounded-none" />
       <div className="p-4"><Skeleton className="h-7 w-3/5" /><Skeleton className="mt-3 h-5 w-2/5" /><Skeleton className="mt-4 h-[9px] w-full" /><Skeleton className="mt-4 h-[50px] w-full !rounded-xl" /></div>
+    </div>
+  );
+}
+
+/** Motion trial: the next-match card while it loads, laid out as the card itself (photo, date, ground, squad bar,
+ *  main button, two side buttons), so the real card can take its place without anything moving. */
+export function NextMatchSkeleton() {
+  return (
+    <div className="d-card mt-4 overflow-hidden">
+      <Block className="aspect-[3/1] w-full !rounded-none" />
+      <div className="p-4">
+        <Line className="d-fact" w="58%" />
+        <div className="mt-1.5 flex min-h-9 items-center"><Line className="min-w-0 flex-1 text-[1.0625rem]" w="46%" /></div>
+        <div className="mt-3"><Block className="h-[9px] w-full !rounded-full" /><Line className="mt-2 text-[0.9375rem]" w="40%" /></div>
+        <div className="mt-4"><Block className="h-[50px] w-full !rounded-xl" /></div>
+        <div className="mt-2.5 grid grid-cols-2 gap-2.5"><Block className="h-[46px] !rounded-[11px]" /><Block className="h-[46px] !rounded-[11px]" /></div>
+      </div>
     </div>
   );
 }

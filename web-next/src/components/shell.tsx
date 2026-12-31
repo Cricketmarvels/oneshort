@@ -24,12 +24,12 @@ export function Shell() {
   const unread = useUnread();
   return (
     <div className="min-h-dvh paper">
-      <div className={cx("mx-auto w-full max-w-[560px] px-4 safe-top", focused ? "pb-4" : "pb-[calc(88px+env(safe-area-inset-bottom))]")}>
+      <div data-fx-recede="" className={cx("mx-auto w-full max-w-[560px] px-4 safe-top", focused ? "pb-4" : "pb-[calc(88px+env(safe-area-inset-bottom))]")}>
         <Outlet />
       </div>
       <JoinedToast show={!focused && tabs.some((t) => t.to === pathname)} />
       {/* Bottom bar: outline icons, the current tab in bronze with a filled icon. No pill, no underline. */}
-      {focused ? null : <nav aria-label="Main" className="font-ui fixed inset-x-0 bottom-0 z-30 flex justify-center rounded-t-2xl border-t border-[#e2ded8] bg-[#fffdfa]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl">
+      {focused ? null : <nav aria-label="Main" data-fx-recede="" className="font-ui fixed inset-x-0 bottom-0 z-30 flex justify-center rounded-t-2xl border-t border-[#e2ded8] bg-[#fffdfa]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl">
         <div className="flex w-full max-w-[560px] items-stretch px-1">
           {tabs.map((t) => (
             <NavLink key={t.to} to={t.to} end={t.to === "/"} className="relative flex min-h-[60px] flex-auto flex-col px-0.5 items-center justify-center gap-0.5 py-1.5 text-[0.6875rem] font-medium tracking-[-0.01em] text-[#3d3631] transition-colors duration-200 aria-[current=page]:font-semibold aria-[current=page]:text-[#874713]">

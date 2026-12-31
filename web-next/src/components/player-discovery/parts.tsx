@@ -11,11 +11,15 @@ import { useNavigate } from "react-router";
 
 import { CalendarIcon, CheckIcon, ChevronDownIcon, PinIcon, PlusIcon } from "@/components/dashboard/icons";
 import { FALLBACK_PHOTO } from "@/components/dashboard/parts";
+import { Block, Line } from "@/components/fx/handoff";
+import { TabPill } from "@/components/fx/pill";
+import { Roll } from "@/components/fx/roll";
 import { Sheet } from "@/components/money-bits";
 import { BoltIcon, HelpIcon, PlayerSearchIcon } from "@/components/player-discovery/art";
 import { BackIcon } from "@/components/profile/icons";
 import { Skeleton, cx } from "@/components/ui";
 import { mediaUrl } from "@/lib/api";
+import { useFx } from "@/lib/motion-trial";
 
 export type Match = S<"MatchOut">;
 export type Mode = "auto" | "browse";
@@ -51,12 +55,14 @@ export function FindPlayersHeader({ title = "Find players", onBack, onHelp }: { 
 const MODES: Array<{ v: Mode; l: string; Icon: (p: { size?: number }) => ReactNode }> = [{ v: "auto", l: "Auto invite", Icon: BoltIcon }, { v: "browse", l: "Browse players", Icon: PlayerSearchIcon }];
 /** Auto invite / Browse players. Left and right arrow keys move between them. */
 export function DiscoveryModeTabs({ value, onChange }: { value: Mode; onChange: (m: Mode) => void }) {
+  const pill = useFx("tabs");   // motion trial: one green background slides between the two tabs
   return (
-    <div role="tablist" aria-label="Find players" className="flex gap-1 rounded-full border border-[var(--d-line)] bg-[#f4efe8] p-1"
+    <div role="tablist" aria-label="Find players" className={cx("flex gap-1 rounded-full border border-[var(--d-line)] bg-[#f4efe8] p-1", pill && "fx-pill-host")}
       onKeyDown={(e) => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); const next = value === "auto" ? "browse" : "auto"; onChange(next); document.getElementById(`find-tab-${next}`)?.focus(); } }}>
+      {pill ? <TabPill active={value} /> : null}
       {MODES.map(({ v, l, Icon }) => (
         <button key={v} id={`find-tab-${v}`} type="button" role="tab" aria-selected={value === v} aria-controls={`find-panel-${v}`} tabIndex={value === v ? 0 : -1} onClick={() => onChange(v)}
-          className={cx("flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full text-[1rem] font-semibold transition-colors duration-200 motion-reduce:transition-none max-[359px]:text-[0.9375rem]", value === v ? "bg-[var(--d-green)] text-white" : "text-[var(--d-ink)]")}>
+          className={cx("flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full text-[1rem] font-semibold transition-colors duration-200 motion-reduce:transition-none max-[359px]:text-[0.9375rem]", value === v ? (pill ? "text-white" : "bg-[var(--d-green)] text-white") : "text-[var(--d-ink)]")}>
           <Icon size={20} /><span className="truncate">{l}</span>
         </button>
       ))}
@@ -104,9 +110,9 @@ export function PrefRow({ icon, label, value, onClick, first, hint }: { icon: Re
 }
 
 /** One-of-several choice in a bottom sheet (distance, time, sort order). */
-export function OptionSheet<T extends string | number>({ open, onClose, title, note, value, options, onPick }: { open: boolean; onClose: () => void; title: string; note?: string; value: T; options: Array<{ value: T; label: string; sub?: string }>; onPick: (v: T) => void }) {
+export function OptionSheet<T extends string | number>({ open, onClose, title, note, value, options, onPick, recede }: { open: boolean; onClose: () => void; title: string; note?: string; value: T; options: Array<{ value: T; label: string; sub?: string }>; onPick: (v: T) => void; recede?: boolean }) {
   return (
-    <Sheet open={open} onClose={onClose} title={title}>
+    <Sheet open={open} onClose={onClose} title={title} recede={recede}>
       {note ? <p className="font-ui -mt-2 mb-3 text-[0.9375rem] leading-snug text-[var(--d-ink-2)]">{note}</p> : null}
       <div role="radiogroup" aria-label={title} className="font-ui overflow-hidden rounded-[14px] border border-[var(--d-line)]">
         {options.map((o, i) => {
@@ -158,7 +164,7 @@ export function SelectedMatchCard({ m, suggested }: { m: Match; suggested?: bool
         <span className="shrink-0 text-[0.9375rem] tabular-nums">{pct}%</span>
       </div>
       <div className="mt-1.5 flex items-baseline justify-between gap-3 text-[0.9375rem]">
-        <span>{joined} of {cap} joined</span>
+        <span><Roll value={joined} /> of {cap} joined</span>
         <span className={cx("font-semibold", left ? "text-[var(--d-action)]" : "text-[#165c32]")}>{left ? `${left} ${left === 1 ? "spot" : "spots"} left` : "Squad full"}</span>
       </div>
       {suggested ? <p className="mt-2 text-[0.8125rem] text-[var(--d-ink-2)]">Your next match with open spots. Tap Change to pick another.</p> : null}
@@ -210,6 +216,31 @@ export function MatchSlotState({ state, onRetry, onCreate, onChoose, others }: {
 // ------------------------------------------------------------------ loading and errors
 export function DiscoverySkeleton({ rows = 4 }: { rows?: number }) {
   return <div aria-busy aria-label="Loading players" className="space-y-2">{Array.from({ length: rows }).map((_, i) => <Skeleton key={i} className="h-[78px] !rounded-2xl" />)}</div>;
+}
+
+/** The classes a player row and its loading placeholder share, so the placeholder is the row's own shape. */
+const PLAYER_ROW = { list: "d-card overflow-hidden", item: "px-3.5 py-3", divider: "border-t border-[var(--d-line)]", line: "flex items-center gap-3", name: "text-[1.0625rem] font-semibold", role: "block text-[0.9375rem]", small: "text-[0.8125rem]" };
+
+/** Motion trial: the list of players while it loads, drawn with the real row's layout (photo, name, role, distance, action). */
+export function PlayerRowsSkeleton({ rows = 4, action }: { rows?: number; action: boolean }) {
+  return (
+    <div className={PLAYER_ROW.list}>
+      {Array.from({ length: rows }).map((_, i) => (
+        <div key={i} className={cx(PLAYER_ROW.item, i > 0 && PLAYER_ROW.divider)}>
+          <div className={PLAYER_ROW.line}>
+            <Block className="size-12 shrink-0 !rounded-full" />
+            <div className="min-w-0 flex-1">
+              <Line className={PLAYER_ROW.name} w={`${[52, 44, 60, 48][i % 4]}%`} />
+              <Line className={PLAYER_ROW.role} w={`${[64, 70, 56, 62][i % 4]}%`} />
+              <Line className={cx(PLAYER_ROW.small, "mt-0.5")} w="38%" />
+              <Line className={cx(PLAYER_ROW.small, "mt-0.5")} w="54%" />
+            </div>
+            {action ? <Block className="h-10 w-[70px] shrink-0 !rounded-[11px]" /> : null}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 export function DiscoveryErrorState({ title, body, onRetry, children }: { title: string; body: string; onRetry?: () => void; children?: ReactNode }) {

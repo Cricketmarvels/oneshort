@@ -11,10 +11,13 @@ import { Link, useNavigate } from "react-router";
 import { CalendarIcon, ClockIcon, PinIcon, UsersIcon, WalletIcon } from "@/components/dashboard/icons";
 import { FALLBACK_PHOTO } from "@/components/dashboard/parts";
 import { BackIcon, ChevronRightIcon } from "@/components/fees/art";
+import { TabPill } from "@/components/fx/pill";
+import { Roll } from "@/components/fx/roll";
 import { PlayerAvatar } from "@/components/leaderboard/parts";
 import { CATEGORIES, formatLabel, type Match } from "@/components/match-bits";
 import { cx } from "@/components/ui";
 import { ApiError, errorText, mediaUrl } from "@/lib/api";
+import { useFx } from "@/lib/motion-trial";
 import { formatPaise } from "@cm/shared";
 
 import { AllRounderIcon, ArrowUpRightIcon, BallIcon, BatIcon, GlovesIcon, ShareOutIcon } from "./art";
@@ -196,12 +199,14 @@ export function HeroBanner({ m }: { m: Match }) {
 
 export function Tabs({ value, onChange, squadCount }: { value: Tab; onChange: (t: Tab) => void; squadCount: number }) {
   const items: Array<{ v: Tab; l: string }> = [{ v: "overview", l: "Overview" }, { v: "squad", l: `Squad (${squadCount})` }];
+  const pill = useFx("tabs");   // motion trial: one green background slides between the two tabs
   return (
-    <div role="tablist" aria-label="Match details" className="flex gap-1 rounded-full border border-[var(--d-line)] bg-[#f4efe8] p-1"
+    <div role="tablist" aria-label="Match details" className={cx("flex gap-1 rounded-full border border-[var(--d-line)] bg-[#f4efe8] p-1", pill && "fx-pill-host")}
       onKeyDown={(e) => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); const next = value === "overview" ? "squad" : "overview"; onChange(next); document.getElementById(`match-tab-${next}`)?.focus(); } }}>
+      {pill ? <TabPill active={value} /> : null}
       {items.map((t) => (
         <button key={t.v} id={`match-tab-${t.v}`} type="button" role="tab" aria-selected={value === t.v} aria-controls={`match-panel-${t.v}`} tabIndex={value === t.v ? 0 : -1} onClick={() => onChange(t.v)}
-          className={cx("h-11 min-w-0 flex-1 rounded-full text-[1.0625rem] font-semibold transition-colors duration-200 motion-reduce:transition-none", value === t.v ? "bg-[var(--d-green)] text-white" : "text-[var(--d-ink)]")}>{t.l}</button>
+          className={cx("h-11 min-w-0 flex-1 rounded-full text-[1.0625rem] font-semibold transition-colors duration-200 motion-reduce:transition-none", value === t.v ? (pill ? "text-white" : "bg-[var(--d-green)] text-white") : "text-[var(--d-ink)]")}>{t.l}</button>
       ))}
     </div>
   );
@@ -296,7 +301,7 @@ export function SquadSummary({ m }: { m: Match }) {
   return (
     <section aria-label="Squad" className="d-card px-4 pb-1 pt-4">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="d-serif text-[1.625rem] font-semibold leading-tight">{joined} of {c.capacity} joined</h2>
+        <h2 className="d-serif text-[1.625rem] font-semibold leading-tight"><Roll value={joined} /> of {c.capacity} joined</h2>
         {m.match_status === "cancelled" ? null : full ? <span className="shrink-0 text-[1rem] font-semibold text-[#165c32]">Squad full</span>
           : <span className="shrink-0 text-[1rem] font-semibold text-[var(--d-action)]">{c.vacancies} {c.vacancies === 1 ? "spot" : "spots"} left</span>}
       </div>

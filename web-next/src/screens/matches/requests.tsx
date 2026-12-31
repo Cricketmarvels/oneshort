@@ -9,6 +9,7 @@ import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
 
 import { CancelMatch, CaptainOnly, ChatButtons, FillBar, Group, MatchTimeTools, type Match } from "@/components/challenge-bits";
+import { Roll } from "@/components/fx/roll";
 import { ErrorBox } from "@/components/money-bits";
 import { Page } from "@/components/motion";
 import { Header } from "@/components/shell";
@@ -61,7 +62,7 @@ function SquadSoFar({ match }: { match: Match }) {
   const r = useQuery({ queryKey: ["roster", match.id], queryFn: () => api<S<"RosterOut">>(`/matches/${match.id}/roster`) });
   const rows = r.data?.active ?? [];
   return (
-    <Group title={`In the squad · ${match.composition.confirmed_total}/${match.composition.capacity}`}>
+    <Group title={<>In the squad · <Roll value={match.composition.confirmed_total} />/{match.composition.capacity}</>}>
       {r.isPending ? <Skeleton className="h-24 rounded-card" /> : r.isError ? <ErrorBox error={r.error} onRetry={() => void r.refetch()} /> : !rows.length ? <Muted>Nobody has joined yet.</Muted> : (
         <div className="overflow-hidden rounded-card bg-surface hairline">
           {rows.slice(0, 8).map((e, i) => (

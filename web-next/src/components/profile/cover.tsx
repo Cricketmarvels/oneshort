@@ -3,10 +3,11 @@
  * artwork of a club ground (tree line, sight screen, mown outfield), drawn per person so two profiles without a
  * photograph do not look identical. No stock photograph is ever shown as if it were theirs.
  */
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import { cx } from "@/components/ui";
 import { mediaUrl } from "@/lib/api";
+import { claimMorph, registerHero } from "@/lib/photo-morph";
 
 function seedOf(id: string) {
   let h = 2166136261;
@@ -90,12 +91,23 @@ export function ProfileCover({ src, seed, className }: { src?: string | null; se
 }
 
 /** Circular portrait with an ivory ring; initials when there is no photograph (or it fails to load). */
-export function ProfileAvatar({ src, name, size = 100, className }: { src?: string | null; name: string; size?: number; className?: string }) {
+export function ProfileAvatar({ src, name, size = 100, className, morphId }: { src?: string | null; name: string; size?: number; className?: string; morphId?: string }) {
   const [failed, setFailed] = useState(false);
   const url = mediaUrl(src);
+  // motion trial, shared photo: a photograph tapped in a list lands here, and leaves from here on the way back
+  const box = useRef<HTMLSpanElement>(null);
+  const shown = !!url && !failed;
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!morphId || !el) return;
+    const img = el.querySelector("img");
+    const undo = claimMorph(morphId, "in", img, { final: true });
+    const off = img ? registerHero(morphId, el) : () => undefined;
+    return () => { undo(); off(); };
+  }, [morphId, shown]);
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("") || "?";
   return (
-    <span className={cx("relative block shrink-0 rounded-full bg-bg p-1 shadow-[0_6px_18px_-10px_rgb(48_35_28/0.5)]", className)} style={{ width: size, height: size }}>
+    <span ref={box} className={cx("relative block shrink-0 rounded-full bg-bg p-1 shadow-[0_6px_18px_-10px_rgb(48_35_28/0.5)]", className)} style={{ width: size, height: size }}>
       {url && !failed ? (
         <img src={url} alt={`${name}'s photograph`} width={size - 8} height={size - 8} decoding="async" onError={() => setFailed(true)} className="p-fade size-full rounded-full object-cover" />
       ) : (

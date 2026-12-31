@@ -1,8 +1,9 @@
 /** The shared pieces of a profile: the bar at the top, the identity block, the date tile, the squad segments, rows. */
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 
 import { Skeleton, Spinner, cx } from "@/components/ui";
+import { claimMorph } from "@/lib/photo-morph";
 import { dateTile, type ProfileView } from "@/lib/profile";
 
 import { BackIcon, ChevronIcon, PinIcon, ShareIcon, SwapIcon } from "./icons";
@@ -138,11 +139,19 @@ export function QuietButton({ children, onClick, icon }: { children: ReactNode; 
 }
 
 /** The shape of the page while it loads, so nothing jumps when it arrives. */
-export function ProfileSkeleton() {
+/** The portrait's place while the profile loads. Motion trial, shared photo: a travelling photograph rests here
+ *  (inside the 4px ring, where the real one will sit) until the real portrait takes over. */
+function PortraitSlot({ morphId }: { morphId?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => (morphId ? claimMorph(morphId, "in", ref.current, { final: false, inset: 4 }) : undefined), [morphId]);
+  return <div ref={ref} aria-hidden className="skeleton size-[100px] !rounded-full ring-4 ring-bg" />;
+}
+
+export function ProfileSkeleton({ morphId }: { morphId?: string }) {
   return (
     <div aria-busy aria-label="Loading profile">
       <Skeleton className="-mx-4 h-[188px] !rounded-none" />
-      <div className="-mt-[54px] flex items-end justify-between"><Skeleton className="size-[100px] !rounded-full ring-4 ring-bg" /><Skeleton className="mb-2 h-5 w-28" /></div>
+      <div className="-mt-[54px] flex items-end justify-between"><PortraitSlot morphId={morphId} /><Skeleton className="mb-2 h-5 w-28" /></div>
       <Skeleton className="mt-6 h-3 w-24" />
       <Skeleton className="mt-3 h-9 w-3/4" />
       <Skeleton className="mt-3 h-5 w-32" />

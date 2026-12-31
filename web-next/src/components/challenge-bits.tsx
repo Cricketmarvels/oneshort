@@ -11,6 +11,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 
+import { Roll } from "@/components/fx/roll";
 import { ShareBox } from "@/components/money-bits";
 import { Notice, useGeo } from "@/components/team-bits";
 import { Button, Card, Chip, Empty, Field, Icon, Muted, Switch, TextArea, cx } from "@/components/ui";
@@ -95,7 +96,7 @@ export function Fold({ icon, title, summary, defaultOpen = false, children }: { 
 }
 
 /** A labelled group inside a form. */
-export function Group({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+export function Group({ title, hint, children }: { title: ReactNode; hint?: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-3">
       <div><h2 className="text-title">{title}</h2>{hint ? <Muted className="mt-0.5">{hint}</Muted> : null}</div>
@@ -369,7 +370,7 @@ export function FillBar({ filled, total }: { filled: number; total: number }) {
   const pct = total ? Math.min(100, (filled / total) * 100) : 0;
   return (
     <div>
-      <div className="flex justify-between text-micro text-ink-2"><span>{filled} of {total} confirmed</span><span>{Math.max(0, total - filled)} open</span></div>
+      <div className="flex justify-between text-micro text-ink-2"><span><Roll value={filled} /> of {total} confirmed</span><span>{Math.max(0, total - filled)} open</span></div>
       <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-surface-2"><motion.div className="h-full rounded-full bg-accent" initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }} /></div>
     </div>
   );
