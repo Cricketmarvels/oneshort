@@ -178,6 +178,19 @@ class MatchAccess:
             {"match_id": match["_id"], "player_id": user.id, "is_active": True}, {"contribution_type": 1}
         )
         status = MatchStatus(match["match_status"])
+        asked = inv is not None and inv["invitation_status"] in (
+            InvitationStatus.PENDING,
+            InvitationStatus.ACCEPTED,
+            InvitationStatus.CONFIRMED,
+        )
+        can_request_place = (
+            relation == "manager"
+            and match["captain_id"] != user.id
+            and not seat
+            and not asked
+            and status in lifecycle.DISCOVERABLE
+            and match["squad_capacity"] - match.get("confirmed_count", 0) > 0
+        )
         return MatchOut(
             id=str(match["_id"]),
             match_code=match["match_code"],
@@ -215,6 +228,7 @@ class MatchAccess:
             my_invitation_id=str(inv["_id"]) if inv else None,
             my_invitation_status=inv["invitation_status"] if inv else None,
             my_invitation_direction=inv.get("direction") if inv else None,
+            can_request_place=can_request_place,
             my_contribution_type=(seat or {}).get("contribution_type") or (inv or {}).get("contribution_type"),
             cancelled_reason=match.get("cancelled_reason"),
             reschedule_count=len(match.get("reschedule_history") or []),

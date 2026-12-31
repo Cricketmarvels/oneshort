@@ -106,6 +106,7 @@ async def incoming(c: Container, user: CurrentUser) -> list[IncomingRequestOut]:
         "direction": "request",
         "invitation_status": "pending",
         "is_active": True,
+        "player_id": {"$ne": user.id},  # my own request waits on another captain of the match, not on me
         "$or": [{"captain_id": user.id}, {"team_id": {"$in": list(teams)}}],
     }
     async for inv in m["invitations"].find(q).sort("invited_at", -1).limit(50):

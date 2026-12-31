@@ -335,7 +335,9 @@ class InvitationService:
         match, team = await self.access.load(match_id)
         if MatchStatus(match["match_status"]) not in lifecycle.DISCOVERABLE:
             raise BusinessRuleViolation("This match is not accepting players", code="MATCH_NOT_RECRUITING")
-        if can_manage_match(match, team, user.id):
+        # Whoever set the match up has nobody to ask. Another captain of the team (the team captain or a
+        # co-captain) can run the match and still has to ask for a place: the one who set it up lets them in.
+        if match["captain_id"] == user.id:
             raise BusinessRuleViolation("You manage this match", code="SELF_INVITE")
         if match["squad_capacity"] - match.get("confirmed_count", 0) <= 0:
             raise BusinessRuleViolation("This squad is full", code="SQUAD_FULL")
@@ -380,7 +382,8 @@ class InvitationService:
             raise Conflict(
                 "You already have an active request or invitation for this match", code="DUPLICATE_INVITATION"
             ) from exc
-        managers = list({match["captain_id"], *((team or {}).get("admin_ids") or [])})
+        # everyone told before, except the person asking (a co-captain or team captain asking for a place)
+        managers = [m for m in {match["captain_id"], *((team or {}).get("admin_ids") or [])} if m != user.id]
         if quiet:  # squad link: confirmed straight away, the captain hears "joined" instead of "wants to join"
             return await self.to_out(await self._get(res.inserted_id), user)
         await self.c.notifications.notify(
@@ -450,6 +453,8 @@ class InvitationService:
             )
         else:
             ensure_match_manager(match, team, user.id)
+            if inv["player_id"] == user.id:  # a captain's own request: taking it back, not declining it
+                return await self.cancel(user, invitation_id, reason)
             notify_to, ntype = [inv["player_id"]], NotificationType.INVITATION_REJECTED
         await self._transition(inv, S.REJECTED, user.id, reason)
         await self.c.notifications.notify(
@@ -476,7 +481,7 @@ class InvitationService:
                 "Use roster removal or withdrawal for confirmed players", code="USE_ROSTER_ACTION"
             )
         await self._transition(inv, S.CANCELLED, user.id, reason)
-        other = inv["player_id"] if is_manager else inv["captain_id"]
+        other = inv["captain_id"] if is_own_request else inv["player_id"]
         await self.c.notifications.notify(
             [other],
             NotificationType.INVITATION_CANCELLED,
@@ -494,6 +499,8 @@ class InvitationService:
         inv = await self._get(invitation_id)
         match, team = await self.access.load(inv["match_id"])
         ensure_match_manager(match, team, user.id)
+        if inv["direction"] == D.REQUEST and inv["player_id"] == user.id:
+            raise Forbidden("Another captain of this match has to approve your request", code="OWN_REQUEST")
         if MatchStatus(match["match_status"]) not in lifecycle.ROSTER_MUTABLE:
             raise BusinessRuleViolation("The squad can no longer change", code="ROSTER_LOCKED")
         if (
@@ -635,9 +642,12 @@ class InvitationService:
             confirmed_at=inv.get("confirmed_at"),
             expires_at=inv["expires_at"],
             can_accept=invite and is_player and status == S.PENDING,
-            can_reject=status == S.PENDING and ((invite and is_player) or (not invite and is_manager)),
+            can_reject=status == S.PENDING
+            and ((invite and is_player) or (not invite and is_manager and not is_player)),
             can_cancel=status in (S.PENDING, S.ACCEPTED) and (is_manager or (not invite and is_player)),
-            can_confirm=is_manager and ((invite and status == S.ACCEPTED) or (not invite and status == S.PENDING)),
+            # a captain never approves their own request: another captain of the match does
+            can_confirm=is_manager
+            and ((invite and status == S.ACCEPTED) or (not invite and status == S.PENDING and not is_player)),
             whatsapp_status=inv.get("whatsapp_status") if is_manager else None,
             commitment=inv.get("commitment") or "confirmed",
             commitment_note=inv.get("commitment_note") if (is_manager or is_player) else None,

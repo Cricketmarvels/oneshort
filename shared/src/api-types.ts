@@ -7505,6 +7505,11 @@ export interface components {
             my_invitation_status: string | null;
             /** My Invitation Direction */
             my_invitation_direction?: string | null;
+            /**
+             * Can Request Place
+             * @default false
+             */
+            can_request_place: boolean;
             /** My Contribution Type */
             my_contribution_type: string | null;
             /** Cancelled Reason */

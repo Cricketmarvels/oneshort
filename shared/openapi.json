@@ -40465,6 +40465,11 @@
             ],
             "title": "My Invitation Direction"
           },
+          "can_request_place": {
+            "type": "boolean",
+            "title": "Can Request Place",
+            "default": false
+          },
           "my_contribution_type": {
             "anyOf": [
               {

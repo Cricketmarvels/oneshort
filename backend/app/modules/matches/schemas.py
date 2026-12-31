@@ -193,6 +193,9 @@ class MatchOut(BaseModel):
     my_invitation_id: str | None
     my_invitation_status: str | None
     my_invitation_direction: str | None = None  # "invite" (captain asked me) | "request" (I asked)
+    # A captain of the team who did not set this match up and has no place in it yet: they run the match
+    # and still ask for a place, which the captain who set it up approves.
+    can_request_place: bool = False
     my_contribution_type: str | None
     cancelled_reason: str | None
     reschedule_count: int

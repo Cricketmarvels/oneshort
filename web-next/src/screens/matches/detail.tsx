@@ -76,6 +76,10 @@ export default function MatchDetailScreen() {
     mutationFn: (a: { yes: boolean; note?: string | null }) => api(`/invitations/${m!.my_invitation_id}/${a.yes ? "accept" : "reject"}`, { method: "POST", body: a.yes && a.note ? { commitment: "tentative", commitment_note: a.note } : {} }),
     onSuccess: (_r, a) => done(a.yes ? "You're in. The captain confirms your spot and you'll be notified." : "Declined. The captain has been told."), onError: fail,
   });
+  const takeBack = useMutation({
+    mutationFn: () => api(`/invitations/${m!.my_invitation_id}/cancel`, { method: "POST", body: {} }),
+    onSuccess: () => done("Request withdrawn."), onError: fail,
+  });
   const commit = useMutation({
     mutationFn: (note: string | null) => api(`/matches/${id}/commitment`, { method: "POST", body: note ? { commitment: "tentative", commitment_note: note } : { commitment: "confirmed" } }),
     onSuccess: (_r, note) => done(note ? "Saved as maybe. Your captain has been told." : "You're playing. Your captain has been told."), onError: fail,
@@ -116,6 +120,10 @@ export default function MatchDetailScreen() {
 
   const over = isOver(m.match_status);
   const open = isOpen(m.match_status);
+  // A captain of the team who did not set this match up runs it, and still asks its captain for a place.
+  const myAsk = manager && !!m.my_invitation_id && (m.my_invitation_status === "pending" || m.my_invitation_status === "accepted");
+  const askPlace = manager && !!m.can_request_place;
+  const setUpBy = m.captain.full_name.split(" ")[0];
   const c = m.composition;
   const w = matchWhen(m);
   const mine = roster.data?.active.find((e) => e.player.id === user?.id);
@@ -170,7 +178,7 @@ export default function MatchDetailScreen() {
             </section>
           ) : null}
 
-          {m.viewer_relation === "invitee" && m.my_invitation_id && !over ? (
+          {(m.viewer_relation === "invitee" || myAsk) && m.my_invitation_id && !over ? (
             <section aria-label="Can you play?" className="d-card flex flex-col gap-3 p-4">
               {m.my_invitation_direction === "invite" && m.my_invitation_status === "pending" ? (
                 <>
@@ -185,14 +193,15 @@ export default function MatchDetailScreen() {
               ) : (
                 <>
                   <div className="flex items-center justify-between gap-3"><h2 className="d-h2">Can you play?</h2><Pill tone="warn">Waiting for approval</Pill></div>
-                  <p className="d-sub">{m.my_invitation_direction === "invite" ? "You said yes. The captain confirms your spot." : "Waiting for captain's approval. You'll be notified."}</p>
+                  <p className="d-sub">{m.my_invitation_direction === "invite" ? "You said yes. The captain confirms your spot." : myAsk ? `Waiting for ${setUpBy} to approve your place. You'll be notified.` : "Waiting for captain's approval. You'll be notified."}</p>
                 </>
               )}
+              {myAsk && m.my_invitation_direction === "request" ? <button type="button" className="d-btn-2" disabled={takeBack.isPending} onClick={() => takeBack.mutate()}>{takeBack.isPending ? "Withdrawing…" : "Withdraw request"}</button> : null}
               <button type="button" className="d-btn-2" onClick={() => nav(`/chat/${m.my_invitation_id}`)}><MessageIcon size={20} />Message {m.captain.full_name.split(" ")[0]}</button>
             </section>
           ) : null}
 
-          {m.viewer_relation === "public" && !over ? (
+          {(m.viewer_relation === "public" || askPlace) && !over ? (
             <section aria-label="Can you play?" className="d-card flex flex-col gap-3 p-4">
               <h2 className="d-h2">Can you play?</h2>
               {m.my_invitation_status === "pending" ? <p className="d-sub">Waiting for captain's approval. You'll be notified.</p>
@@ -204,7 +213,7 @@ export default function MatchDetailScreen() {
                       <button type="button" className="d-btn d-press" disabled={join.isPending} onClick={() => join.mutate(null)}>{join.isPending ? "Sending…" : "Request to join"}</button>
                       <button type="button" className="d-btn-2 px-5" disabled={join.isPending} onClick={() => setSheet("maybe-join")}>Maybe</button>
                     </div>
-                    <p className="d-sub">A request is not a confirmed spot until the captain accepts it.</p>
+                    <p className="d-sub">{askPlace ? `You're not in the squad yet. ${setUpBy} set this match up and approves your place.` : "A request is not a confirmed spot until the captain accepts it."}</p>
                   </>
                 )}
             </section>

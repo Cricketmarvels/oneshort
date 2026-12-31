@@ -81,3 +81,87 @@ async def test_team_request_approve_and_reject(client: httpx.AsyncClient) -> Non
     assert members.get(a.id) == "active" and members.get(b.id) != "active"
     assert all(i["team_id"] != tid for i in await _inbox(client, cap.h))
     assert (await client.post(f"{API}/requests/incoming/team/{ra['id']}/approve", headers=cap.h)).status_code == 404
+
+
+async def _two_captains(client: httpx.AsyncClient, tag: str) -> tuple[object, object, str, str]:
+    """A team captain, a co-captain, and a match the co-captain set up (so only the co-captain is in its squad)."""
+    cap = await make_player(client, f"{tag} Team Captain", "batsman", KORAMANGALA)
+    tid = await make_team(client, cap, f"{tag} XI")
+    vc = await make_player(client, f"{tag} Co Captain", "bowler", KORAMANGALA)
+    assert (await client.post(f"{API}/teams/{tid}/members", headers=cap.h, json={"user_id": vc.id})).status_code == 204
+    assert (await client.post(f"{API}/teams/{tid}/membership/accept", headers=vc.h)).status_code == 204
+    r = await client.put(f"{API}/teams/{tid}/members/{vc.id}", headers=cap.h, json={"member_role": "admin"})
+    assert r.status_code == 204, r.text
+    match = await make_match(client, vc, tid)
+    await client.put(f"{API}/matches/{match['id']}/status", headers=vc.h, json={"status": "published"})
+    return cap, vc, tid, match["id"]
+
+
+async def test_team_captain_asks_for_a_place_in_a_co_captains_match(client: httpx.AsyncClient) -> None:
+    cap, vc, _tid, mid = await _two_captains(client, "Shared")
+    seen = (await client.get(f"{API}/matches/{mid}", headers=cap.h)).json()["data"]
+    assert seen["viewer_relation"] == "manager" and seen["can_request_place"] is True
+    # whoever set the match up has nobody to ask, and is already in the squad
+    own = (await client.get(f"{API}/matches/{mid}", headers=vc.h)).json()["data"]
+    assert own["can_request_place"] is False
+    r = await client.post(f"{API}/matches/{mid}/join-requests", headers=vc.h, json={})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "SELF_INVITE"
+
+    # the team captain asks: allowed, and it waits on the co-captain, never on the one who asked
+    r = await client.post(f"{API}/matches/{mid}/join-requests", headers=cap.h, json={})
+    assert r.status_code in (200, 201), r.text
+    inv = r.json()["data"]
+    assert inv["invitation_status"] == "pending"
+    assert (inv["can_confirm"], inv["can_reject"], inv["can_cancel"]) == (False, False, True)
+    seen = (await client.get(f"{API}/matches/{mid}", headers=cap.h)).json()["data"]
+    assert seen["can_request_place"] is False
+    assert (seen["my_invitation_status"], seen["my_invitation_direction"]) == ("pending", "request")
+    assert all(i["match_id"] != mid for i in await _inbox(client, cap.h))
+    r = await client.post(f"{API}/requests/incoming/match/{inv['id']}/approve", headers=cap.h)
+    assert r.status_code == 403 and r.json()["error"]["code"] == "OWN_REQUEST"
+    r = await client.post(f"{API}/invitations/{inv['id']}/confirm", headers=cap.h)
+    assert r.status_code == 403 and r.json()["error"]["code"] == "OWN_REQUEST"
+    notes = (await client.get(f"{API}/notifications", headers=cap.h)).json()["data"]
+    assert not any(n["type"] == "join_request" for n in notes)  # nobody is told about their own request
+
+    # the co-captain is told, sees the card and lets them in
+    notes = (await client.get(f"{API}/notifications", headers=vc.h)).json()["data"]
+    assert any(n["type"] == "join_request" and "Shared Team Captain" in n["body"] for n in notes)
+    card = next(i for i in await _inbox(client, vc.h) if i["match_id"] == mid)
+    assert card["player_id"] == cap.id and card["in_team"] is True
+    r = await client.post(f"{API}/requests/incoming/match/{card['id']}/approve", headers=vc.h)
+    assert r.status_code == 200, r.text
+    assert r.json()["data"] == {"kind": "match", "status": "approved", "added_to_team": False}
+    roster = (await client.get(f"{API}/matches/{mid}/roster", headers=cap.h)).json()["data"]
+    assert {cap.id, vc.id} <= {e["player"]["id"] for e in roster["active"]}
+    # in the squad now: still runs the match, nothing left to ask
+    seen = (await client.get(f"{API}/matches/{mid}", headers=cap.h)).json()["data"]
+    assert seen["viewer_relation"] == "manager" and seen["can_request_place"] is False
+    r = await client.post(f"{API}/matches/{mid}/join-requests", headers=cap.h, json={})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "ALREADY_IN_SQUAD"
+
+
+async def test_captain_withdraws_own_request_and_can_ask_again(client: httpx.AsyncClient) -> None:
+    cap, vc, _tid, mid = await _two_captains(client, "Rethink")
+    inv = (await client.post(f"{API}/matches/{mid}/join-requests", headers=cap.h, json={})).json()["data"]
+    # "reject" on your own request is the same as taking it back
+    r = await client.post(f"{API}/invitations/{inv['id']}/reject", headers=cap.h, json={})
+    assert r.status_code == 200 and r.json()["data"]["invitation_status"] == "cancelled", r.text
+    assert all(i["match_id"] != mid for i in await _inbox(client, vc.h))
+    notes = (await client.get(f"{API}/notifications", headers=vc.h)).json()["data"]
+    assert any(n["type"] == "invitation_cancelled" for n in notes)  # the co-captain hears, not the one who withdrew
+    notes = (await client.get(f"{API}/notifications", headers=cap.h)).json()["data"]
+    assert not any(n["type"] == "invitation_cancelled" for n in notes)
+    seen = (await client.get(f"{API}/matches/{mid}", headers=cap.h)).json()["data"]
+    assert seen["can_request_place"] is True
+
+    again = await client.post(f"{API}/matches/{mid}/join-requests", headers=cap.h, json={})
+    assert again.status_code in (200, 201), again.text
+    r = await client.post(f"{API}/invitations/{again.json()['data']['id']}/cancel", headers=cap.h, json={})
+    assert r.status_code == 200 and r.json()["data"]["invitation_status"] == "cancelled"
+    # the co-captain can still decline a request from the team captain
+    third = (await client.post(f"{API}/matches/{mid}/join-requests", headers=cap.h, json={})).json()["data"]
+    r = await client.post(f"{API}/requests/incoming/match/{third['id']}/reject", headers=vc.h)
+    assert r.status_code == 200 and r.json()["data"]["status"] == "rejected"
+    roster = (await client.get(f"{API}/matches/{mid}/roster", headers=vc.h)).json()["data"]
+    assert cap.id not in {e["player"]["id"] for e in roster["active"]}
