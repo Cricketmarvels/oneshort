@@ -166,26 +166,69 @@ async def test_adding_settles_invitations_and_requests_and_stops_at_a_full_squad
     assert len(live) == 1
 
 
-async def test_co_captain_adds_the_team_captain_but_nobody_adds_themselves(client: httpx.AsyncClient) -> None:
+async def test_a_captain_sees_their_own_name_and_adds_themselves(client: httpx.AsyncClient) -> None:
     cap = await make_player(client, "Owner Skipper", "batsman", KORAMANGALA)
     tid = await make_team(client, cap, "Two Skippers XI")
     vc = await make_player(client, "Deputy Skipper", "bowler", KORAMANGALA)
+    mate = await make_player(client, "Plain Mate", "batsman", KORAMANGALA)
     outsider = await register(client, "Nosy Captain")
-    await _join(client, cap, tid, vc)
+    for p in (vc, mate):
+        await _join(client, cap, tid, p)
     r = await client.put(f"{API}/teams/{tid}/members/{vc.id}", headers=cap.h, json={"member_role": "admin"})
     assert r.status_code == 204, r.text
-    match = await make_match(client, vc, tid)  # the co-captain set it up
+    match = await make_match(client, vc, tid)  # the co-captain set it up, so the team captain is not in the squad
     mid = match["id"]
     assert (await client.get(f"{API}/matches/{mid}/team-players", headers=outsider.h)).status_code == 403
 
-    # the team captain runs the match too, but is not offered themselves and cannot add themselves
-    assert (await _list(client, cap.h, mid))["players"] == []
-    out = await _add(client, cap.h, mid, [cap])
-    assert out["added"] == 0 and out["results"][0]["error_code"] == "OWN_REQUEST"
-    # the co-captain sees and adds the team captain, who is told
-    assert [r["player"]["id"] for r in (await _list(client, vc.h, mid))["players"]] == [cap.id]
-    out = await _add(client, vc.h, mid, [cap])
-    assert out["added"] == 1
-    assert await _roster(client, vc.h, mid) == {cap.id, vc.id}
+    # the team captain runs this match too: their own name leads the list, marked as theirs
+    rows = (await _list(client, cap.h, mid))["players"]
+    assert [(r["player"]["id"], r["you"]) for r in rows] == [(cap.id, True), (mate.id, False)]
+    # to the co-captain the team captain is just another player of the team
+    theirs = (await _list(client, vc.h, mid))["players"]
+    assert {r["player"]["id"] for r in theirs} == {cap.id, mate.id} and not any(r["you"] for r in theirs)
+
+    out = await _add(client, cap.h, mid, [cap, mate])
+    assert out["added"] == 2 and all(r["ok"] for r in out["results"])
+    assert await _roster(client, vc.h, mid) == {cap.id, vc.id, mate.id}
+    seen = (await client.get(f"{API}/matches/{mid}", headers=cap.h)).json()["data"]
+    assert seen["viewer_relation"] == "manager" and seen["can_request_place"] is False
+    # nobody is told about a place they gave themselves; the other player is told
     notes = (await client.get(f"{API}/notifications", headers=cap.h)).json()["data"]
-    assert any(n["type"] == "match_confirmed" and "Deputy Skipper added you" in n["body"] for n in notes)
+    assert not any(n["type"] == "match_confirmed" for n in notes)
+    notes = (await client.get(f"{API}/notifications", headers=mate.h)).json()["data"]
+    assert any(n["type"] == "match_confirmed" and "Owner Skipper added you" in n["body"] for n in notes)
+
+
+async def test_a_captain_who_already_asked_adds_themselves_and_a_co_captain_adds_the_captain(
+    client: httpx.AsyncClient,
+) -> None:
+    cap = await make_player(client, "Asking Skipper", "batsman", KORAMANGALA)
+    tid = await make_team(client, cap, "Asked First XI")
+    vc = await make_player(client, "Setup Deputy", "bowler", KORAMANGALA)
+    await _join(client, cap, tid, vc)
+    r = await client.put(f"{API}/teams/{tid}/members/{vc.id}", headers=cap.h, json={"member_role": "admin"})
+    assert r.status_code == 204, r.text
+    first = (await make_match(client, vc, tid, start=future(10, 7)))["id"]
+    second = (await make_match(client, vc, tid, start=future(12, 7)))["id"]
+
+    # asked for a place first: the request card still cannot be approved by the one who asked...
+    inv = (await client.post(f"{API}/matches/{first}/join-requests", headers=cap.h, json={})).json()["data"]
+    r = await client.post(f"{API}/invitations/{inv['id']}/confirm", headers=cap.h)
+    assert r.status_code == 403 and r.json()["error"]["code"] == "OWN_REQUEST"
+    # ...but adding themselves from the team list settles that same request
+    rows = (await _list(client, cap.h, first))["players"]
+    assert (rows[0]["player"]["id"], rows[0]["you"], rows[0]["asked"]) == (cap.id, True, "asked")
+    out = await _add(client, cap.h, first, [cap])
+    assert out["added"] == 1
+    assert await _roster(client, cap.h, first) == {cap.id, vc.id}
+    assert all(
+        i["match_id"] != first for i in (await client.get(f"{API}/requests/incoming", headers=vc.h)).json()["data"]
+    )
+
+    # the co-captain adds the team captain to the other match, and the team captain is told
+    out = await _add(client, vc.h, second, [cap])
+    assert out["added"] == 1
+    assert await _roster(client, vc.h, second) == {cap.id, vc.id}
+    notes = (await client.get(f"{API}/notifications", headers=cap.h)).json()["data"]
+    told = [n for n in notes if n["type"] == "match_confirmed"]
+    assert len(told) == 1 and "Setup Deputy added you" in told[0]["body"]

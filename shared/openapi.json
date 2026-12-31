@@ -52631,6 +52631,12 @@
             "title": "Asked",
             "description": "Invited and not answered, said yes to an invitation, or asked to join"
           },
+          "you": {
+            "type": "boolean",
+            "title": "You",
+            "description": "This row is the captain looking at the list",
+            "default": false
+          },
           "can_add": {
             "type": "boolean",
             "title": "Can Add"

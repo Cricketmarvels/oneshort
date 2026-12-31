@@ -11626,6 +11626,12 @@ export interface components {
              * @description Invited and not answered, said yes to an invitation, or asked to join
              */
             asked: ("invited" | "said_yes" | "asked") | null;
+            /**
+             * You
+             * @description This row is the captain looking at the list
+             * @default false
+             */
+            you: boolean;
             /** Can Add */
             can_add: boolean;
             /** Why Not */

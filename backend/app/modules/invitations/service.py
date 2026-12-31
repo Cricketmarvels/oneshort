@@ -508,12 +508,13 @@ class InvitationService:
         """Captain confirms an accepted invite or approves a join request (capacity-guarded).
 
         ``added``: the captain picked this team player for the squad themselves (squads.team_add), so the player
-        is told "added you" with the day, time and ground. Only whoever set the match up may add themselves."""
+        is told "added you" with the day, time and ground. A captain may add themselves this way; what they
+        cannot do is approve their own join request from the request cards."""
         inv = await self._get(invitation_id)
         match, team = await self.access.load(inv["match_id"])
         ensure_match_manager(match, team, user.id)
         own = inv["direction"] == D.REQUEST and inv["player_id"] == user.id
-        if own and not (added and match["captain_id"] == user.id):
+        if own and not added:
             raise Forbidden("Another captain of this match has to approve your request", code="OWN_REQUEST")
         if MatchStatus(match["match_status"]) not in lifecycle.ROSTER_MUTABLE:
             raise BusinessRuleViolation("The squad can no longer change", code="ROSTER_LOCKED")

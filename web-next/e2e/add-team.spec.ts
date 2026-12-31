@@ -122,3 +122,47 @@ test("captain adds team players to the squad from the match; they are told; unav
   const spare = (await (await request.get(`${API}/notifications`, { headers: dipa.h })).json()).data as any[];
   expect(spare.some((n) => n.type === "match_confirmed")).toBe(false);
 });
+
+test("a captain who is not in the squad finds their own name first and adds themselves", async ({ browser, request }) => {
+  const cap = await newUser(request, "Meera Mainlead");
+  const vc = await newUser(request, "Dev Deputy");
+  const mate = await newUser(request, "Farid Friend");
+  expect((await request.post(`${API}/captains/me/enable`, { headers: cap.h })).ok()).toBe(true);
+  const t = await request.post(`${API}/teams`, { headers: cap.h, data: { team_name: `Own Name XI ${Date.now() % 100000}`, location: { lat: 28.57, lng: 77.36 }, area: "Sector 50", city: "Noida", category: "friendly" } });
+  expect(t.ok(), await t.text()).toBe(true);
+  const teamId = (await t.json()).data.id as string;
+  for (const p of [vc, mate]) {
+    expect((await request.post(`${API}/teams/${teamId}/members`, { headers: cap.h, data: { user_id: p.id } })).ok()).toBe(true);
+    expect((await request.post(`${API}/teams/${teamId}/membership/accept`, { headers: p.h })).ok()).toBe(true);
+  }
+  expect((await request.put(`${API}/teams/${teamId}/members/${vc.id}`, { headers: cap.h, data: { member_role: "admin" } })).ok()).toBe(true);
+  // the co-captain sets the match up: the team captain runs it too, but is not in its squad
+  const start = new Date(Date.now() + 5 * 86_400_000);
+  const m = await request.post(`${API}/matches`, { headers: vc.h, data: { team_id: teamId, title: `Deputy's Fixture ${Date.now() % 100000}`, venue: { name: "Sector 50 Ground", address: "Sector 50", area: "Sector 50", city: "Noida" }, location: { lat: 28.57, lng: 77.36 }, start_at: start.toISOString(), end_at: new Date(start.getTime() + 3 * 3_600_000).toISOString(), format: "T20", category: "friendly", squad_capacity: 11, required_roles: {}, estimated_expenses_paise: 0, captain_plays: true, publish: true } });
+  expect(m.ok(), await m.text()).toBe(true);
+  const matchId = (await m.json()).data.id as string;
+
+  const ctx = await browser.newContext(CTX);
+  const page = await ctx.newPage();
+  await logIn(page, cap.email);
+  await page.goto(`/match/${matchId}/team`);
+  const list = page.getByRole("region", { name: "Team players" });
+  await expect(list.getByRole("listitem")).toHaveCount(2);
+  await expect(list.getByRole("listitem").first()).toContainText("Meera Mainlead (You)");
+  await page.screenshot({ path: "e2e/out/add-team-5-own-name.png", fullPage: true });
+  await list.getByText("Meera Mainlead (You)").click();
+  await list.getByText("Farid Friend").click();
+  await page.getByRole("button", { name: "Add 2 players to the squad" }).click();
+  await expect(page.getByRole("status")).toContainText("You and Farid are in the squad. Farid has been told.");
+  await expect(list.getByRole("listitem")).toHaveCount(0);
+  await page.screenshot({ path: "e2e/out/add-team-6-own-name-added.png", fullPage: true });
+  const roster = (await (await request.get(`${API}/matches/${matchId}/roster`, { headers: cap.h })).json()).data;
+  expect((roster.active as any[]).map((e) => e.player.id).sort()).toEqual([cap.id, vc.id, mate.id].sort());
+  // in the squad now: the match page no longer asks them to request a place
+  await page.goto(`/match/${matchId}`);
+  await expect(page.getByRole("region", { name: "Manage match" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Request to join", exact: true })).toHaveCount(0);
+  await ctx.close();
+  const own = (await (await request.get(`${API}/notifications`, { headers: cap.h })).json()).data as any[];
+  expect(own.some((n) => n.type === "match_confirmed")).toBe(false);   // nobody is told about a place they gave themselves
+});

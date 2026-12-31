@@ -4,8 +4,9 @@
  * The match's own team, minus whoever is already in the squad. The captain ticks the players who said they are
  * playing and adds them in one go; each takes a squad place at once and is told (in the app, and on WhatsApp when
  * they have a confirmed number). What the app already knows about that day is shown beside each name: asked to
- * join, said yes to an invitation, ticked the day in the team poll, marked free. Every row, hint, "can't add"
- * reason and the places left are the server's.
+ * join, said yes to an invitation, ticked the day in the team poll, marked free. A captain who is not in the
+ * squad yet finds their own name first, marked "(You)", and adds themselves the same way. Every row, hint,
+ * "can't add" reason and the places left are the server's.
  */
 import type { S } from "@cm/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -19,6 +20,7 @@ import { Flash, Pill, roleName } from "@/components/matches/parts";
 import { Page } from "@/components/motion";
 import { cx } from "@/components/ui";
 import { api, errorText } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 
 type Players = S<"TeamPlayersOut">;
 type Row = S<"TeamPlayerOut">;
@@ -46,6 +48,7 @@ export default function AddTeamScreen() {
   const qc = useQueryClient();
   const match = useQuery({ queryKey: ["match", id], enabled: !!id, queryFn: () => api<Match>(`/matches/${id}`) });
   const q = useQuery({ queryKey: ["team-players", id], enabled: !!id, retry: false, queryFn: () => api<Players>(`/matches/${id}/team-players`) });
+  const meId = useAuth((st) => st.user?.id) ?? "";
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [done, setDone] = useState<Added | null>(null);
   const add = useMutation({
@@ -83,12 +86,18 @@ export default function AddTeamScreen() {
   const can = open && left > 0;
   const full = picked.size >= left;
   const toggle = (pid: string) => setPicked((old) => { const next = new Set(old); if (next.has(pid)) next.delete(pid); else if (next.size < left) next.add(pid); return next; });
-  const ok = done?.results.filter((r) => r.ok).map((r) => r.name.split(" ")[0]!) ?? [];
+  // the captain's own name reads "You"; nobody is "told" about a place they gave themselves
+  const mine = players.find((p) => p.you)?.player.id ?? meId;
+  const added = done?.results.filter((r) => r.ok) ?? [];
+  const self = added.some((r) => r.player_id === mine);
+  const others = added.filter((r) => r.player_id !== mine).map((r) => r.name.split(" ")[0]!);
+  const ok = [...(self ? ["You"] : []), ...others];
+  const told = others.length ? `${self ? ` ${names(others)}` : " and"} ${others.length === 1 ? "has" : "have"} been told.` : "";
   const failed = done?.results.filter((r) => !r.ok) ?? [];
 
   return frame(
     <>
-      {done && ok.length ? <Flash tone="ok" onClose={() => setDone(null)}>{names(ok)} {ok.length === 1 ? "is" : "are"} in the squad and {ok.length === 1 ? "has" : "have"} been told.</Flash> : null}
+      {done && ok.length ? <Flash tone="ok" onClose={() => setDone(null)}>{names(ok)} {ok.length === 1 && !self ? "is" : "are"} in the squad{self ? "." : ""}{told}</Flash> : null}
       {failed.length ? (
         <Flash tone="bad" onClose={() => setDone(null)}>
           <span className="block font-semibold">{failed.length === 1 ? "1 player was not added" : `${failed.length} players were not added`}</span>
@@ -114,11 +123,11 @@ export default function AddTeamScreen() {
               return (
                 <li key={p.player.id}>
                   <label className={cx("flex min-h-[64px] items-center gap-3.5 py-2", off ? "opacity-60" : "cursor-pointer")}>
-                    <input type="checkbox" className="peer sr-only" checked={on} disabled={off} onChange={() => toggle(p.player.id)} aria-label={`${p.player.full_name}${role ? `, ${role}` : ""}${h ? `, ${h.text}` : ""}${p.why_not ? `. ${p.why_not}` : ""}`} />
+                    <input type="checkbox" className="peer sr-only" checked={on} disabled={off} onChange={() => toggle(p.player.id)} aria-label={`${p.player.full_name}${p.you ? " (You)" : ""}${role ? `, ${role}` : ""}${h ? `, ${h.text}` : ""}${p.why_not ? `. ${p.why_not}` : ""}`} />
                     <span aria-hidden className={cx("grid size-7 shrink-0 place-items-center rounded-lg border-2 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--d-action)]", on ? "border-[var(--d-green)] bg-[var(--d-green)] text-white" : "border-[#cfc7ba] bg-white text-transparent")}><CheckIcon size={18} strokeWidth={2.6} /></span>
                     <PlayerAvatar src={p.player.profile_image} name={p.player.full_name} size={44} />
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[1.0625rem] font-semibold leading-tight [overflow-wrap:anywhere]">{p.player.full_name}</span>
+                      <span className="block text-[1.0625rem] font-semibold leading-tight [overflow-wrap:anywhere]">{p.player.full_name}{p.you ? " (You)" : ""}</span>
                       <span className="d-sub block">{p.why_not ?? role ?? "Player"}</span>
                     </span>
                     {h ? <Pill tone={h.tone}>{h.text}</Pill> : null}

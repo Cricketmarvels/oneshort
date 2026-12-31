@@ -58,6 +58,7 @@ class TeamPlayerOut(BaseModel):
         description="Their answer in the team's day poll for the match day: ticked that day, or answered without it"
     )
     asked: Asked | None = Field(description="Invited and not answered, said yes to an invitation, or asked to join")
+    you: bool = Field(default=False, description="This row is the captain looking at the list")
     can_add: bool
     why_not: str | None
 
@@ -114,12 +115,6 @@ class TeamAddService:
             ids.add(team["captain_id"])
         return ids
 
-    @staticmethod
-    def _may_pick(match: dict[str, Any], user: CurrentUser, pid: ObjectId) -> bool:
-        """Anyone in the team but yourself: another captain of the match lets you in (the join request).
-        Whoever set the match up has nobody to ask, so they alone may add themselves."""
-        return pid != user.id or match["captain_id"] == user.id
-
     async def _poll_answers(self, match: dict[str, Any]) -> dict[ObjectId, Literal["yes", "no"]]:
         """What each player answered in the team's day polls about the match day (the newest poll wins)."""
         tz = ZoneInfo(match.get("timezone") or "Asia/Kolkata")
@@ -139,7 +134,8 @@ class TeamAddService:
             r["player_id"]
             async for r in self.m["match_rosters"].find({"match_id": match_id, "is_active": True}, {"player_id": 1})
         }
-        ids = [i for i in await self._members(match, team) if i not in seated and self._may_pick(match, user, i)]
+        # the captain's own name is in the list too: a captain who is not playing yet adds themselves here
+        ids = [i for i in await self._members(match, team) if i not in seated]
         users = {
             u["_id"]: u
             async for u in self.m["users"].find({"_id": {"$in": ids}, "account_status": AccountStatus.ACTIVE.value})
@@ -180,6 +176,7 @@ class TeamAddService:
                     availability_state=state,
                     poll_answer=polls.get(uid),
                     asked=asks.get(uid),
+                    you=uid == user.id,
                     can_add=why is None,
                     why_not=why,
                 )
@@ -189,6 +186,7 @@ class TeamAddService:
         out.sort(
             key=lambda p: (
                 not p.can_add,
+                not p.you,  # your own name first
                 p.asked not in ("asked", "said_yes"),
                 p.poll_answer != "yes",
                 rank.get(p.availability_state, 3),
@@ -216,9 +214,6 @@ class TeamAddService:
 
             if not doc or pid not in members:
                 results.append(no("NOT_IN_TEAM", "Not a player of this team"))
-                continue
-            if not self._may_pick(match, user, pid):
-                results.append(no("OWN_REQUEST", "Ask for your place on the match page: another captain approves it"))
                 continue
             try:
                 live = await invites.col.find_one({"match_id": match_id, "player_id": pid, "is_active": True})
