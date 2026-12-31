@@ -57,6 +57,7 @@ const S = {
   FixtureResult: lazy(() => import("./screens/fixtures/result")),
   FindPlayers: lazy(() => import("./screens/players/discover")),
   MatchRequests: lazy(() => import("./screens/matches/requests")),
+  AddTeam: lazy(() => import("./screens/matches/add-team")),
   FindPlayerForMatch: lazy(() => import("./screens/matches/find-player")),
   Racket: lazy(() => import("./screens/racket/profile")),
   RacketPlayer: lazy(() => import("./screens/racket/player")),
@@ -158,6 +159,7 @@ export default function App() {
             <Route path="/match/players" element={<S.FindPlayers />} />
             <Route path="/match/:id/players" element={<S.FindPlayers />} />
             <Route path="/match/:id/requests" element={<S.MatchRequests />} />
+            <Route path="/match/:id/team" element={<S.AddTeam />} />
             <Route path="/match/:id/find" element={<S.FindPlayerForMatch />} />
             <Route path="/match/:id" element={<S.Match />} />
             <Route path="/challenge/new" element={<S.NewChallenge />} />

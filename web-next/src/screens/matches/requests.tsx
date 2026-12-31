@@ -31,6 +31,7 @@ function Requests() {
   const match = one.data && one.data.viewer_relation === "manager" ? one.data : null;
   const refresh = () => { for (const k of [["my-matches"], ["match", id], ["matches"]]) void qc.invalidateQueries({ queryKey: k }); };
   const canFill = !!match && ["published", "recruiting", "squad_confirmed"].includes(match.match_status) && match.composition.vacancies > 0;
+  const addTeam = !!match && match.composition.vacancies > 0 && !["completed", "cancelled"].includes(match.match_status);
   return (
     <>
       <Header title="Squad and requests" kicker={match?.title ?? "Your match"} back />
@@ -39,7 +40,12 @@ function Requests() {
         : !match ? <Empty icon="lock" title="Only the captain can manage this squad" body="Ask the captain or co-captain of this match." action={<Button variant="secondary" onClick={() => nav(`/match/${id}`)}>Open match</Button>} />
         : (
           <div className="flex flex-col gap-10">
-            {canFill ? <Button full icon="person_search" onClick={() => nav(`/match/${match.id}/players`)}>{match.composition.vacancies === 1 ? "Find the last player" : "Find players"}</Button> : null}
+            {canFill || addTeam ? (
+              <div className="flex flex-col gap-3">
+                {canFill ? <Button full icon="person_search" onClick={() => nav(`/match/${match.id}/players`)}>{match.composition.vacancies === 1 ? "Find the last player" : "Find players"}</Button> : null}
+                {addTeam ? <Button variant="secondary" full icon="group_add" onClick={() => nav(`/match/${match.id}/team`)}>Add from your team</Button> : null}
+              </div>
+            ) : null}
             <MatchTimeTools m={match} onDone={refresh} />
             <SquadSoFar match={match} />
             <RegularsFirst matchId={match.id} />

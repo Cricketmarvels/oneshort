@@ -13,7 +13,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
-import { CheckIcon, MailIcon } from "@/components/dashboard/icons";
+import { CheckIcon, MailIcon, UsersIcon } from "@/components/dashboard/icons";
 import { AvailablePlayers } from "@/components/ready-to-play";
 import { ChevronRightIcon, CircleCheckIcon, CopyIcon, MessageIcon } from "@/components/fees/art";
 import { type Match, STATUS_LABEL, TRANSITION_LABEL, isOpen, isOver } from "@/components/match-bits";
@@ -225,6 +225,7 @@ export default function MatchDetailScreen() {
             <section aria-label="Manage match" className="d-card divide-y divide-[var(--d-line)] px-4">
               <div className="flex items-center justify-between gap-3 py-3.5"><h2 className="d-h2">Manage match</h2><Pill tone={m.match_status === "cancelled" ? "neutral" : "ok"}>{STATUS_LABEL[m.match_status]}</Pill></div>
               {waiting > 0 ? <ManageLink to={`/match/${m.id}/requests`} icon={<MailIcon size={24} />} label={`Review ${waiting} ${waiting === 1 ? "request" : "requests"}`} strong /> : null}
+              {!over && c.vacancies > 0 ? <ManageLink to={`/match/${m.id}/team`} icon={<UsersIcon size={24} />} label="Add from your team" /> : null}
               {!over ? <ManageLink to={`/match/${m.id}/requests`} icon={<UserSearchIcon size={24} />} label="Squad, requests and match time" /> : null}
               {open ? <ManageButton icon={<LinkIcon size={24} />} label="Invite link" onClick={() => setSheet("share")} /> : null}
               {open ? (
@@ -261,7 +262,7 @@ export default function MatchDetailScreen() {
                   ))}
                   {(c.extras ?? []).map((name, i) => <GuestRow key={`extra-${i}`} name={name} />)}
                 </ul>
-              ) : <div className="d-card px-5 py-8 text-center"><p className="d-h2">Nobody has joined yet</p><p className="d-sub mt-1">{manager ? "Invite your team or find players nearby." : "Players show here once the captain confirms them."}</p></div>
+              ) : <div className="d-card px-5 py-8 text-center"><p className="d-h2">Nobody has joined yet</p><p className="d-sub mt-1">{manager ? "Add players from your team or find players nearby." : "Players show here once the captain confirms them."}</p></div>
           ) : <p className="d-card flex items-center gap-3 px-4 py-4 text-[0.9688rem] text-[var(--d-ink-2)]"><LockIcon size={22} className="shrink-0" />The player list is shown to players in this match.</p>}
 
           {manager && !over ? (
@@ -270,6 +271,7 @@ export default function MatchDetailScreen() {
               : canFill ? <Link to={`/match/${m.id}/players`} className="d-btn d-press"><UserSearchIcon size={22} />{c.vacancies === 1 ? "Find the last player" : "Find players"}</Link>
               : <Link to={`/match/${m.id}/requests`} className="d-btn-2 d-press">Manage squad</Link>
           ) : null}
+          {manager && !over && c.vacancies > 0 ? <Link to={`/match/${m.id}/team`} className="d-btn-2 d-press"><UsersIcon size={22} />Add from your team</Link> : null}
           {manager && !over && canFill ? <AvailablePlayers compact match={{ id: m.id, title: m.title }} seeAll={`/match/${m.id}/players?way=browse`} /> : null}
           {m.viewer_relation === "roster" && canFill ? (
             <>

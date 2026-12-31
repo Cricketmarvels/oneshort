@@ -2973,6 +2973,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/matches/{match_id}/team-players": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The team's players who are not in this squad yet (captains) */
+        get: operations["team_players_api_v1_matches__match_id__team_players_get"];
+        put?: never;
+        /** Put players of the team straight into the squad and tell them (captains) */
+        post: operations["add_team_players_api_v1_matches__match_id__team_players_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/matches/{match_id}/suggestions/members": {
         parameters: {
             query?: never;
@@ -6235,12 +6253,14 @@ export interface components {
         Envelope_ShareOut_: unknown;
         Envelope_SpendOut_: unknown;
         Envelope_StartingRatingOut_: unknown;
+        Envelope_TeamAddOut_: unknown;
         Envelope_TeamCompareOut_: unknown;
         Envelope_TeamDashboardOut_: unknown;
         Envelope_TeamInviteLinkOut_: unknown;
         Envelope_TeamLinkJoinOut_: unknown;
         Envelope_TeamLinkPreviewOut_: unknown;
         Envelope_TeamOut_: unknown;
+        Envelope_TeamPlayersOut_: unknown;
         Envelope_TeamRecordOut_: unknown;
         Envelope_TokenOut_: unknown;
         Envelope_UnifiedSearchOut_: unknown;
@@ -11214,6 +11234,33 @@ export interface components {
              */
             win_pct?: number | null;
         };
+        /** TeamAddIn */
+        TeamAddIn: {
+            /** Player Ids */
+            player_ids: string[];
+        };
+        /** TeamAddOut */
+        TeamAddOut: {
+            /** Added */
+            added: number;
+            /** Places Left */
+            places_left: number;
+            /** Results */
+            results: components["schemas"]["TeamAddResult"][];
+        };
+        /** TeamAddResult */
+        TeamAddResult: {
+            /** Player Id */
+            player_id: string;
+            /** Name */
+            name: string;
+            /** Ok */
+            ok: boolean;
+            /** Error Code */
+            error_code?: string | null;
+            /** Message */
+            message?: string | null;
+        };
         /** TeamBrief */
         TeamBrief: {
             /** Id */
@@ -11559,6 +11606,42 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** TeamPlayerOut */
+        TeamPlayerOut: {
+            player: components["schemas"]["PublicUserOut"];
+            primary_role: components["schemas"]["PlayingRole"] | null;
+            /**
+             * Availability State
+             * @description available | tentative | partial | unknown | unavailable
+             */
+            availability_state: string;
+            /**
+             * Poll Answer
+             * @description Their answer in the team's day poll for the match day: ticked that day, or answered without it
+             */
+            poll_answer: ("yes" | "no") | null;
+            /**
+             * Asked
+             * @description Invited and not answered, said yes to an invitation, or asked to join
+             */
+            asked: ("invited" | "said_yes" | "asked") | null;
+            /** Can Add */
+            can_add: boolean;
+            /** Why Not */
+            why_not: string | null;
+        };
+        /** TeamPlayersOut */
+        TeamPlayersOut: {
+            /** Places Left */
+            places_left: number;
+            /**
+             * Open
+             * @description The squad can still change
+             */
+            open: boolean;
+            /** Players */
+            players: components["schemas"]["TeamPlayerOut"][];
         };
         /** TeamRecordOut */
         TeamRecordOut: {
@@ -29281,6 +29364,180 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    team_players_api_v1_matches__match_id__team_players_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                match_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_TeamPlayersOut_"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden / agreement required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation or business rule error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    add_team_players_api_v1_matches__match_id__team_players_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                match_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamAddIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_TeamAddOut_"];
+                };
             };
             /** @description Bad request */
             400: {

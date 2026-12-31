@@ -330,14 +330,24 @@ class InvitationService:
 
     # ------------------------------------------------------------ player → captain
     async def request_join(
-        self, user: CurrentUser, match_id: ObjectId, data: JoinRequestIn, *, quiet: bool = False
+        self,
+        user: CurrentUser,
+        match_id: ObjectId,
+        data: JoinRequestIn,
+        *,
+        quiet: bool = False,
+        by_captain: bool = False,
     ) -> InvitationOut:
+        """``by_captain``: a captain is putting this team player in the squad (squads.team_add). The squad can
+        take them for as long as it can change, not only while the match is open to requests."""
         match, team = await self.access.load(match_id)
-        if MatchStatus(match["match_status"]) not in lifecycle.DISCOVERABLE:
+        if MatchStatus(match["match_status"]) not in (
+            lifecycle.ROSTER_MUTABLE if by_captain else lifecycle.DISCOVERABLE
+        ):
             raise BusinessRuleViolation("This match is not accepting players", code="MATCH_NOT_RECRUITING")
         # Whoever set the match up has nobody to ask. Another captain of the team (the team captain or a
         # co-captain) can run the match and still has to ask for a place: the one who set it up lets them in.
-        if match["captain_id"] == user.id:
+        if match["captain_id"] == user.id and not by_captain:
             raise BusinessRuleViolation("You manage this match", code="SELF_INVITE")
         if match["squad_capacity"] - match.get("confirmed_count", 0) <= 0:
             raise BusinessRuleViolation("This squad is full", code="SQUAD_FULL")
@@ -494,12 +504,16 @@ class InvitationService:
         )
         return await self.to_out(await self._get(invitation_id), user)
 
-    async def confirm(self, user: CurrentUser, invitation_id: ObjectId) -> InvitationOut:
-        """Captain confirms an accepted invite or approves a join request (capacity-guarded)."""
+    async def confirm(self, user: CurrentUser, invitation_id: ObjectId, *, added: bool = False) -> InvitationOut:
+        """Captain confirms an accepted invite or approves a join request (capacity-guarded).
+
+        ``added``: the captain picked this team player for the squad themselves (squads.team_add), so the player
+        is told "added you" with the day, time and ground. Only whoever set the match up may add themselves."""
         inv = await self._get(invitation_id)
         match, team = await self.access.load(inv["match_id"])
         ensure_match_manager(match, team, user.id)
-        if inv["direction"] == D.REQUEST and inv["player_id"] == user.id:
+        own = inv["direction"] == D.REQUEST and inv["player_id"] == user.id
+        if own and not (added and match["captain_id"] == user.id):
             raise Forbidden("Another captain of this match has to approve your request", code="OWN_REQUEST")
         if MatchStatus(match["match_status"]) not in lifecycle.ROSTER_MUTABLE:
             raise BusinessRuleViolation("The squad can no longer change", code="ROSTER_LOCKED")
@@ -567,15 +581,26 @@ class InvitationService:
 
         await self.c.mongo.transaction(txn)
         await safe_book(self.c, inv["player_id"], match)  # only a confirmed place books time; an invitation never does
-        await self.c.notifications.notify(
-            [inv["player_id"]],
-            NotificationType.MATCH_CONFIRMED,
-            f"You're in: {match.get('title', 'Match')}",
-            f"{user.full_name} confirmed your place in the squad.",
-            {"match_id": match["_id"], "invitation_id": invitation_id},
-        )
+        if not own:  # nobody is told about a place they gave themselves
+            await self.c.notifications.notify(
+                [inv["player_id"]],
+                NotificationType.MATCH_CONFIRMED,
+                f"You're in: {match.get('title', 'Match')}",
+                f"{user.full_name} added you to the squad. {self._when_where(match)}"
+                if added
+                else f"{user.full_name} confirmed your place in the squad.",
+                {"match_id": match["_id"], "invitation_id": invitation_id},
+            )
         await self.c.notifications.emit([inv["player_id"], user.id], "roster.updated", {"match_id": str(match["_id"])})
         return await self.to_out(await self._get(invitation_id), user)
+
+    @staticmethod
+    def _when_where(match: dict[str, Any]) -> str:
+        """'Sat 2 Jan, 10:30 AM at Sector 50 Ground.' in the match's own time zone."""
+        start = ensure_utc(match["start_at"]).astimezone(ZoneInfo(match.get("timezone") or "Asia/Kolkata"))
+        day = f"{start.strftime('%a')} {start.day} {start.strftime('%b')}, {start.strftime('%I:%M %p').lstrip('0')}"
+        ground = (match.get("venue") or {}).get("name")
+        return f"{day} at {ground}." if ground else f"{day}."
 
     # ------------------------------------------------------------ queries
     async def to_out(

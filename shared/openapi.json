@@ -22789,6 +22789,228 @@
         }
       }
     },
+    "/api/v1/matches/{match_id}/team-players": {
+      "get": {
+        "tags": [
+          "Matches"
+        ],
+        "summary": "The team's players who are not in this squad yet (captains)",
+        "operationId": "team_players_api_v1_matches__match_id__team_players_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "match_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Match Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_TeamPlayersOut_"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden / agreement required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation or business rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Matches"
+        ],
+        "summary": "Put players of the team straight into the squad and tell them (captains)",
+        "operationId": "add_team_players_api_v1_matches__match_id__team_players_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "match_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Match Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamAddIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_TeamAddOut_"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden / agreement required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation or business rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/matches/{match_id}/suggestions/members": {
       "get": {
         "tags": [
@@ -37139,12 +37361,14 @@
       "Envelope_ShareOut_": {},
       "Envelope_SpendOut_": {},
       "Envelope_StartingRatingOut_": {},
+      "Envelope_TeamAddOut_": {},
       "Envelope_TeamCompareOut_": {},
       "Envelope_TeamDashboardOut_": {},
       "Envelope_TeamInviteLinkOut_": {},
       "Envelope_TeamLinkJoinOut_": {},
       "Envelope_TeamLinkPreviewOut_": {},
       "Envelope_TeamOut_": {},
+      "Envelope_TeamPlayersOut_": {},
       "Envelope_TeamRecordOut_": {},
       "Envelope_TokenOut_": {},
       "Envelope_UnifiedSearchOut_": {},
@@ -51057,6 +51281,96 @@
         "type": "object",
         "title": "Tally"
       },
+      "TeamAddIn": {
+        "properties": {
+          "player_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Player Ids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "player_ids"
+        ],
+        "title": "TeamAddIn"
+      },
+      "TeamAddOut": {
+        "properties": {
+          "added": {
+            "type": "integer",
+            "title": "Added"
+          },
+          "places_left": {
+            "type": "integer",
+            "title": "Places Left"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/TeamAddResult"
+            },
+            "type": "array",
+            "title": "Results"
+          }
+        },
+        "type": "object",
+        "required": [
+          "added",
+          "places_left",
+          "results"
+        ],
+        "title": "TeamAddOut"
+      },
+      "TeamAddResult": {
+        "properties": {
+          "player_id": {
+            "type": "string",
+            "title": "Player Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "player_id",
+          "name",
+          "ok"
+        ],
+        "title": "TeamAddResult"
+      },
       "TeamBrief": {
         "properties": {
           "id": {
@@ -52263,6 +52577,114 @@
           "created_at"
         ],
         "title": "TeamOut"
+      },
+      "TeamPlayerOut": {
+        "properties": {
+          "player": {
+            "$ref": "#/components/schemas/PublicUserOut"
+          },
+          "primary_role": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlayingRole"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "availability_state": {
+            "type": "string",
+            "title": "Availability State",
+            "description": "available | tentative | partial | unknown | unavailable"
+          },
+          "poll_answer": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "yes",
+                  "no"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poll Answer",
+            "description": "Their answer in the team's day poll for the match day: ticked that day, or answered without it"
+          },
+          "asked": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "invited",
+                  "said_yes",
+                  "asked"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked",
+            "description": "Invited and not answered, said yes to an invitation, or asked to join"
+          },
+          "can_add": {
+            "type": "boolean",
+            "title": "Can Add"
+          },
+          "why_not": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why Not"
+          }
+        },
+        "type": "object",
+        "required": [
+          "player",
+          "primary_role",
+          "availability_state",
+          "poll_answer",
+          "asked",
+          "can_add",
+          "why_not"
+        ],
+        "title": "TeamPlayerOut"
+      },
+      "TeamPlayersOut": {
+        "properties": {
+          "places_left": {
+            "type": "integer",
+            "title": "Places Left"
+          },
+          "open": {
+            "type": "boolean",
+            "title": "Open",
+            "description": "The squad can still change"
+          },
+          "players": {
+            "items": {
+              "$ref": "#/components/schemas/TeamPlayerOut"
+            },
+            "type": "array",
+            "title": "Players"
+          }
+        },
+        "type": "object",
+        "required": [
+          "places_left",
+          "open",
+          "players"
+        ],
+        "title": "TeamPlayersOut"
       },
       "TeamRecordOut": {
         "properties": {

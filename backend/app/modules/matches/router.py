@@ -46,6 +46,7 @@ from app.modules.squads.service import (
     SuggestionOut,
     WithdrawIn,
 )
+from app.modules.squads.team_add import TeamAddIn, TeamAddOut, TeamAddService, TeamPlayersOut
 
 router = APIRouter(prefix="/matches", tags=["Matches"], responses=ERROR_RESPONSES)
 Page = Annotated[PageParams, Depends(page_params)]
@@ -218,6 +219,27 @@ async def set_commitment(match_id: str, data: CommitmentIn, user: UserDep, svc: 
 @router.post("/{match_id}/withdraw", status_code=204, summary="Withdraw myself from the squad")
 async def withdraw(match_id: str, data: WithdrawIn, user: UserDep, svc: Squads) -> None:
     await svc.withdraw(user, _mid(match_id), data.reason)
+
+
+# ---------------------------------------------------------------- add from the team
+@router.get(
+    "/{match_id}/team-players",
+    response_model=Envelope[TeamPlayersOut],
+    summary="The team's players who are not in this squad yet (captains)",
+)
+async def team_players(match_id: str, user: UserDep, c: ContainerDep) -> Envelope[TeamPlayersOut]:
+    return ok(await TeamAddService(c).players(user, _mid(match_id)))
+
+
+@router.post(
+    "/{match_id}/team-players",
+    response_model=Envelope[TeamAddOut],
+    summary="Put players of the team straight into the squad and tell them (captains)",
+)
+async def add_team_players(
+    match_id: str, data: TeamAddIn, user: MatchmakerDep, c: ContainerDep
+) -> Envelope[TeamAddOut]:
+    return ok(await TeamAddService(c).add(user, _mid(match_id), data))
 
 
 # ---------------------------------------------------------------- suggestions
