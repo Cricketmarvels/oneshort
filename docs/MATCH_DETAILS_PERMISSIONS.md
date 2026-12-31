@@ -1,7 +1,8 @@
 # Match details: who sees and does what
 
 Checked on the server for every row; the screen only hides what the server would refuse anyway.
-"Captain" includes co-captains of the hosting team.
+"Captain" includes co-captains of the hosting team. Updated 31 December 2026 for a captain asking for a place
+and "Add from your team".
 
 | | Captain | Squad player | Invited / waiting | Anyone else who can open the match |
 |---|---|---|---|---|
@@ -12,6 +13,9 @@ Checked on the server for every row; the screen only hides what the server would
 | Fee row | Match fees: still to collect | Own amount and status | Estimate only | Estimate only, no link |
 | Other players' fees | On the fee screens | No | No | No |
 | Change own availability / leave | — (captain can't leave) | Yes | Accept / decline | Request to join |
+| Ask for a place in a match they run but did not create | Yes, when not in the squad; another captain approves | — | — | — |
+| Approve or reject a request | Yes, except their own | No | No | No |
+| Add from your team (players of the team, and themselves) | Yes | No (refused) | No | No |
 | Remove a player | Yes | No (refused) | No | No |
 | Invite link, new link | Yes | No | No | No |
 | Allow players outside your team | Yes | No | No | No |

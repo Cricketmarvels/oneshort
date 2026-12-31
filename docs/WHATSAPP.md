@@ -1,19 +1,22 @@
 # WhatsApp in OneShort
 
-Status on 22 December 2026. Sender: **+91 93158 63401** ("OneShort"), Meta WhatsApp Cloud API, live.
+Status on 31 December 2026 (templates checked at Meta that day). Sender: **+91 93158 63401** ("OneShort"), Meta WhatsApp Cloud API, live.
 
 ## What it does
 
 | Feature | State |
 |---|---|
 | Add your WhatsApp number by sending a message | Live on production; the owner confirmed their own number this way |
-| Match notifications on WhatsApp (squad confirmed, day-before reminder, cancelled, rescheduled) | Code live; waiting for Meta to approve the templates |
-| "Pads on!" alert about an hour before a match, with the ground on Google Maps | In-app and push live; WhatsApp copy waits for its template |
-| Match invitation message | Template pending; Meta classed it as marketing |
+| Match notifications on WhatsApp (squad confirmed, day-before reminder, cancelled, rescheduled) | On in production since 23 December 2026 |
+| "Pads on!" alert about an hour before a match, with the ground on Google Maps | On in production since 23 December 2026 |
+| Match fee reminder | On in production since 25 December 2026. One reminder sent that day was not confirmed as received |
+| "Added you to the squad" (Add from your team, 31 December 2026) | Uses the squad-confirmed template, so it is on in production. Tested with the local stand-in only |
+| Match invitation message | Template approved, classed as marketing by Meta; not switched on |
+| Request replies, cancelled place, captain's update, challenges, results, chat, team invitation | Templates approved; not switched on |
 | Login code by WhatsApp | Not available: Meta refuses a login-code template until the business is verified |
 
-Until a template is approved, a message only reaches a player inside the 24 hours after they last wrote to the
-OneShort number. Confirming a number opens that window.
+A notification type that is not switched on goes out as plain text, which only reaches a player inside the 24
+hours after they last wrote to the OneShort number. Confirming a number opens that window.
 
 ## Adding a number (no code is texted)
 
@@ -44,13 +47,13 @@ Code: `backend/app/modules/auth/phone_confirm.py`, `backend/app/modules/whatsapp
 | `oneshort_update` | Any other notification | Marketing (Meta's choice) | Approved, not switched on |
 | `oneshort_match_invite` | Match invitation | Marketing (Meta's choice) | Approved, not switched on |
 | `oneshort_fee_reminder` | Match fee reminder | Utility | Approved, on in production |
-| `oneshort_request_reply` | Match request accepted / declined | Utility | Submitted 25 Dec 2026 |
-| `oneshort_place_cancelled` | Invitation cancelled, dropped from the squad | Utility | Submitted 25 Dec 2026 |
-| `oneshort_match_update` | Captain's update to the squad | Utility | Submitted 25 Dec 2026 |
-| `oneshort_challenge_update` | Team challenge sent / accepted / countered / declined | Utility | Submitted 25 Dec 2026 |
-| `oneshort_result_update` | Result submitted / disputed | Utility | Submitted 25 Dec 2026 |
-| `oneshort_new_message` | New chat message | Utility | Submitted 25 Dec 2026 |
-| `oneshort_team_invitation` | Team invitation | Marketing | Submitted 25 Dec 2026 |
+| `oneshort_request_reply` | Match request accepted / declined | Utility | Approved, not switched on |
+| `oneshort_place_cancelled` | Invitation cancelled, dropped from the squad | Utility | Approved, not switched on |
+| `oneshort_match_update` | Captain's update to the squad | Utility | Approved, not switched on |
+| `oneshort_challenge_update` | Team challenge sent / accepted / countered / declined | Marketing (Meta's choice; submitted as utility) | Approved, not switched on |
+| `oneshort_result_update` | Result submitted / disputed | Utility | Approved, not switched on |
+| `oneshort_new_message` | New chat message | Utility | Approved, not switched on |
+| `oneshort_team_invitation` | Team invitation | Marketing | Approved, not switched on |
 
 `challenge_confirmed` and `result_confirmed` go to every team member, so they never use the challenge and result
 templates above ("because you manage a team"); they need a template of their own.
@@ -60,11 +63,15 @@ ground on Google Maps for the hour-before one). Request replies, cancelled place
 challenges and results use the notification's headline instead of the match title and link to their own page. They are defined and submitted by
 `backend/scripts/whatsapp_meta_setup.py` (`status`, `create-templates [names]`, `test <number>`).
 
-**When Meta approves them**, set this on the site and redeploy:
+**Switching a type on** means adding it to this setting on the site and redeploying the same build. Production
+holds these six (the first five since 23 December 2026, the fee reminder since 25 December):
 
 ```
-WHATSAPP_META_TYPE_TEMPLATES={"match_confirmed":"oneshort_squad_confirmed","match_reminder":"oneshort_match_reminder","match_starting":"oneshort_match_starting","match_cancelled":"oneshort_match_cancelled","match_rescheduled":"oneshort_match_rescheduled"}
+WHATSAPP_META_TYPE_TEMPLATES={"match_confirmed":"oneshort_squad_confirmed","match_reminder":"oneshort_match_reminder","match_starting":"oneshort_match_starting","match_cancelled":"oneshort_match_cancelled","match_rescheduled":"oneshort_match_rescheduled","payment_reminder":"oneshort_fee_reminder"}
 ```
+
+The other approved templates are switched on the same way, one type at a time; each delivered message is
+billed by Meta, and the marketing ones cost more.
 
 A notification type without its own template falls back to `WHATSAPP_META_NOTIFY_TEMPLATE` if set, otherwise to
 plain text (delivered only inside the 24-hour window).
@@ -77,7 +84,7 @@ plain text (delivered only inside the 24-hour window).
 | `WHATSAPP_META_TOKEN`, `WHATSAPP_META_PHONE_NUMBER_ID`, `WHATSAPP_META_WABA_ID`, `WHATSAPP_META_LANGUAGE` | set | set |
 | `WHATSAPP_META_APP_SECRET` (checks webhook signatures) | set | not set |
 | `WHATSAPP_META_DISPLAY_NUMBER` (for the `wa.me` link) | set | not set |
-| `WHATSAPP_META_TYPE_TEMPLATES` | not set yet | not set yet |
+| `WHATSAPP_META_TYPE_TEMPLATES` | the six types above (as set on 23 and 25 December; not re-read on 31 December) | as recorded on 22 December: not set |
 | `PHONE_CONFIRM_TEST_MODE` | off | on (the code is shown on screen) |
 
 These were set by hand in each Vercel project. `scripts/vercel-env.py` copies `backend/.env`, where the provider
@@ -90,15 +97,18 @@ number (the owner's), so UAT cannot message anyone else.
 ## Who gets a WhatsApp notification
 
 A player with a confirmed number who has not turned WhatsApp updates off, for these types only: team invitation,
-invitation accepted / declined / cancelled, squad confirmed, day-before reminder, hour-before alert, match
-cancelled / rescheduled / updated, and team challenges. Timed messages (day-before, hour-before) run from the
+invitation accepted / declined / cancelled, squad confirmed (including "added you to the squad"), day-before
+reminder, hour-before alert, match cancelled / rescheduled / updated, team challenges, results, the match fee
+reminder and new chat messages. Only the six types switched on above use a template; the rest go as plain text. Timed messages (day-before, hour-before) run from the
 5-minute timer, which is off on UAT.
 
 ## Open items
 
-- Meta approval of the seven templates, then the setting above.
+- Decide, type by type, whether to switch on the nine approved templates that are off. Team invitation, match
+  invitation, challenge update and the general update are marketing-priced.
+- `challenge_confirmed` and `result_confirmed` still have no template of their own.
+- Delivery on a real phone: the fee reminder of 25 December was not confirmed as received, and "added you to
+  the squad" has not been tried with a real number.
 - Replace the Meta access key: it was pasted into a chat on 21 December 2026.
 - Meta business verification, needed for a login-code template.
-- The general and invitation templates were classed as marketing (dearer, stricter rules): give those
-  notification types their own utility templates or keep them off WhatsApp.
 - The day-before reminder skips matches still in "published" status; the hour-before alert does not.

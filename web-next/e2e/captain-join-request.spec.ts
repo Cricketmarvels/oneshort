@@ -93,6 +93,7 @@ test("team captain asks to join a co-captain's match from home; the co-captain a
   await p2.goto("/");
   const req = p2.getByRole("region", { name: "Join requests" }).getByRole("group", { name: "Request from Meera Mainlead" });
   await expect(req).toBeVisible({ timeout: 30_000 });
+  await req.evaluate((el) => el.scrollIntoView({ block: "center" }));
   await p2.screenshot({ path: "e2e/out/captain-join-4-cocaptain-card.png" });
   await req.getByRole("button", { name: "Approve" }).click();
   await expect(req.getByRole("status")).toContainText("Meera is in the squad");
